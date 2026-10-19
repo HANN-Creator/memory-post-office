@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Image, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { useIsFocused } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../navigation/types';
 import { stories } from '../data/stories';
@@ -11,6 +12,7 @@ import { colors, fonts } from '../theme';
 type Props = NativeStackScreenProps<RootStackParamList, 'Story'>;
 
 export function StoryScreen({ navigation, route }: Props) {
+  const isFocused = useIsFocused();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const scale = Math.min(width, 480) / 390;
@@ -31,7 +33,7 @@ export function StoryScreen({ navigation, route }: Props) {
   return (
     <ScrollView style={styles.screen} showsVerticalScrollIndicator={false}
       contentContainerStyle={[styles.content, { minHeight: height, paddingTop: Math.max(97.5 * scale, insets.top + 24), paddingBottom: Math.max(80.8 * scale, insets.bottom + 24) }]}>
-      <StatusBar hidden />
+      {isFocused && <StatusBar hidden />}
       <View accessible accessibilityLabel={`전체 4단계 중 ${step + 1}단계, 추억우체국 이야기`} style={[styles.progress, { marginBottom: 25.6 * scale }]}>
         {[0, 1, 2, 3].map((index) => <View key={index} style={[styles.dot, index === step && styles.activeDot]} />)}
       </View>

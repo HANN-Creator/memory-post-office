@@ -52,19 +52,20 @@ export default function App() {
         <View style={styles.app}>
           <NavigationContainer theme={navigationTheme} documentTitle={{ formatter: () => '추억우체국' }}>
             <Stack.Navigator initialRouteName="Story" screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
-              <Stack.Screen name="Story" component={StoryScreen} initialParams={{ step: 0 }} options={{ title: '추억우체국 이야기', statusBarHidden: true }} />
-              <Stack.Screen name="Login" component={LoginScreen} options={{ title: '로그인', statusBarHidden: false, statusBarStyle: 'dark' }} />
-              <Stack.Screen name="Signup" component={SignupScreen} options={{ title: '회원가입', animation: 'slide_from_right', statusBarHidden: false, statusBarStyle: 'dark' }} />
-              <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ title: '계정 찾기', animation: 'slide_from_right', statusBarHidden: false, statusBarStyle: 'dark' }} />
-              <Stack.Screen name="Main" component={MainNavigator} options={{ title: '추억우체국', statusBarHidden: false, statusBarStyle: 'dark' }} />
-              <Stack.Screen name="Walk" component={WalkNavigator} options={{ title: '산책하기', animation: 'slide_from_right', statusBarHidden: false, statusBarStyle: 'dark' }} />
-              <Stack.Screen name="Feature" component={MembershipScreen} options={{ title: '이용권 안내', animation: 'slide_from_right', statusBarHidden: false, statusBarStyle: 'dark' }} />
+              {/* Expo Go uses application-level status bars; screens manage them with expo-status-bar. */}
+              <Stack.Screen name="Story" component={StoryScreen} initialParams={{ step: 0 }} options={{ title: '추억우체국 이야기' }} />
+              <Stack.Screen name="Login" component={LoginScreen} options={{ title: '로그인' }} />
+              <Stack.Screen name="Signup" component={SignupScreen} options={{ title: '회원가입', animation: 'slide_from_right' }} />
+              <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ title: '계정 찾기', animation: 'slide_from_right' }} />
+              <Stack.Screen name="Main" component={MainNavigator} options={{ title: '추억우체국' }} />
+              <Stack.Screen name="Walk" component={WalkNavigator} options={{ title: '산책하기', animation: 'slide_from_right' }} />
+              <Stack.Screen name="Feature" component={MembershipScreen} options={{ title: '이용권 안내', animation: 'slide_from_right' }} />
               <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: '이용권 확인', animation: 'slide_from_right' }} />
               <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: '주문·결제 내역', animation: 'slide_from_right' }} />
               <Stack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ title: '주문 상세', animation: 'slide_from_right' }} />
               <Stack.Screen name="Account" component={AccountScreen} options={{ title: '내 정보 수정', animation: 'slide_from_right' }} />
               <Stack.Screen name="Help" component={HelpScreen} options={{ title: '사용 도움말', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Postcard" component={PostcardScreen} options={{ title: '추억 엽서', animation: 'slide_from_right', statusBarHidden: false, statusBarStyle: 'dark' }} />
+              <Stack.Screen name="Postcard" component={PostcardScreen} options={{ title: '추억 엽서', animation: 'slide_from_right' }} />
               <Stack.Screen name="PostcardEditor" component={PostcardEditorScreen} options={{ title: '엽서 쓰기', animation: 'slide_from_right' }} />
               <Stack.Screen name="History" component={HistoryScreen} options={{ title: '활동·산책 기록', animation: 'slide_from_right' }} />
             </Stack.Navigator>

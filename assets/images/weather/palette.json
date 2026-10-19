@@ -1,0 +1,10 @@
+{
+  "neutral": "#F5EBCB",
+  "cloud": "#CDD9DF",
+  "rain": "#A6BFCC",
+  "snow": "#D1E4E9",
+  "fog": "#D7DFD9",
+  "storm": "#667A94",
+  "moon": "#303D5C",
+  "sun": "#FEEFB1"
+}

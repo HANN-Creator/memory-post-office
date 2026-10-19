@@ -1,7 +1,5 @@
-// Design-preview fixtures only. Replace with user/weather/pedometer data when those services are connected.
+// Visitor activity fixtures only; weather is fetched independently of the account/backend.
 export const homePreview = {
-  temperature: 24,
-  weather: '맑음',
   stamps: 12,
   steps: 1250,
 } as const;

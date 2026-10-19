@@ -3,6 +3,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ActivityId } from '../data/activities';
 import type { ActivityCompletion } from '../data/exercises';
+import type { WalkPlaceKind } from '../features/walk/places';
 
 export type HomeStackParamList = {
   HomeOverview: undefined;
@@ -23,6 +24,8 @@ export type FeatureKey = 'membership';
 
 export type WalkStackParamList = {
   WalkPrepare: undefined;
+  WalkNearby: undefined;
+  WalkPlacePicker: { kind: WalkPlaceKind };
   WalkRoutes: undefined;
   WalkSession: { courseId: string };
   WalkComplete: { courseId: string; seconds: number };

@@ -1,6 +1,6 @@
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
-export type IconName = 'home' | 'album' | 'profile' | 'book' | 'walk' | 'envelope' | 'sun' | 'chevron' | 'back' | 'ticket' | 'replay' | 'exit' | 'close' | 'plus' | 'check' | 'pause' | 'play' | 'sound' | 'muted';
+export type IconName = 'home' | 'album' | 'profile' | 'book' | 'walk' | 'envelope' | 'sun' | 'chevron' | 'back' | 'ticket' | 'replay' | 'exit' | 'close' | 'plus' | 'check' | 'pause' | 'play' | 'sound' | 'muted' | 'locate' | 'expand' | 'heart' | 'map';
 type Props = { name: IconName; size?: number; color?: string };
 
 export function AppIcon({ name, size = 24, color = '#73805F' }: Props) {
@@ -21,6 +21,10 @@ export function AppIcon({ name, size = 24, color = '#73805F' }: Props) {
       {name === 'close' && <Path d="m5 5 14 14M19 5 5 19" />}
       {name === 'plus' && <Path d="M12 4v16M4 12h16" />}
       {name === 'check' && <Path d="m4 12 5 5L20 6" />}
+      {name === 'locate' && <><Circle cx={12} cy={12} r={7} /><Circle cx={12} cy={12} r={2.4} fill={color} stroke="none" /><Path d="M12 1v3m0 16v3M1 12h3m16 0h3" /></>}
+      {name === 'expand' && <Path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6" />}
+      {name === 'heart' && <Path d="M12 20 3.8 12a5.2 5.2 0 0 1 7.4-7.3l.8.8.8-.8a5.2 5.2 0 0 1 7.4 7.3Z" fill={color} stroke="none" />}
+      {name === 'map' && <><Path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Zm6-2v16m6-14v16" /><Path d="m5 12 2-1m4 1 2 1m4-1 2-1" /></>}
       {name === 'pause' && <Path d="M8 5v14M16 5v14" strokeWidth={3} />}
       {name === 'play' && <Path d="m8 4 12 8-12 8Z" fill={color} stroke="none" />}
       {(name === 'sound' || name === 'muted') && <Path d="M3 9h4l5-5v16l-5-5H3Z" />}

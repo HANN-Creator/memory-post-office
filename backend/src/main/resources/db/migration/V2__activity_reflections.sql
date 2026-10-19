@@ -1,0 +1,1 @@
+ALTER TABLE activity_attempts ALTER COLUMN answer TYPE VARCHAR(2000);

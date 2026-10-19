@@ -1,0 +1,35 @@
+package com.memorypostoffice.api.activity;
+
+import com.memorypostoffice.api.auth.*;
+import com.memorypostoffice.api.common.*;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.*;
+import java.time.Instant;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+@RestController @RequestMapping("/api/v1/activity-attempts")
+public class ActivityController {
+    public record Submit(@NotNull UUID requestId, @NotBlank @Size(max = 60) String exerciseId, @NotBlank @Size(max = 2000) String answer) {}
+    public record AttemptView(UUID id, String exerciseId, String answer, boolean correct, boolean scored, String title, String feedback, Instant createdAt) {}
+    private final AttemptRepository attempts; private final UserRepository users; private final ExerciseCatalog catalog;
+    public ActivityController(AttemptRepository attempts, UserRepository users, ExerciseCatalog catalog) { this.attempts = attempts; this.users = users; this.catalog = catalog; }
+    private AttemptView view(ActivityAttempt row) { var grade = catalog.grade(row.exerciseId, row.answer); return new AttemptView(row.id, row.exerciseId, row.answer, row.correct, grade.scored(), grade.title(), grade.feedback(), row.createdAt); }
+    @PostMapping @Transactional @ResponseStatus(HttpStatus.CREATED)
+    AttemptView submit(@AuthenticationPrincipal UserPrincipal user, @Valid @RequestBody Submit input) {
+        users.lockById(user.id()).orElseThrow(ApiException::unauthorized);
+        var previous = attempts.findByUserIdAndRequestId(user.id(), input.requestId());
+        if (previous.isPresent()) {
+            var row = previous.get();
+            if (!row.answer.equals(input.answer()) || !row.exerciseId.equals(input.exerciseId())) throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT", "같은 요청 번호로 다른 답을 저장할 수 없어요.");
+            return view(row);
+        }
+        var grade = catalog.grade(input.exerciseId(), input.answer());
+        return view(attempts.save(new ActivityAttempt(user.id(), input.requestId(), input.exerciseId(), input.answer(), grade.correct())));
+    }
+    @GetMapping @Transactional(readOnly = true)
+    PageResult<AttemptView> list(@AuthenticationPrincipal UserPrincipal user, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return PageResult.of(attempts.findByUserId(user.id(), PageResult.request(page, size)).map(this::view)); }
+}

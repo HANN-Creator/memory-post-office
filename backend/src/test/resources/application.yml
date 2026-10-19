@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:${random.uuid};MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ''
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+  mail.host: localhost
+app:
+  cors-origins: http://localhost:8082
+  session-hours: 12
+  auth-limit: 300
+  mail-enabled: false
+  payment:
+    enabled: false
+    monthly-price: 9900
+    client-key: test_client_fixture
+management:
+  endpoints.web.exposure.include: health
+  health.mail.enabled: false

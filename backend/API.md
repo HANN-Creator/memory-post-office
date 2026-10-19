@@ -1,0 +1,134 @@
+# API 계약
+
+기본 경로: `http://localhost:8080/api/v1`
+
+인증이 필요한 요청은 `Authorization: Bearer <accessToken>` 헤더를 사용합니다. JSON 요청에는 `Content-Type: application/json`을 넣습니다. 날짜는 ISO 8601 UTC로 반환합니다.
+
+## 엔드포인트
+
+| 메서드 | 경로 | 인증 | 설명 |
+| --- | --- | --- | --- |
+| POST | /auth/signup | 없음 | 회원가입, 로그인 토큰 발급 (201) |
+| POST | /auth/login | 없음 | 이메일·비밀번호 로그인 |
+| POST | /auth/logout | 필요 | 현재 토큰 폐기 (204) |
+| POST | /auth/recovery | 없음 | 계정 찾기 메일 (202, 미설정 시 503) |
+| POST | /auth/password/reset | 없음 | 6자리 코드로 비밀번호 변경 |
+| GET | /me | 필요 | 내 회원 정보 |
+| PUT | /me | 필요 | 이름 변경, 본문 `{ "name": "새 이름" }` |
+| GET | /me/summary | 필요 | 활동·체험·엽서 개수 |
+| GET | /activities | 없음 | 여섯 활동 영역 |
+| GET | /activities/exercises | 없음 | 신규 13개 문항, 정답·해설 제외 |
+| GET | /activities/exercises/picture-match-v1 | 없음 | 꽃 그림 예시 문제 |
+| POST | /activity-attempts | 필요 | 답안 제출·서버 채점·저장 (201) |
+| GET | /activity-attempts | 필요 | 내 답안 기록 |
+| GET | /walk-courses | 없음 | 예시 코스 검색 |
+| POST | /walk-records | 필요 | 산책 체험 기록 저장 (201) |
+| GET | /walk-records | 필요 | 내 산책 체험 기록 |
+| POST | /postcards | 필요 | 엽서 생성 (201) |
+| GET | /postcards | 필요 | 내 엽서 목록 |
+| GET | /postcards/{id} | 필요 | 내 엽서 상세 |
+| PUT | /postcards/{id} | 필요 | 버전을 확인하여 엽서 수정 |
+| DELETE | /postcards/{id} | 필요 | 내 엽서 삭제 (204) |
+| GET | /membership/plans | 없음 | 상품·가격·결제 준비 여부 |
+| GET | /membership | 필요 | 현재 이용권 상태·만료일 |
+| POST | /payments/orders | 필요 | 서버 가격으로 주문 생성 (201) |
+| GET | /payments/orders | 필요 | 내 주문 목록, 페이지 조회 |
+| GET | /payments/orders/{id} | 필요 | 내 주문 상태 |
+| POST | /payments/confirm | 필요 | PG 결과 확인·이용권 발급 |
+
+목록은 `?page=0&size=20`으로 조회합니다. size는 1~50이며 `{ "items": [], "page": 0, "hasNext": false }` 형태입니다. 타인의 엽서·주문 ID는 404를 반환합니다.
+
+## 계정
+
+회원가입:
+
+```json
+{"name":"테스트 사용자","email":"example@example.invalid","password":"Example-Password9"}
+```
+
+로그인:
+
+```json
+{"identifier":"example@example.invalid","password":"Example-Password9"}
+```
+
+성공 응답은 `accessToken`, `tokenType: "Bearer"`, `expiresAt`, `user: { id, name, email, createdAt }`를 포함합니다. 비밀번호·비밀번호 해시·토큰 해시는 응답하지 않습니다. 이메일을 아이디로 사용하며 공백 제거와 소문자 정규화를 적용합니다. 비밀번호는 8~64자, UTF-8 기준 최대 72바이트입니다.
+
+계정 찾기:
+
+```json
+{"mode":"password","email":"example@example.invalid"}
+```
+
+mode는 `identifier` 또는 `password`입니다. 비밀번호 모드의 응답 `challengeId`와 이메일로 받은 코드로 재설정합니다.
+
+```json
+{"challengeId":"응답의 UUID","code":"123456","password":"New-Password9"}
+```
+
+## 인지활동과 산책
+
+답안 저장. correct나 점수는 클라이언트가 지정하지 않습니다.
+
+```json
+{"requestId":"새 UUID","exerciseId":"picture-match-v1","answer":"coral"}
+```
+
+기존 `picture-match-v1`의 answer는 `yellow`, `coral`, `blue` 중 하나입니다. 다른 문항의 선택형 answer는 공개 문항의 choices.id, 순서형은 모든 choices.id를 고른 순서대로 쉼표로 이어 보냅니다(예: `wet,soap,rinse,dry`). 회상형은 공백이 아닌 최대 2,000자의 이야기입니다. 허용되지 않은 보기·중복 카드·빠진 카드는 400입니다.
+
+같은 requestId로 같은 요청을 다시 보내면 기존 기록을 반환합니다. 같은 requestId로 답을 바꾸면 409입니다. 다시 풀기는 새 requestId를 사용합니다. 응답에는 기존 필드 외에 `title`, `feedback`, `scored`가 있습니다. 회상형은 `scored=false`이므로 정답/오답으로 표시하지 않습니다. `correct=true`는 이 경우 글을 남겼다는 완료 표시입니다.
+
+코스 검색:
+
+```text
+GET /walk-courses?minutes=30&visits=park,postoffice&avoids=stairs
+```
+
+- minutes: 15, 30, 45 (기본 30), ±5분 안의 예시 코스
+- visits: park, postoffice, flowers — 선택한 장소를 모두 포함
+- avoids: stairs, slope, crowded — 선택한 조건을 모두 제외
+- 응답: `{ "mode": "DEMO", "courses": [...] }`
+
+체험 저장:
+
+```json
+{"requestId":"새 UUID","courseId":"park","durationSeconds":120}
+```
+
+시간은 0~86400초입니다. 응답의 mode는 항상 DEMO입니다. GPS나 실제 걸음 수를 저장하는 API가 아닙니다.
+
+## 엽서
+
+작성:
+
+```json
+{"title":"오늘의 산책","message":"길가의 꽃을 바라보았어요.","theme":"walk"}
+```
+
+title 1~80자, message 1~2000자. theme은 `postoffice`, `walk`, `activities`입니다. 수정할 때는 조회한 `version`도 보냅니다. 다른 곳에서 먼저 수정한 버전이면 409입니다.
+
+## 결제
+
+이용권 가격과 PG 설정이 모두 완료된 경우에만 주문을 만들 수 있습니다.
+
+```json
+{"requestId":"새 UUID","planId":"monthly"}
+```
+
+응답: `id`, `orderName`, `amount`, `currency`, `status`, `clientKey`, `createdAt`, `paidAt`. 상태는 승인 전 `PENDING`, 승인 후 `PAID`입니다. 앱 결제 SDK에서 서버가 반환한 주문 ID·금액을 그대로 사용해야 합니다. 카드번호나 CVC를 이 API로 보내지 않습니다.
+
+결제 SDK의 인증 완료 후 서버 승인:
+
+```json
+{"orderId":"주문 UUID","paymentKey":"PG가 발급한 결제 키","amount":9900}
+```
+
+위 금액은 요청 형식 예시입니다. 상품 가격은 `MONTHLY_PRICE_KRW`로 정하며 기본값은 미정입니다. 서버는 저장된 금액과 PG의 승인 결과를 모두 확인합니다. 성공 상태는 PAID입니다. 현재 기본 설정은 결제 비활성화이며 실제 PG 결제를 수행하지 않았습니다.
+
+## 오류
+
+```json
+{"code":"INVALID_CREDENTIALS","message":"이메일 주소와 비밀번호를 다시 확인해 주세요.","fields":{}}
+```
+
+400 입력 오류, 401 로그인 필요, 403 접근 거부, 404 내 정보에서 찾을 수 없음, 409 중복·수정 충돌, 429 인증 요청 제한, 502 PG 승인 미확인, 503 외부 서비스 미설정. 원본 비밀번호나 결제 시크릿을 로그에 기록하지 마세요.

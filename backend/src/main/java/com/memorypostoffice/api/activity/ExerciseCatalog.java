@@ -1,0 +1,35 @@
+package com.memorypostoffice.api.activity;
+
+import com.memorypostoffice.api.common.ApiException;
+import java.io.IOException;
+import java.util.*;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
+
+@Service
+public class ExerciseCatalog {
+    public record Choice(String id, String label, String art) {}
+    public record Exercise(String id, String activityId, String kind, String title, String prompt, String cue, List<Choice> choices, String answer, String explanation, List<Choice> reference) {}
+    public record PublicExercise(String id, String activityId, String kind, String title, String prompt, String cue, List<Choice> choices, List<Choice> reference) {}
+    public record Grade(boolean correct, boolean scored, String title, String feedback) {}
+    private final List<Exercise> exercises;
+    public ExerciseCatalog(ObjectMapper mapper) throws IOException {
+        try (var input = new ClassPathResource("catalog/exercises.json").getInputStream()) { exercises = List.of(mapper.readValue(input, Exercise[].class)); }
+    }
+    public List<PublicExercise> list() { return exercises.stream().map(e -> new PublicExercise(e.id, e.activityId, e.kind, e.title, e.prompt, e.cue, e.choices, e.reference)).toList(); }
+    public Grade grade(String id, String answer) {
+        if (id.equals("picture-match-v1")) {
+            if (!Set.of("yellow", "coral", "blue").contains(answer)) throw ApiException.badRequest("그림을 다시 골라주세요.");
+            return new Grade(answer.equals("coral"), true, "같은 그림 찾기", "꽃잎 다섯 장인 주황 꽃이 같은 그림이에요.");
+        }
+        var exercise = exercises.stream().filter(e -> e.id.equals(id)).findFirst().orElseThrow(() -> ApiException.badRequest("활동을 다시 선택해 주세요."));
+        if (exercise.kind.equals("reflection")) return new Grade(true, false, exercise.title, exercise.explanation);
+        var validIds = exercise.choices.stream().map(Choice::id).toList();
+        if (exercise.kind.equals("sequence")) {
+            var selected = Arrays.asList(answer.split(",", -1));
+            if (selected.size() != validIds.size() || new HashSet<>(selected).size() != validIds.size() || !validIds.containsAll(selected)) throw ApiException.badRequest("모든 순서 카드를 한 번씩 골라주세요.");
+        } else if (!validIds.contains(answer)) throw ApiException.badRequest("보기 중에서 골라주세요.");
+        return new Grade(exercise.answer.equals(answer), true, exercise.title, exercise.explanation);
+    }
+}

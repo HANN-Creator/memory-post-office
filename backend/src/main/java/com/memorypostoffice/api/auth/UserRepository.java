@@ -1,0 +1,14 @@
+package com.memorypostoffice.api.auth;
+
+import java.util.Optional;
+import java.util.UUID;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.*;
+import org.springframework.data.repository.query.Param;
+
+public interface UserRepository extends JpaRepository<UserAccount, UUID> {
+    Optional<UserAccount> findByEmail(String email);
+    boolean existsByEmail(String email);
+    @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select u from UserAccount u where u.id = :id")
+    Optional<UserAccount> lockById(@Param("id") UUID id);
+}

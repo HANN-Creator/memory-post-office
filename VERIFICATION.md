@@ -352,3 +352,11 @@
 - Pixel 7 Pro API 35 에뮬레이터에서 `adb install -r`가 Success, `am start -W`가 `Status: ok` / `LaunchState: COLD`를 반환했습니다. 설치 버전 `1.0.2 (3)`, 프로세스 유지, 시작 시 AndroidRuntime/ReactNativeJS 오류 없음, 첫 이야기 화면의 그림·한글·다음 버튼을 캡처로 확인했습니다.
 - 에뮬레이터의 네트워크 클라이언트로 LAN 서버의 status HTTP 200과 보행 경로 POST HTTP 200을 확인했습니다. 고정 춘천 좌표 요청에서 TMAP의 754m·617초·17개 Feature 응답을 받았습니다. 앱 화면의 터치·실경로 렌더링 검증이나 사용자 실제 GPS 테스트를 대신하지 않습니다.
 - 전달 파일은 `outputs/memory-post-office-1.0.2-test.apk` 및 APK·설치 안내를 포함한 ZIP입니다. APK 65.8 MiB, SHA-256 `26a7ff4b95a559b61d2565ba2dc10213602088f9915566562e8dfb412f746ebf`. 실제 기기 사용에는 같은 Wi-Fi와 실행 중인 맥북 서버가 필요합니다. 이번 요청에서 GitHub push는 수행하지 않았습니다.
+
+## Render 배포 준비 — 2026-10-21
+
+- Render 무료 Singapore Docker 웹 서비스용 `render.yaml`, 비특권 Java 21 실행 이미지, 환경 파일·로컬 DB를 제외하는 `.dockerignore`를 추가했습니다. 길찾기 전용 `RoutingApplication`은 DB 없이 기존 TMAP 중계·입력 검증·요청 제한을 사용하고, 계정·결제 API는 노출하지 않습니다. 전체 앱의 기존 `bootJar` 실행도 유지합니다.
+- `./gradlew test bootRoutingJar` 성공: 서버 테스트 **19개**, 실패·오류 0. 별도 실행한 routing JAR의 상태·health와 실제 TMAP 보행 경로 HTTP 200(고정 춘천 테스트 좌표, 754m·617초)을 확인했습니다. 로컬 Docker daemon은 실행되지 않아 이미지 자체는 아직 실행하지 않았습니다.
+- 앱은 클라우드 첫 연결을 최대 120초 기다리고 이후 GPS·경로 탐색에 60초 제한을 적용합니다. 연결 중 화면 안내, 화면 이탈 취소, 시작용 HTML/502/503/504의 상태 GET만 재시도하는 처리를 추가했습니다. 경로 POST는 재전송하지 않습니다. API·경로·네트워크 설정 테스트 **18개**, TypeScript 및 diff 검사가 통과했습니다.
+- 소스 버전은 `1.0.3` / versionCode `4`로 준비했습니다. 아직 새 APK를 만들지 않았으며, Render의 실제 HTTPS 주소가 생성되면 해당 주소로 빌드해야 합니다. 기존 1.0.2 ZIP은 LAN 서버 주소를 그대로 사용합니다.
+- TMAP·Google 키와 환경 파일이 커밋에 포함되지 않았음을 검사한 뒤 `fe87be7`을 GitHub main에 push했습니다. Render 계정은 연결되어 있으나 비공개 `memory-post-office` 저장소가 현재 허용된 목록에 없어 GitHub 설치 설정을 열었습니다. GitHub가 본인 재인증을 요구하여 사용자 확인을 기다리고 있습니다. **Render 서비스 생성·외부 HTTPS 응답·클라우드 APK 검증은 아직 완료하지 않았습니다.**

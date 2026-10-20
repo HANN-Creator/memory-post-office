@@ -44,6 +44,7 @@ export function mapRegion(position: PlaceCoordinate & { accuracy?: number | null
 }
 
 export function mapWebUrl(position: PlaceCoordinate & { accuracy?: number | null }) {
+  if (Platform.OS === 'android') return `https://www.google.com/maps/search/?api=1&query=${position.latitude},${position.longitude}`;
   const region = mapRegion(position);
   return `https://maps.apple.com/frame?center=${position.latitude},${position.longitude}&span=${region.longitudeDelta},${region.latitudeDelta}`;
 }

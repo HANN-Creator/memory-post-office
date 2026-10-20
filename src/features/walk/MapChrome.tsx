@@ -1,7 +1,8 @@
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon, type IconName } from '../../components/AppIcon';
 import { fonts } from '../../theme';
+import { nativeMapsAvailable } from './mapAvailability';
 
 export const mapPalette = { paper: '#FFFCF4', ink: '#48563E', muted: '#747C68', line: '#E6E4D6', sage: '#738A66', gold: '#F5CC65', coral: '#F2B29D' };
 
@@ -11,10 +12,10 @@ export function MapHeader({ title, subtitle, detailed, setDetailed, onBack }: {
   const insets = useSafeAreaInsets();
   return <View pointerEvents="box-none" style={[styles.header, { paddingTop: Math.max(12, insets.top) + 8 }]}>
     <View style={styles.headerRow} pointerEvents="box-none">
-      <Pressable accessibilityRole="button" accessibilityLabel="산책 준비로 돌아가기" onPress={onBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><AppIcon name="back" color={mapPalette.ink} /></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="이전 화면으로 돌아가기" onPress={onBack} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><AppIcon name="back" color={mapPalette.ink} /></Pressable>
       <View style={styles.titleCard}><Text accessibilityRole="header" style={styles.title}>{title}</Text><Text style={styles.subtitle}>{subtitle}</Text></View>
     </View>
-    {Platform.OS !== 'web' && <View accessibilityRole="radiogroup" accessibilityLabel="지도 표시 방식" style={styles.styleSwitch}>
+    {nativeMapsAvailable && <View accessibilityRole="radiogroup" accessibilityLabel="지도 표시 방식" style={styles.styleSwitch}>
       {[false, true].map(value => <Pressable key={String(value)} accessibilityRole="radio" accessibilityLabel={value ? '자세한 지도' : '간단한 지도'} accessibilityState={{ checked: detailed === value }} onPress={() => setDetailed(value)} style={[styles.styleOption, detailed === value && styles.styleSelected]}>
         <Text style={[styles.styleLabel, detailed === value && styles.styleLabelSelected]}>{value ? '자세히' : '간단히'}</Text>
       </Pressable>)}

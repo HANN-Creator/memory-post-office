@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: memory-post-office-routing
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: off
+    envVars:
+      - key: SERVER_ADDRESS
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000
+      - key: WALK_ROUTING_ENABLED
+        value: true
+      - key: TMAP_APP_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        value: ""

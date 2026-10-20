@@ -19,6 +19,30 @@ const controller = load('features/walk/mapController.ts');
 const places = load('features/walk/places.ts');
 const fix = { coords: { latitude: 37.8813, longitude: 127.7298, accuracy: 15 }, timestamp: 1792398000000 };
 
+test('standalone Android without a configured key cannot mount the native map, while Expo Go and iOS retain maps', () => {
+  for (const [platform, expoGo, configured, expected] of [
+    ['android', false, false, false], ['android', false, undefined, false],
+    ['android', false, 'true', false], ['android', false, true, true],
+    ['android', true, false, true], ['ios', false, false, true], ['web', true, true, false],
+  ]) {
+    const { nativeMapsAvailable } = load('features/walk/mapAvailability.ts', {
+      'react-native': { Platform: { OS: platform } },
+      expo: { isRunningInExpoGo: () => expoGo },
+      'expo-constants': { expoConfig: { extra: { maps: { androidConfigured: configured } } } },
+    });
+    assert.equal(nativeMapsAvailable, expected, `${platform}, Expo Go=${expoGo}, configured=${configured}`);
+  }
+});
+
+test('Android external map links preserve the selected coordinates and open Google Maps', () => {
+  const { api } = fixture({}, true, 'android');
+  const link = new URL(api.mapWebUrl({ latitude: 37.881312, longitude: 127.729856 }));
+  assert.equal(link.origin, 'https://www.google.com');
+  assert.equal(link.pathname, '/maps/search/');
+  assert.equal(link.searchParams.get('query'), '37.881312,127.729856');
+  assert.equal(link.searchParams.get('api'), '1');
+});
+
 function fixture(overrides = {}, isDevice = true, platform = 'ios', timing = deadline) {
   const calls = [];
   const location = {

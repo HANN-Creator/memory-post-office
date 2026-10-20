@@ -22,6 +22,8 @@
 | POST | /activity-attempts | 필요 | 답안 제출·서버 채점·저장 (201) |
 | GET | /activity-attempts | 필요 | 내 답안 기록 |
 | GET | /walk-courses | 없음 | 예시 코스 검색 |
+| GET | /walk-routing/status | 없음 | TMAP 경로 중계 설정 유무 |
+| POST | /walk-routing/pedestrian | 없음 | TMAP 보행 경로 조회·GeoJSON 반환 |
 | POST | /walk-records | 필요 | 산책 체험 기록 저장 (201) |
 | GET | /walk-records | 필요 | 내 산책 체험 기록 |
 | POST | /postcards | 필요 | 엽서 생성 (201) |
@@ -96,6 +98,42 @@ GET /walk-courses?minutes=30&visits=park,postoffice&avoids=stairs
 ```
 
 시간은 0~86400초입니다. 응답의 mode는 항상 DEMO입니다. GPS나 실제 걸음 수를 저장하는 API가 아닙니다.
+
+## 실제 보행 경로
+
+`GET /walk-routing/status`:
+
+```json
+{"provider":"tmap","available":false}
+```
+
+`available`은 서버의 기능 활성화와 키 설정 유무만 나타냅니다. 키 인증·할당량·실제 경로 조회 성공 여부를 뜻하지 않습니다.
+
+`POST /walk-routing/pedestrian`:
+
+```json
+{
+  "start":{"latitude":37.8813,"longitude":127.7298},
+  "end":{"latitude":37.8850,"longitude":127.7350},
+  "waypoints":[],
+  "option":0
+}
+```
+
+- 국내 좌표 범위: 위도 32~40, 경도 124~132. `waypoints` 배열은 필수이며 0~5개입니다. 출발·경유·도착 사이 직선 거리 합은 5m~10km입니다.
+- `option`: 0 추천, 4 추천·대로 우선, 10 최단, 30 최단·계단 제외. 사용자 지정 장소 이름이나 앱키는 요청하지 않습니다.
+- 성공 응답은 TMAP `FeatureCollection` GeoJSON이며 `Cache-Control: no-store`입니다. 선 좌표는 `[경도, 위도]`, 출발 Point의 `totalTime`은 초, `totalDistance`는 미터입니다. 앱은 선 연결·출발/도착/경유지 일치·단위를 확인한 뒤 사용합니다.
+- 이 API는 한 구간을 중계합니다. 왕복 후보 구성, 모든 방문 핀 경유, 시간 ±5분과 × 주변 50m 제외, 우회 재조회는 앱의 `roadRoutes.ts`에서 수행합니다. 서버 응답 자체가 회피 검사를 완료한 코스라는 뜻은 아닙니다.
+- 요청 제한: IP당 분당 30회, 서버 전체 분당 120회, 공급자 동시 요청 4개. 좌표는 DB에 저장하지 않습니다. 실제 경로를 `/walk-records`의 예시 코스 ID로 저장하지 않습니다.
+
+| 상태 | code | 의미 |
+| --- | --- | --- |
+| 400 | INVALID_REQUEST | 좌표·경유지·옵션 등 입력 오류 |
+| 422 | WALK_ROUTE_NOT_FOUND | 지점을 잇는 경로를 찾지 못함 |
+| 429 | WALK_ROUTING_BUSY | 앱 서버 또는 공급자 요청 제한 |
+| 502 | WALK_PROVIDER_AUTH | 공급자 키 인증·권한 실패 |
+| 502 | WALK_PROVIDER_UNAVAILABLE | 공급자 실패·시간 초과·응답 오류 |
+| 503 | WALK_ROUTING_NOT_CONFIGURED | 기능 비활성화 또는 앱키 없음 |
 
 ## 엽서
 

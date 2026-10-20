@@ -33,6 +33,8 @@ public class SecurityConfig {
             .formLogin(value -> value.disable()).httpBasic(value -> value.disable()).logout(value -> value.disable())
             .authorizeHttpRequests(value -> value
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/walk-routing/status").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/walk-routing/pedestrian").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/activities", "/api/v1/activities/exercises", "/api/v1/activities/exercises/picture-match-v1", "/api/v1/walk-courses", "/api/v1/membership/plans").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/recovery", "/api/v1/auth/password/reset").permitAll()
                 .anyRequest().authenticated())

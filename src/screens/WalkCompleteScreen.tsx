@@ -16,28 +16,29 @@ import { playSound } from '../features/sound/sounds';
 import type { WalkScreenProps } from '../navigation/types';
 
 export function WalkCompleteScreen({ navigation, route }: WalkScreenProps<'WalkComplete'>) {
-  const course = walkCourses.find(item => item.id === route.params.courseId);
-  const { setSelectedId } = useWalk();
+  const { setSelectedId, roadRecommendation } = useWalk();
+  const liveCourse = roadRecommendation?.courses.find(item => item.id === route.params.courseId);
+  const course = liveCourse ?? walkCourses.find(item => item.id === route.params.courseId);
   const session = useSession();
   const requestId = useRef(randomUUID());
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   async function save() {
-    if (busy || saved || !course) return;
+    if (busy || saved || !course || liveCourse) return;
     setBusy(true); setNotice('');
     try { await dataService.saveWalk(requestId.current, course.id, route.params.seconds); setSaved(true); setNotice('체험 기록을 저장했어요. 내 정보에서 확인할 수 있어요.'); void playSound('saved'); }
     catch (error) { setNotice(authErrorMessage(error)); }
     finally { setBusy(false); }
   }
   return <View style={styles.screen}>
-    <StatusBar style="dark" /><WalkHeader title="산책 체험 마무리" step="완료" onClose={() => navigation.getParent()?.goBack()} />
+    <StatusBar style="dark" /><WalkHeader title={liveCourse ? '산책 마무리' : '산책 체험 마무리'} step="완료" onClose={() => navigation.getParent()?.goBack()} />
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={styles.check}><AppIcon name="check" size={52} color="#8D783B" /></View>
-      <Text accessibilityRole="header" style={styles.heading}>산책 화면을{ '\n' }둘러보셨어요!</Text>
+      <Text accessibilityRole="header" style={styles.heading}>{liveCourse ? '산책을 마쳤어요!' : '산책 화면을\n둘러보셨어요!'}</Text>
       <Text style={styles.description}>다음에는 어떤 길을 걸어볼까요?</Text>
-      <View style={styles.card}><Text style={styles.label}>체험 시간</Text><Text style={styles.time}>{formatWalkTime(route.params.seconds)}</Text><Text style={styles.route}>{course?.title ?? '선택한 예시 코스'}</Text><Text style={styles.label}>{session ? '체험 시간만 저장해요.\n실제 걸음 수와 위치를 측정한 기록은 아니에요.' : '로그인하면 체험 시간을 저장할 수 있어요.'}</Text></View>
-      {session && <PrimaryButton title={saved ? '저장 완료' : '체험 기록 저장'} disabled={saved} busy={busy} onPress={save} style={styles.again} />}
+      <View style={styles.card}><Text style={styles.label}>{liveCourse ? '산책 시간' : '체험 시간'}</Text><Text style={styles.time}>{formatWalkTime(route.params.seconds)}</Text><Text style={styles.route}>{course?.title ?? '선택한 예시 코스'}</Text><Text style={styles.label}>{liveCourse ? '이번 산책 시간은 이 화면에서만 확인할 수 있어요.\n실제 이동 거리와 걸음 수는 측정하지 않았어요.' : session ? '체험 시간만 저장해요.\n실제 걸음 수와 위치를 측정한 기록은 아니에요.' : '로그인하면 체험 시간을 저장할 수 있어요.'}</Text></View>
+      {session && !liveCourse && <PrimaryButton title={saved ? '저장 완료' : '체험 기록 저장'} disabled={saved} busy={busy} onPress={save} style={styles.again} />}
       <ServiceNotice message={notice} />
       <PrimaryButton title="다른 코스 둘러보기" onPress={() => { setSelectedId(null); navigation.popTo('WalkPrepare'); }} style={styles.again} />
     </ScrollView>

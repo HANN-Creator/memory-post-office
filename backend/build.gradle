@@ -41,3 +41,15 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+springBoot {
+	mainClass = 'com.memorypostoffice.api.MemoryPostOfficeApiApplication'
+}
+
+// Stateless routing deployment; the full account/database application remains available.
+tasks.register('bootRoutingJar', org.springframework.boot.gradle.tasks.bundling.BootJar) {
+	archiveFileName = 'memory-post-office-routing.jar'
+	mainClass = 'com.memorypostoffice.routing.RoutingApplication'
+	targetJavaVersion = JavaVersion.VERSION_21
+	classpath = sourceSets.main.runtimeClasspath
+}

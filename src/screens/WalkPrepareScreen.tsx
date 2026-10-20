@@ -99,8 +99,8 @@ export function WalkPrepareScreen({ navigation }: WalkScreenProps<'WalkPrepare'>
         </Pressable>)}</View>
       </View>
     </ScrollView>
-    <WalkFooter><PrimaryButton title="길찾기" style={styles.primary} onPress={() => navigation.navigate('WalkNearby')} />
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('WalkRoutes')} style={styles.demoLink}><Text style={styles.demoLabel}>코스 예시 보기</Text></Pressable>
+    <WalkFooter><PrimaryButton title="길찾기" style={styles.primary} onPress={() => navigation.navigate('WalkRoutes')} />
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('WalkNearby')} style={styles.demoLink}><Text style={styles.demoLabel}>내 주변 지도 보기</Text></Pressable>
     </WalkFooter>
     </View>
     <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={closeSheet}

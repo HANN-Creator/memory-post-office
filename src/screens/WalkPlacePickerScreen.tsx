@@ -9,7 +9,9 @@ import { PlacePickerMap } from '../features/walk/PlacePickerMap';
 import { MapBadge, MapControl, MapHeader, mapPalette } from '../features/walk/MapChrome';
 import { useMapLocation } from '../features/walk/useMapLocation';
 import { useWalk } from '../features/walk/WalkContext';
+import { nativeMapsAvailable } from '../features/walk/mapAvailability';
 import { PLACE_NAME_LIMIT, type PlaceCoordinate } from '../features/walk/places';
+import { AVOID_RADIUS_METERS } from '../features/walk/routeAvoidance';
 import { fonts } from '../theme';
 import type { WalkScreenProps } from '../navigation/types';
 
@@ -42,12 +44,12 @@ export function WalkPlacePickerScreen({ navigation, route }: WalkScreenProps<'Wa
     {focused && <StatusBar style="dark" />}
     <View style={styles.mapArea}>
       <PlacePickerMap kind={kind} detailed={detailed} position={location.position} coordinate={coordinate} recenterVersion={recenterVersion} onSelect={select} />
-      <MapHeader title={avoid ? '피할 길 고르기' : '가고 싶은 곳 고르기'} subtitle={Platform.OS === 'web' ? '장소 선택은 휴대폰 앱에서' : '지도를 누르면 핀이 놓여요'} detailed={detailed} setDetailed={setDetailed}
+      <MapHeader title={avoid ? '피할 길 고르기' : '가고 싶은 곳 고르기'} subtitle={nativeMapsAvailable ? '지도를 누르면 핀이 놓여요' : '지도 선택 기능 안내'} detailed={detailed} setDetailed={setDetailed}
         onBack={() => { if (!savingRef.current) navigation.goBack(); }} />
-      {Platform.OS !== 'web' && <View style={styles.mapControls}><MapControl icon="locate" label="현재 위치" busy={location.loading}
+      {nativeMapsAvailable && <View style={styles.mapControls}><MapControl icon="locate" label="현재 위치" busy={location.loading}
         onPress={() => { Keyboard.dismiss(); void location.refresh().then(() => setRecenterVersion(value => value + 1)); }} /></View>}
     </View>
-    <ScrollView style={styles.form} contentContainerStyle={[styles.formContent, { paddingBottom: Math.max(20, insets.bottom + 8) }]}
+    {nativeMapsAvailable && <ScrollView style={styles.form} contentContainerStyle={[styles.formContent, { paddingBottom: Math.max(20, insets.bottom + 8) }]}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
       <View style={styles.cardHeading}><MapBadge kind={kind} /><View style={styles.headingCopy}>
         <Text style={styles.heading}>{coordinate ? '이곳에 이름을 붙여요' : '원하는 곳에 핀을 놓아요'}</Text>
@@ -58,6 +60,7 @@ export function WalkPlacePickerScreen({ navigation, route }: WalkScreenProps<'Wa
         <View style={styles.step}><View style={[styles.stepCircle, coordinate && styles.stepActive]}><Text style={styles.stepNumber}>2</Text></View><Text style={styles.stepLabel}>이름 붙이기</Text></View>
       </View>
       {coordinate && <Text accessibilityLiveRegion="polite" style={styles.hint}>핀을 길게 눌러 끌거나, 다른 곳을 눌러 옮길 수 있어요.</Text>}
+      {avoid && <Text style={styles.hint}>이 핀 주변 {AVOID_RADIUS_METERS}m를 지나는 코스는 추천에서 제외해요.</Text>}
       {!!location.error && <View><Text accessibilityRole="alert" style={styles.error}>{location.error} 지도를 움직여 직접 고를 수도 있어요.</Text>
         {location.settings && Platform.OS !== 'web' && <Pressable accessibilityRole="button" onPress={() => { void Linking.openSettings().catch(() => setError('기기 설정에서 위치 접근을 허용해 주세요.')); }} style={styles.settings}><Text style={styles.link}>위치 설정 열기</Text></Pressable>}
       </View>}
@@ -68,7 +71,7 @@ export function WalkPlacePickerScreen({ navigation, route }: WalkScreenProps<'Wa
       {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
       <PrimaryButton title={avoid ? '이 길 추가하기' : '이 장소 추가하기'} style={styles.primary} onPress={() => { void save(); }} busy={saving} disabled={!coordinate || !name.trim() || Platform.OS === 'web'} />
       <Text style={styles.note}>선택한 위치와 이름을 이 기기에 저장해요.</Text>
-    </ScrollView>
+    </ScrollView>}
   </KeyboardAvoidingView>;
 }
 

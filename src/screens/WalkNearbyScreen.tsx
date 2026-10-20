@@ -9,6 +9,8 @@ import { NearbyMap } from '../features/walk/NearbyMap';
 import { MapBadge, MapControl, MapHeader, MapLegend, mapPalette } from '../features/walk/MapChrome';
 import { useMapLocation } from '../features/walk/useMapLocation';
 import { useWalk } from '../features/walk/WalkContext';
+import { nativeMapsAvailable } from '../features/walk/mapAvailability';
+import { AVOID_RADIUS_METERS } from '../features/walk/routeAvoidance';
 import { fonts } from '../theme';
 import type { WalkScreenProps } from '../navigation/types';
 
@@ -35,7 +37,7 @@ export function WalkNearbyScreen({ navigation }: WalkScreenProps<'WalkNearby'>) 
         <Text style={styles.emptyCopy}>{location.loading ? '현재 위치를 확인하고 있어요.' : '현재 위치를 확인하면\n주변의 길을 살펴볼 수 있어요.'}</Text>
       </View>}
       <MapHeader title="우리 동네 산책" subtitle="내 주변과 내가 고른 장소" onBack={() => navigation.goBack()} detailed={detailed} setDetailed={setDetailed} />
-      {mapVisible && Platform.OS !== 'web' && <View style={styles.mapControls}><MapControl icon="expand" label="전체 보기" onPress={() => setRecenterVersion(value => value + 1)} /></View>}
+      {mapVisible && nativeMapsAvailable && <View style={styles.mapControls}><MapControl icon="expand" label="전체 보기" onPress={() => setRecenterVersion(value => value + 1)} /></View>}
     </View>
     <View style={[styles.card, { paddingBottom: Math.max(20, insets.bottom + 8), maxHeight: height * 0.48 }]}>
       <View style={styles.cardHeading}><View style={styles.cardHeadingCopy}>
@@ -49,9 +51,9 @@ export function WalkNearbyScreen({ navigation }: WalkScreenProps<'WalkNearby'>) 
           {selectedAvoidPlaces.map(place => <View key={place.id} style={[styles.placeChip, styles.avoidChip]}><AppIcon name="close" size={15} color="#9F5B49" /><Text style={styles.chipLabel}>{place.name}</Text></View>)}
         </View>}
         {position && <View style={styles.locationLine}><View style={styles.liveDot} /><Text style={styles.locationLabel}>{position.simulated ? '테스트 위치' : '현재 위치'} 확인 · {updatedAt}</Text></View>}
-        {!hasSelectedPoints && <Text style={styles.body}>{mapVisible ? '지도를 움직여 천천히 둘러보세요.' : '산책 준비에서 가고 싶은 곳을 추가할 수 있어요.'}</Text>}
+        {!hasSelectedPoints && <Text style={styles.body}>{mapVisible ? nativeMapsAvailable ? '지도를 움직여 천천히 둘러보세요.' : '위의 지도 열기 버튼으로 주변을 확인해요.' : '현재 위치를 확인해 주변을 살펴보세요.'}</Text>}
         {position?.accuracy !== null && position?.accuracy !== undefined && position.accuracy > 100 && <Text style={styles.body}>위치 오차가 커 주변 범위를 넓게 표시했어요.</Text>}
-        {selectedAvoidPlaces.length > 0 && <Text style={styles.body}>× 핀은 피할 지점이에요. 우회 경로 안내는 준비 중이에요.</Text>}
+        {selectedAvoidPlaces.length > 0 && <Text style={styles.body}>× 핀 주변 {AVOID_RADIUS_METERS}m는 회피 구역이에요. 이 안을 지나는 경로와 회피 여부를 확인할 수 없는 경로는 추천에서 제외해요.</Text>}
         {!!location.error && <Text accessibilityRole="alert" style={styles.error}>{location.error}</Text>}
         {!!settingsError && <Text accessibilityRole="alert" style={styles.error}>{settingsError}</Text>}
         {location.settings && Platform.OS !== 'web' && <Pressable accessibilityRole="button" onPress={() => { setSettingsError(''); void Linking.openSettings().catch(() => setSettingsError('기기 설정에서 위치 접근을 허용해 주세요.')); }} style={styles.settings}><Text style={styles.link}>위치 설정 열기</Text></Pressable>}

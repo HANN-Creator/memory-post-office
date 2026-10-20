@@ -1,16 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import MapView from 'react-native-maps';
+import MapView, { Circle } from 'react-native-maps';
 import { mapRegion } from './mapLocation';
 import { mapAppearance } from './mapAppearance.native';
 import { MapPin } from './MapPin.native';
+import { nativeMapsAvailable } from './mapAvailability';
+import { PlacePickerUnavailable } from './MapFallback';
+import { AVOID_RADIUS_METERS } from './routeAvoidance';
 import { isPlaceCoordinate, type PlaceCoordinate } from './places';
 import type { PlacePickerMapProps } from './PlacePickerMap.types';
 
 // A country-wide viewport is only a starting view, not a selected destination or GPS fallback.
 const initialRegion = { latitude: 36.3, longitude: 127.8, latitudeDelta: 7, longitudeDelta: 7 };
 
-export function PlacePickerMap({ position, coordinate, recenterVersion, onSelect, kind, detailed }: PlacePickerMapProps) {
+export function PlacePickerMap(props: PlacePickerMapProps) {
+  return nativeMapsAvailable ? <NativePlacePickerMap {...props} /> : <PlacePickerUnavailable />;
+}
+
+function NativePlacePickerMap({ position, coordinate, recenterVersion, onSelect, kind, detailed }: PlacePickerMapProps) {
   const avoid = kind === 'avoid';
   const map = useRef<MapView>(null);
   const touched = useRef(false);
@@ -34,7 +41,9 @@ export function PlacePickerMap({ position, coordinate, recenterVersion, onSelect
       {...mapAppearance(detailed)}>
       {position && <MapPin kind="current" coordinate={position} title={position.simulated ? '테스트 위치' : '확인한 현재 위치'}
         onPress={() => select(position)} />}
-      {coordinate && <MapPin kind={kind} coordinate={coordinate} title={avoid ? '피하고 싶은 길' : '내가 선택한 장소'} draggable
+      {coordinate && avoid && <Circle center={coordinate} radius={AVOID_RADIUS_METERS}
+        fillColor="rgba(217,143,112,0.20)" strokeColor="rgba(180,96,62,0.70)" strokeWidth={1.5} />}
+      {coordinate && <MapPin kind={kind} coordinate={coordinate} title={avoid ? `피하고 싶은 길 · 반경 ${AVOID_RADIUS_METERS}m` : '내가 선택한 장소'} draggable
         onDragEnd={event => select(event.nativeEvent.coordinate)} />}
     </MapView>
   </View>;

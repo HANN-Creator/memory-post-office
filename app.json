@@ -2,7 +2,7 @@
   "expo": {
     "name": "추억우체국",
     "slug": "memory-post-office",
-    "version": "1.0.0",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,6 +10,8 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.hanncreator.memorypostoffice",
+      "versionCode": 4,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false
     },

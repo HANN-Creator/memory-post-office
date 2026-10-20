@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { WalkCourse } from '../data/walks';
+import { PREVIEW_AVOID_ZONES } from '../features/walk/previewAvoidance';
 import { fonts } from '../theme';
 
 const mainRoads = [
@@ -57,7 +58,7 @@ const buildings = [
   [218,527,15,23,18],[251,520,14,27,18],[284,529,14,27,18],[321,534,14,24,18],
 ];
 function Pin({ x, y, label, avoid = false }: { x: number; y: number; label: string; avoid?: boolean }) {
-  const color = avoid ? '#EDA167' : '#E5C267';
+  const color = avoid ? '#D98F70' : '#DAB45C';
   return <G transform={`translate(${x},${y})`}>
     <Path d="M0 12v12" stroke={color} strokeWidth={3} strokeLinecap="round" />
     <Circle r={14} fill="#FFFFFF" stroke={color} strokeWidth={2.8} />
@@ -73,19 +74,21 @@ export function WalkMap({ course, height = 350, showNotice = true }: { course?: 
   return <View style={[styles.map, { height }]}>
     <View accessible accessibilityLabel={course ? `예시 지도, ${course.title} 경로. 실제 길 안내가 아닙니다.` : '예시 동네 지도. 코스를 고르면 경로가 표시됩니다.'} style={StyleSheet.absoluteFill}>
       <Svg width="100%" height="100%" viewBox={`0 0 390 ${sceneHeight}`}>
-        <Rect width={390} height={sceneHeight} fill="#F1F2F0" />
+        <Rect width={390} height={sceneHeight} fill="#EFF1E9" />
         <G transform={focused ? `translate(-251 ${-85 * yScale}) scale(1.35)` : undefined}>
           <G transform={`scale(1 ${yScale})`}>
-          <Path d="m165 189 27 13-20 45-30-9Z" fill="#E7ECDF" />
+          <Path d="m165 189 27 13-20 45-30-9Z" fill="#DBE5CD" />
           <Path d="m8 326 44 20-18 43-40-13Z" fill="#E8EBE5" />
           <Path d="m101 438 18 6-11 36-16-5Z" fill="#E7ECDF" />
           <Path d="m-10 417 46 13-19 53-37-8Z" fill="#E4E7E2" />
           {buildings.map(([x,y,w,h,r], index) => <Rect key={index} x={x} y={y} width={w} height={h} rx={1} rotation={r} origin={`${x},${y}`} fill={index % 3 === 0 ? '#E9ECE7' : '#EBEDE9'} />)}
           {smallRoads.map((d, index) => <Path key={`s${index}`} d={d} fill="none" stroke="#FFFFFF" strokeWidth={3.2} strokeLinejoin="round" />)}
           {mainRoads.map((d, index) => <G key={`m${index}`}><Path d={d} fill="none" stroke="#E5E7E2" strokeWidth={10} /><Path d={d} fill="none" stroke="#FFFFFF" strokeWidth={7} /></G>)}
-          {course && <><Path d={course.path} fill="none" stroke="#FFFFFF" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" /><Path d={course.path} fill="none" stroke="#F3C65A" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" /></>}
+          {PREVIEW_AVOID_ZONES.map(zone => <Circle key={zone.id} cx={zone.x} cy={zone.y} r={zone.radius} fill="#F2B29D" fillOpacity={0.24} stroke="#CC866A" strokeWidth={1.2} strokeDasharray="4 3" />)}
+          {course && <><Path d={course.path} fill="none" stroke="#FFFFFF" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" /><Path d={course.path} fill="none" stroke="#F0BE49" strokeWidth={4.5} strokeLinecap="round" strokeLinejoin="round" /></>}
           </G>
-          <Pin x={141} y={263 * yScale - 24} label="1" /><Pin x={75} y={351 * yScale - 24} label="2" /><Pin x={239} y={157 * yScale - 24} label="×" avoid />
+          <Pin x={141} y={263 * yScale - 24} label="1" /><Pin x={75} y={351 * yScale - 24} label="2" />
+          {PREVIEW_AVOID_ZONES.map(zone => <Pin key={zone.id} x={zone.x} y={zone.y * yScale - 24} label="×" avoid />)}
           {course?.visits.includes('flowers') && <Pin x={166} y={474 * yScale - 24} label="3" />}
           <Circle cx={330} cy={270 * yScale} r={26} fill="#FFF1C2" fillOpacity={0.8} /><Circle cx={330} cy={270 * yScale} r={9} fill="#FFD56A" stroke="#FFFFFF" strokeWidth={2.5} />
         </G>

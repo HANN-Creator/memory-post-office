@@ -34,7 +34,10 @@ management:
   endpoint.health.show-details: never
   health.mail.enabled: ${MAIL_ENABLED:false}
 app:
-  cors-origins: ${CORS_ORIGINS:http://localhost:8082,http://127.0.0.1:8082,http://localhost:8081}
+  walk-routing:
+    enabled: ${WALK_ROUTING_ENABLED:false}
+    key: ${TMAP_APP_KEY:}
+  cors-origins: ${CORS_ORIGINS:http://localhost:8082,http://127.0.0.1:8082,http://localhost:8081,http://127.0.0.1:8081}
   session-hours: 12
   auth-limit: 30
   mail-enabled: ${MAIL_ENABLED:false}

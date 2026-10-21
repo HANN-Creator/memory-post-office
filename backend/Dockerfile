@@ -11,6 +11,8 @@ WORKDIR /app
 COPY --from=build --chown=app:app /build/build/libs/memory-post-office-routing.jar ./app.jar
 USER app
 ENV SERVER_ADDRESS=0.0.0.0 PORT=10000
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
+# This small, I/O-bound service favors fast wake-up on the free shared CPU over
+# peak JIT throughput. Avoid expensive tier-4 compilation during Spring startup.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1"
 EXPOSE 10000
 ENTRYPOINT ["java", "-jar", "app.jar"]

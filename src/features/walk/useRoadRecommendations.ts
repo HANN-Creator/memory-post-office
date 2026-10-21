@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useWalk } from './WalkContext';
@@ -12,36 +12,49 @@ export function useRoadRecommendations() {
   const input = { plan, visits: selectedPlaces, avoids: selectedAvoidPlaces };
   const key = roadConditionsKey(input);
   const active = useRef<AbortController | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [connecting, setConnecting] = useState(false);
+  const [stage, setStage] = useState<'idle' | 'connecting' | 'locating' | 'routing'>('idle');
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState('');
+  const busy = stage !== 'idle';
+  const cancel = useCallback(() => {
+    active.current?.abort(); active.current = null; setStage('idle');
+  }, []);
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    setElapsedSeconds(0);
+    const timer = setInterval(() => setElapsedSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
   useFocusEffect(useCallback(() => {
     setError('');
-    function cancel() { active.current?.abort(); active.current = null; setBusy(false); setConnecting(false); }
     const subscription = AppState.addEventListener('change', state => { if (state === 'background') cancel(); });
     return () => { subscription.remove(); cancel(); };
-  }, [key]));
+  }, [key, cancel]));
   async function refresh() {
     if (active.current) return;
     const controller = new AbortController(); active.current = controller;
-    setBusy(true); setConnecting(true); setError(''); setSelectedId(null); setRoadRecommendation(null);
+    setStage('connecting'); setElapsedSeconds(0); setError(''); setSelectedId(null); setRoadRecommendation(null);
     try {
       // Wake a sleeping cloud service before starting the bounded GPS/route search.
       await checkRoadRouting(controller.signal);
       if (active.current !== controller || controller.signal.aborted) return;
-      setConnecting(false);
+      setStage('locating');
       const result = await withDeadline(async signal => {
         const position = await locateMapPosition(signal, true);
         if (!position || Date.now() - position.timestamp > 120000 || position.timestamp > Date.now() + 10000)
           throw new RoadRouteError('LOCATION_STALE', '현재 위치를 다시 확인해 주세요.');
+        if (signal.aborted || active.current !== controller) throw new Error('취소된 요청입니다.');
+        setStage('routing');
         return buildRoadRecommendations(input, position, fetchRoadLeg, signal);
       }, controller.signal, 60000);
       if (active.current === controller && !controller.signal.aborted) setRoadRecommendation(result);
     } catch (failure) {
       if (active.current === controller && !controller.signal.aborted) setError(failure instanceof Error ? failure.message : '산책길을 찾지 못했어요. 다시 시도해 주세요.');
     } finally {
-      if (active.current === controller) { active.current = null; setBusy(false); setConnecting(false); }
+      if (active.current === controller) { active.current = null; setStage('idle'); }
     }
   }
-  return { input, result: roadRecommendation?.conditionsKey === key ? roadRecommendation : null, busy, connecting, error, refresh };
+  return { input, result: roadRecommendation?.conditionsKey === key ? roadRecommendation : null,
+    busy, stage, elapsedSeconds, error, refresh, cancel };
 }

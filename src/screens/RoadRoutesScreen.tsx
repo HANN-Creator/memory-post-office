@@ -15,7 +15,10 @@ import type { WalkScreenProps } from '../navigation/types';
 
 export function RoadRoutesScreen({ navigation, onPreview }: WalkScreenProps<'WalkRoutes'> & { onPreview: () => void }) {
   const { plan, selectedId, setSelectedId, selectedPlaces, selectedAvoidPlaces } = useWalk();
-  const { input, result, busy, connecting, error, refresh } = useRoadRecommendations();
+  const { input, result, busy, stage, elapsedSeconds, error, refresh, cancel } = useRoadRecommendations();
+  const connecting = stage === 'connecting';
+  const progressTitle = connecting ? '서버에 연결하고 있어요'
+    : stage === 'locating' ? '현재 위치를 확인하고 있어요' : '걸을 수 있는 길을 찾고 있어요';
   const [startError, setStartError] = useState('');
   const focused = useIsFocused();
   const { height, width, fontScale } = useWindowDimensions();
@@ -33,7 +36,7 @@ export function RoadRoutesScreen({ navigation, onPreview }: WalkScreenProps<'Wal
           routeCoordinates={selected?.coordinates} detailed={false} topInset={insets.top + 80} recenterVersion={0} />
           : <View style={[styles.empty, { flex: 1, paddingTop: insets.top + 100 }]}>
             {busy ? <ActivityIndicator size="large" color="#738A66" /> : <AppIcon name="map" size={48} color="#738A66" />}
-            <Text style={styles.emptyCopy}>{connecting ? '길찾기를 준비하고 있어요' : busy ? '주변의 도보 경로를 확인하고 있어요' : '현재 위치에서 출발해\n다시 돌아오는 길을 찾아드려요.'}</Text>
+            <Text style={styles.emptyCopy}>{busy ? progressTitle : '현재 위치에서 출발해\n다시 돌아오는 길을 찾아드려요.'}</Text>
           </View>}
         <View pointerEvents="box-none" style={[styles.mapHeader, { paddingTop: insets.top + 10 }]}>
           <Pressable accessibilityRole="button" accessibilityLabel="산책 준비로 돌아가기" onPress={() => navigation.goBack()} style={styles.back}><AppIcon name="back" size={24} color="#4F5947" /></Pressable>
@@ -45,7 +48,7 @@ export function RoadRoutesScreen({ navigation, onPreview }: WalkScreenProps<'Wal
       <View style={styles.sheet}>
         <View style={styles.sheetHandle} />
         <View style={styles.sheetHeading}>
-          <View style={styles.headingCopy}><Text accessibilityRole="header" style={styles.title}>{connecting ? '길찾기를 준비하고 있어요' : busy ? '피할 길을 확인하고 있어요' : courses.length ? '어떤 길로 걸어볼까요?' : result ? '조건에 맞는 길을 찾지 못했어요' : '내 주변 산책길 찾기'}</Text>
+          <View style={styles.headingCopy}><Text accessibilityRole="header" style={styles.title}>{busy ? progressTitle : courses.length ? '어떤 길로 걸어볼까요?' : result ? '조건에 맞는 길을 찾지 못했어요' : '내 주변 산책길 찾기'}</Text>
             <Text style={styles.subtitle}>{courses.length ? `${courses.length}개의 실제 도보 코스` : '× 핀 주변 50m를 지나는 경로는 제외해요.'}</Text></View>
           <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={styles.change}><Text style={styles.changeLabel}>조건 변경</Text></Pressable>
         </View>
@@ -67,7 +70,11 @@ export function RoadRoutesScreen({ navigation, onPreview }: WalkScreenProps<'Wal
           })}
         </ScrollView>}
         <View style={[styles.notice, { paddingTop: 14, paddingBottom: 16, gap: 10 }]}>
-          {connecting && <Text accessibilityLiveRegion="polite" style={styles.noticeText}>처음 연결할 때는 1분 정도 걸릴 수 있어요. 잠시만 기다려 주세요.</Text>}
+          {busy && <Text style={styles.noticeText}>{elapsedSeconds}초 경과 · {connecting ? '1/3 서버 연결' : stage === 'locating' ? '2/3 현재 위치' : '3/3 경로 확인'}</Text>}
+          {connecting && <Text accessibilityLiveRegion="polite" style={styles.noticeText}>{elapsedSeconds >= 15
+            ? '연결이 늦어져 자동으로 다시 확인하고 있어요. 서버가 준비되는 데 시간이 걸릴 수 있어요.'
+            : '서버 연결을 확인하고 있어요. 첫 연결은 잠시 걸릴 수 있어요.'}</Text>}
+          {stage === 'locating' && <Text style={styles.noticeText}>위치 권한을 허용하고 잠시 기다려 주세요.</Text>}
           {!!error && <Text accessibilityRole="alert" style={styles.avoidanceNotice}>{error}</Text>}
           {!!startError && <Text accessibilityRole="alert" style={styles.avoidanceNotice}>{startError}</Text>}
           {result && !courses.length && <Text style={styles.noticeText}>시간·방문 장소·회피 구역을 모두 만족하는 후보가 없어요. 조건을 바꾸거나 다른 위치에서 다시 찾아주세요.</Text>}
@@ -76,6 +83,7 @@ export function RoadRoutesScreen({ navigation, onPreview }: WalkScreenProps<'Wal
           {result && <Text style={styles.noticeText}>도보 경로: TMAP · 시설 수는 제공된 안내 기준이에요. 현장 통행 상황과 다를 수 있어요.</Text>}
           <PrimaryButton title={connecting ? '길찾기 준비 중' : busy ? '산책길 찾는 중' : result ? '현재 위치에서 다시 찾기' : '현재 위치로 길찾기'} busy={busy}
             onPress={() => { setStartError(''); void refresh(); }} style={styles.start} />
+          {busy && <Pressable accessibilityRole="button" accessibilityLabel="길찾기 취소" onPress={cancel} style={styles.change}><Text style={styles.changeLabel}>취소</Text></Pressable>}
           <Text style={styles.noticeText}>누르면 현재 위치와 선택한 방문 좌표를 길찾기 서버와 TMAP에 보내요. 회피 지점은 앱에서 검사하며, 필요하면 우회용 경유 좌표도 보내요.</Text>
           {!selectedPlaces.length && !selectedAvoidPlaces.length && <Pressable accessibilityRole="button" onPress={onPreview} style={styles.change}><Text style={styles.changeLabel}>예시 코스 둘러보기</Text></Pressable>}
         </View>

@@ -15,7 +15,9 @@ export type HomeStackParamList = {
   HandExercise: undefined;
   AttentionLessons: undefined;
   AlternatingHands: undefined;
+  SpatialLessons: undefined;
   ShapeConnect: undefined;
+  FlowerShadow: undefined;
 };
 
 export type MainTabParamList = {

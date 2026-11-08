@@ -25,7 +25,10 @@ public class ExerciseCatalog {
             ids.add("finger-exercise-step2");
             ids.add("picture-match-v1");
         }
-        if (activityId.equals("spatial")) ids.add("shape-connect-worksheet-1");
+        if (activityId.equals("spatial")) {
+            ids.add("shape-connect-worksheet-1");
+            ids.add("flower-shadow-worksheet-4");
+        }
         for (var exercise : exercises) if (activityId.equals(exercise.activityId)) ids.add(exercise.id);
         return ids;
     }
@@ -41,6 +44,11 @@ public class ExerciseCatalog {
         if (id.equals("shape-connect-worksheet-1")) {
             if (!answer.equals("completed")) throw ApiException.badRequest("모든 모양을 연결한 뒤 다시 시도해 주세요.");
             return new Grade(true, false, "같은 모양 연결하기 · 1번", "세 그림에서 같은 모양 열두 쌍을 연결했어요.");
+        }
+        if (id.equals("flower-shadow-worksheet-4")) {
+            if (!answer.matches("[1-4](,[1-4]){4}")) throw ApiException.badRequest("다섯 그림자의 답을 확인해 주세요.");
+            boolean correct = answer.equals("1,2,4,1,4");
+            return new Grade(correct, true, "같은 그림의 그림자 찾기 · 4번", correct ? "다섯 꽃의 그림자를 모두 찾았어요." : "꽃과 잎의 모양을 다시 살펴봐요.");
         }
         if (id.equals("picture-match-v1")) {
             if (!Set.of("yellow", "coral", "blue").contains(answer)) throw ApiException.badRequest("그림을 다시 골라주세요.");

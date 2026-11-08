@@ -132,6 +132,21 @@ class ApiIntegrationTests {
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
         assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("shape-connect-worksheet-1");
     }
+    @Test void flowerShadowWorksheetGradesFiveChoicesAndAppearsAsRecentSpatialActivity() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "flower-shadow-worksheet-4", "answer", "1,2"), owner.token).status).isEqualTo(400);
+        var incorrect = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "flower-shadow-worksheet-4", "answer", "1,1,1,1,1"), owner.token);
+        assertThat(incorrect.status).isEqualTo(201);
+        assertThat(incorrect.body.path("correct").asBoolean()).isFalse();
+        assertThat(incorrect.body.path("scored").asBoolean()).isTrue();
+        var correct = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "flower-shadow-worksheet-4", "answer", "1,2,4,1,4"), owner.token);
+        assertThat(correct.status).isEqualTo(201);
+        assertThat(correct.body.path("correct").asBoolean()).isTrue();
+        assertThat(correct.body.path("title").asText()).isEqualTo("같은 그림의 그림자 찾기 · 4번");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("flower-shadow-worksheet-4");
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

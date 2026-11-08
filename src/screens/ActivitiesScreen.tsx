@@ -59,6 +59,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     if (!exerciseId || exerciseId === 'finger-exercise-step1') navigation.navigate('HandExercise');
     else if (exerciseId === 'finger-exercise-step2') navigation.navigate('AlternatingHands');
     else if (exerciseId === 'shape-connect-worksheet-1') navigation.navigate('ShapeConnect');
+    else if (exerciseId === 'flower-shadow-worksheet-4') navigation.navigate('FlowerShadow');
     else if (exerciseId === 'picture-match-v1') navigation.navigate('PictureMatch');
     else if (latest && recentExercise) navigation.navigate('ActivityPlay', { id: latest.activity.id, startExerciseId: exerciseId });
     else if (latest) navigation.navigate('ActivityDetail', { id: latest.activity.id });
@@ -111,7 +112,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     <Text accessibilityRole="header" style={styles.sectionTitle}>영역별로 활동하기</Text>
     <View style={styles.grid}>
       {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.domain}, ${cardSubtitle(activity.id)}`}
-        onPress={() => activity.id === 'attention' ? navigation.navigate('AttentionLessons') : activity.id === 'spatial' ? navigation.navigate('ShapeConnect') : navigation.navigate('ActivityDetail', { id: activity.id })}
+        onPress={() => activity.id === 'attention' ? navigation.navigate('AttentionLessons') : activity.id === 'spatial' ? navigation.navigate('SpatialLessons') : navigation.navigate('ActivityDetail', { id: activity.id })}
         style={({ pressed }) => [styles.card, { width: stacked ? contentWidth : (contentWidth - 14) / 2, backgroundColor: activity.background, borderColor: activity.border }, pressed && styles.pressed]}>
         <View style={styles.cardTop}><ActivityIcon name={activity.id} size={32} /><AppIcon name="chevron" size={16} color="#9B9F87" /></View>
         <Text style={styles.cardTitle}>{activity.domain}</Text>

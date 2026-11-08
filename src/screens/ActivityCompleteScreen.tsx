@@ -7,10 +7,10 @@ import { colors, fonts } from '../theme';
 import type { HomeStackScreenProps } from '../navigation/types';
 
 export function ActivityCompleteScreen({ navigation, route }: HomeStackScreenProps<'ActivityComplete'>) {
-  const { activityId, count, correct, saved, story, worksheetTitle } = route.params;
-  const title = worksheetTitle ?? activities.find(item => item.id === activityId)?.title ?? '오늘의 활동';
-  return <DetailLayout title="오늘도 잘하셨어요!" badge={worksheetTitle ? '학습지 완료' : '활동 완료'} description="나를 위한 작은 시간을 보냈어요." onBack={() => navigation.popTo('Activities')}>
-    <View style={styles.hero}><ExerciseArt name="envelope" size={120} /><Text style={styles.heading}>{title}{worksheetTitle ? '를 살펴봤어요' : '를 마쳤어요'}</Text><Text style={styles.summary}>{worksheetTitle ? '천천히 집중해서 살펴보셨어요.' : story ? '소중한 추억 한 편' : `${count}문제를 차근차근 살펴봤어요.`}</Text>{!story && !worksheetTitle && <View style={styles.score}><Text style={styles.scoreNumber}>{correct} / {count}</Text><Text style={styles.note}>맞힌 문제</Text></View>}</View>
+  const { activityId, count, correct, saved, story, activityTitle, summary, unscored } = route.params;
+  const title = activityTitle ?? activities.find(item => item.id === activityId)?.title ?? '오늘의 활동';
+  return <DetailLayout title="오늘도 잘하셨어요!" badge="활동 완료" description="나를 위한 작은 시간을 보냈어요." onBack={() => navigation.popTo('Activities')}>
+    <View style={styles.hero}><ExerciseArt name="envelope" size={120} /><Text style={styles.heading}>{title}를 마쳤어요</Text><Text style={styles.summary}>{summary ?? (story ? '소중한 추억 한 편' : `${count}문제를 차근차근 살펴봤어요.`)}</Text>{!story && !unscored && <View style={styles.score}><Text style={styles.scoreNumber}>{correct} / {count}</Text><Text style={styles.note}>맞힌 문제</Text></View>}</View>
     <View style={styles.saved}><Text style={styles.savedTitle}>{saved ? '기록을 남겼어요' : '즐겁게 체험하셨어요'}</Text><Text style={styles.note}>{saved ? '내 정보의 활동·산책 기록에서\n오늘의 활동을 다시 볼 수 있어요.' : '미리보기 기록은 저장되지 않아요.\n로그인하면 나의 활동을 모을 수 있어요.'}</Text></View>
     <View style={{ gap: 12 }}>
       {!!story && <PrimaryButton title="이 이야기로 엽서 쓰기" onPress={() => navigation.navigate('PostcardEditor', { draft: { title: '어릴 적 우리 동네', message: story, theme: 'postoffice' } })} />}

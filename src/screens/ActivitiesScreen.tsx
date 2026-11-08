@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppIcon } from '../components/AppIcon';
 import { ActivityIcon } from '../components/ActivityIcon';
 import { activities } from '../data/activities';
+import { worksheets } from '../data/worksheets';
 import { fonts } from '../theme';
 import type { HomeStackScreenProps } from '../navigation/types';
 
@@ -37,6 +38,19 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
       </View>
     </View>
 
+    <Pressable accessibilityRole="button" accessibilityLabel={`원본 인지 학습지 ${worksheets.length}장 보기`}
+      accessibilityHint="인지 영역을 고르고 큰 학습지 그림을 볼 수 있어요"
+      onPress={() => navigation.navigate('WorksheetLibrary')}
+      style={({ pressed }) => [styles.worksheetCard, pressed && styles.pressed]}>
+      <View style={styles.worksheetIcon}><AppIcon name="book" size={30} color="#83682D" /></View>
+      <View style={styles.worksheetCopy}>
+        <Text style={styles.worksheetBadge}>새로 추가했어요</Text>
+        <Text style={styles.worksheetTitle}>원본 인지 학습지 {worksheets.length}장</Text>
+        <Text style={styles.worksheetDescription}>여섯 가지 영역에서 골라 천천히 해봐요.</Text>
+      </View>
+      <AppIcon name="chevron" size={22} color="#83682D" />
+    </Pressable>
+
     <Text accessibilityRole="header" style={styles.sectionTitle}>다른 활동도 해볼까요?</Text>
     <View style={styles.grid}>
       {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.title}, ${activity.domain}`}
@@ -58,6 +72,12 @@ const styles = StyleSheet.create({
   heading: { flex: 1, fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: '#454D3D', includeFontPadding: false },
   instruction: { marginTop: 10, marginBottom: 16, fontFamily: fonts.regular, fontSize: 17.5, lineHeight: 27, color: '#727660', includeFontPadding: false },
   recommendation: { borderRadius: 24, overflow: 'hidden', backgroundColor: '#FFF0C5' },
+  worksheetCard: { marginTop: 18, paddingHorizontal: 16, paddingVertical: 17, borderRadius: 22, backgroundColor: '#F8F2DF', borderWidth: 1, borderColor: '#E9DCA9', flexDirection: 'row', alignItems: 'center', gap: 13 },
+  worksheetIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: '#FFE8A7', alignItems: 'center', justifyContent: 'center' },
+  worksheetCopy: { flex: 1 },
+  worksheetBadge: { fontFamily: fonts.bold, fontSize: 14, lineHeight: 21, color: '#846A36', includeFontPadding: false },
+  worksheetTitle: { marginTop: 3, fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: '#4C5641', includeFontPadding: false },
+  worksheetDescription: { marginTop: 1, fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: '#727660', includeFontPadding: false },
   artwork: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   stackedArt: { width: '100%' },
   recommendationContent: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 17 },

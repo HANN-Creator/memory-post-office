@@ -5,7 +5,7 @@ export type Exercise = { id: string; activityId: ActivityId; kind: 'word' | 'mem
 // Shared educational catalog: local answers allow visitor practice. The server grades saved results independently.
 export const exercises = catalog as Exercise[];
 export const lessonFor = (id: ActivityId) => exercises.filter(question => question.activityId === id);
-export type ActivityCompletion = { activityId: ActivityId; count: number; correct: number; saved: boolean; story?: string };
+export type ActivityCompletion = { activityId: ActivityId; count: number; correct: number; saved: boolean; story?: string; worksheetTitle?: string };
 export const activityInstructions: Record<ActivityId, string[]> = {
   attention: ['위의 꽃 그림을 살펴보세요.', '같은 그림을 하나 골라주세요.'],
   language: ['낱말의 마지막 글자를 살펴보세요.', '그 글자로 시작하는 낱말을 골라요.', '답을 확인하고 다음 낱말로 넘어가요.'],

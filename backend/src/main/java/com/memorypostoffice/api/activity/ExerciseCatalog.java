@@ -14,11 +14,18 @@ public class ExerciseCatalog {
     public record PublicExercise(String id, String activityId, String kind, String title, String prompt, String cue, List<Choice> choices, List<Choice> reference) {}
     public record Grade(boolean correct, boolean scored, String title, String feedback) {}
     private final List<Exercise> exercises;
-    public ExerciseCatalog(ObjectMapper mapper) throws IOException {
+    private final WorksheetCatalog worksheets;
+    public ExerciseCatalog(ObjectMapper mapper, WorksheetCatalog worksheets) throws IOException {
+        this.worksheets = worksheets;
         try (var input = new ClassPathResource("catalog/exercises.json").getInputStream()) { exercises = List.of(mapper.readValue(input, Exercise[].class)); }
     }
     public List<PublicExercise> list() { return exercises.stream().map(e -> new PublicExercise(e.id, e.activityId, e.kind, e.title, e.prompt, e.cue, e.choices, e.reference)).toList(); }
     public Grade grade(String id, String answer) {
+        if (id.startsWith("worksheet-")) {
+            var worksheet = worksheets.find(id);
+            if (worksheet == null || !answer.equals("completed")) throw ApiException.badRequest("학습지를 다시 선택해 주세요.");
+            return new Grade(true, false, worksheet.title(), "학습지 활동을 마쳤어요.");
+        }
         if (id.equals("picture-match-v1")) {
             if (!Set.of("yellow", "coral", "blue").contains(answer)) throw ApiException.badRequest("그림을 다시 골라주세요.");
             return new Grade(answer.equals("coral"), true, "같은 그림 찾기", "꽃잎 다섯 장인 주황 꽃이 같은 그림이에요.");

@@ -12,6 +12,8 @@ export type HomeStackParamList = {
   PictureMatch: undefined;
   ActivityPlay: { id: ActivityId };
   ActivityComplete: ActivityCompletion;
+  WorksheetLibrary: undefined;
+  Worksheet: { id: string };
 };
 
 export type MainTabParamList = {

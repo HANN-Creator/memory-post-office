@@ -10,6 +10,7 @@ import { activities, type ActivityId } from '../data/activities';
 import { exercises, lessonFor } from '../data/exercises';
 import { selectMostRecentActivity } from '../data/recentActivity';
 import { rpsColoringRounds } from '../data/rpsColoring';
+import { gostopCardGroups } from '../data/gostopScore';
 import { dataService, type LatestActivity } from '../services/data';
 import { useSession } from '../services/session';
 import { fonts } from '../theme';
@@ -47,11 +48,13 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
   const firstHand = !latest || latest.attempt.exerciseId === 'finger-exercise-step1';
   const secondHand = latest?.attempt.exerciseId === 'finger-exercise-step2';
   const rpsColoring = latest?.attempt.exerciseId === 'rps-color-worksheet-5';
+  const gostopScore = latest?.attempt.exerciseId === 'gostop-score-worksheet-6';
   const featureTitle = latest?.attempt.title ?? '손가락 운동하기';
   let featureDescription = '양손을 천천히 움직이며 따라 해보세요.';
   if (recordState === 'error') featureDescription = '최근 기록을 불러오지 못했어요. 손가락 운동부터 시작할 수 있어요.';
   else if (secondHand) featureDescription = '왼손과 오른손을 번갈아 움직여 보세요.';
   else if (rpsColoring) featureDescription = '지는 손을 찾아 같은 색으로 칠해 보세요.';
+  else if (gostopScore) featureDescription = '모은 화투 패를 보고 점수를 더해 보세요.';
   else if (latest?.attempt.exerciseId === 'shape-connect-worksheet-1') featureDescription = '다른 도형을 피해 같은 모양을 선으로 이어 보세요.';
   else if (latest?.attempt.exerciseId === 'picture-match-v1') featureDescription = '같은 꽃 그림을 천천히 찾아보세요.';
   else if (latest && !firstHand) featureDescription = recentExercise?.prompt ?? latest.activity.description;
@@ -62,6 +65,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     if (!exerciseId || exerciseId === 'finger-exercise-step1') navigation.navigate('HandExercise');
     else if (exerciseId === 'finger-exercise-step2') navigation.navigate('AlternatingHands');
     else if (exerciseId === 'rps-color-worksheet-5') navigation.navigate('RpsColoring');
+    else if (exerciseId === 'gostop-score-worksheet-6') navigation.navigate('GostopScore');
     else if (exerciseId === 'shape-connect-worksheet-1') navigation.navigate('ShapeConnect');
     else if (exerciseId === 'flower-shadow-worksheet-4') navigation.navigate('FlowerShadow');
     else if (exerciseId === 'picture-match-v1') navigation.navigate('PictureMatch');
@@ -106,6 +110,8 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
           <Image source={round.sample} style={styles.rpsPreviewImage} resizeMode="contain" accessible={false} />
           <Text style={styles.handLabel}>{round.referenceLabel}</Text>
         </View>)}
+      </View> : gostopScore ? <View style={styles.gostopPreview} accessible accessibilityLabel="최근 활동, 고스톱 점수 계산하기, 광 패 네 장">
+        <Image source={gostopCardGroups[0].image} style={styles.gostopPreviewImage} resizeMode="contain" accessible={false} />
       </View> : latest && <View style={styles.activityPreview}><ActivityIcon name={latest.activity.id} size={94} /><Text style={styles.previewLabel}>{latest.activity.domain}</Text></View>}
       <Text style={styles.featureTitle}>{featureLoading ? '최근 활동을 확인하고 있어요' : featureTitle}</Text>
       <Text style={styles.featureDescription}>{featureLoading ? '잠시만 기다려 주세요.' : featureDescription}</Text>
@@ -149,6 +155,8 @@ const styles = StyleSheet.create({
   rpsPreview: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 12 },
   rpsPreviewHand: { flex: 1, alignItems: 'center' },
   rpsPreviewImage: { width: 86, height: 86 },
+  gostopPreview: { minHeight: 122, marginTop: 12, borderRadius: 17, backgroundColor: '#FFFAE9', alignItems: 'center', justifyContent: 'center' },
+  gostopPreviewImage: { width: 240, height: 112 },
   activityPreview: { minHeight: 110, marginTop: 12, borderRadius: 18, backgroundColor: '#FFFAE9', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 16 },
   previewLabel: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: '#6A704E', includeFontPadding: false },
   featureTitle: { marginTop: 11, fontFamily: fonts.bold, fontSize: 24, lineHeight: 35, color: '#5C4A2B', includeFontPadding: false },

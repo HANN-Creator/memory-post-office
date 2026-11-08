@@ -162,6 +162,21 @@ class ApiIntegrationTests {
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
         assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("rps-color-worksheet-5");
     }
+    @Test void gostopWorksheetGradesScoreAndAppearsAsRecentAttentionActivity() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "12"), owner.token).status).isEqualTo(400);
+        var incorrect = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "9"), owner.token);
+        assertThat(incorrect.status).isEqualTo(201);
+        assertThat(incorrect.body.path("correct").asBoolean()).isFalse();
+        assertThat(incorrect.body.path("scored").asBoolean()).isTrue();
+        var correct = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "10"), owner.token);
+        assertThat(correct.status).isEqualTo(201);
+        assertThat(correct.body.path("correct").asBoolean()).isTrue();
+        assertThat(correct.body.path("title").asText()).isEqualTo("고스톱 점수 계산하기 · 6번");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("gostop-score-worksheet-6");
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

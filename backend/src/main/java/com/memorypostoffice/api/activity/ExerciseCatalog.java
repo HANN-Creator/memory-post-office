@@ -24,6 +24,7 @@ public class ExerciseCatalog {
             ids.add("finger-exercise-step1");
             ids.add("finger-exercise-step2");
             ids.add("rps-color-worksheet-5");
+            ids.add("gostop-score-worksheet-6");
             ids.add("picture-match-v1");
         }
         if (activityId.equals("spatial")) {
@@ -46,6 +47,11 @@ public class ExerciseCatalog {
             if (!answer.matches("(rock|paper|scissors)(,(rock|paper|scissors)){2}")) throw ApiException.badRequest("세 손의 색칠 결과를 확인해 주세요.");
             boolean correct = answer.equals("rock,paper,scissors");
             return new Grade(correct, true, "가위바위보 색칠하기 · 5번", correct ? "지는 손 세 개를 찾아 같은 색으로 칠했어요." : "어떤 손이 지는지 다시 살펴봐요.");
+        }
+        if (id.equals("gostop-score-worksheet-6")) {
+            if (!answer.matches("8|9|10|11")) throw ApiException.badRequest("점수 보기 중에서 다시 골라 주세요.");
+            boolean correct = answer.equals("10");
+            return new Grade(correct, true, "고스톱 점수 계산하기 · 6번", correct ? "광 4점, 고도리 5점, 피 1점을 더해 10점이에요." : "광·고도리·피 점수를 다시 더해 보세요.");
         }
         if (id.equals("shape-connect-worksheet-1")) {
             if (!answer.equals("completed")) throw ApiException.badRequest("모든 모양을 연결한 뒤 다시 시도해 주세요.");

@@ -23,6 +23,7 @@ public class ExerciseCatalog {
         if (activityId.equals("attention")) {
             ids.add("finger-exercise-step1");
             ids.add("finger-exercise-step2");
+            ids.add("rps-color-worksheet-5");
             ids.add("picture-match-v1");
         }
         if (activityId.equals("spatial")) {
@@ -40,6 +41,11 @@ public class ExerciseCatalog {
         if (id.equals("finger-exercise-step2")) {
             if (!answer.equals("completed")) throw ApiException.badRequest("운동을 마친 뒤 다시 시도해 주세요.");
             return new Grade(true, false, "손가락 운동하기 · 2단계", "왼손과 오른손을 번갈아 20회 움직였어요.");
+        }
+        if (id.equals("rps-color-worksheet-5")) {
+            if (!answer.matches("(rock|paper|scissors)(,(rock|paper|scissors)){2}")) throw ApiException.badRequest("세 손의 색칠 결과를 확인해 주세요.");
+            boolean correct = answer.equals("rock,paper,scissors");
+            return new Grade(correct, true, "가위바위보 색칠하기 · 5번", correct ? "지는 손 세 개를 찾아 같은 색으로 칠했어요." : "어떤 손이 지는지 다시 살펴봐요.");
         }
         if (id.equals("shape-connect-worksheet-1")) {
             if (!answer.equals("completed")) throw ApiException.badRequest("모든 모양을 연결한 뒤 다시 시도해 주세요.");

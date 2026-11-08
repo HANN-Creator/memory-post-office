@@ -147,6 +147,21 @@ class ApiIntegrationTests {
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
         assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("flower-shadow-worksheet-4");
     }
+    @Test void rpsColoringWorksheetGradesLosingHandsAndAppearsAsRecentAttentionActivity() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "rps-color-worksheet-5", "answer", "rock,paper"), owner.token).status).isEqualTo(400);
+        var incorrect = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "rps-color-worksheet-5", "answer", "paper,paper,rock"), owner.token);
+        assertThat(incorrect.status).isEqualTo(201);
+        assertThat(incorrect.body.path("correct").asBoolean()).isFalse();
+        assertThat(incorrect.body.path("scored").asBoolean()).isTrue();
+        var correct = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "rps-color-worksheet-5", "answer", "rock,paper,scissors"), owner.token);
+        assertThat(correct.status).isEqualTo(201);
+        assertThat(correct.body.path("correct").asBoolean()).isTrue();
+        assertThat(correct.body.path("title").asText()).isEqualTo("가위바위보 색칠하기 · 5번");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("rps-color-worksheet-5");
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

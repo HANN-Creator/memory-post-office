@@ -15,6 +15,7 @@ export type HomeStackParamList = {
   HandExercise: undefined;
   AttentionLessons: undefined;
   AlternatingHands: undefined;
+  RpsColoring: undefined;
   SpatialLessons: undefined;
   ShapeConnect: undefined;
   FlowerShadow: undefined;

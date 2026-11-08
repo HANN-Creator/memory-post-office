@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -9,6 +9,7 @@ import { HandPose } from '../components/HandPose';
 import { activities, type ActivityId } from '../data/activities';
 import { exercises, lessonFor } from '../data/exercises';
 import { selectMostRecentActivity } from '../data/recentActivity';
+import { rpsColoringRounds } from '../data/rpsColoring';
 import { dataService, type LatestActivity } from '../services/data';
 import { useSession } from '../services/session';
 import { fonts } from '../theme';
@@ -45,10 +46,12 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
   const recentExercise = latest ? exercises.find(item => item.id === latest.attempt.exerciseId) : undefined;
   const firstHand = !latest || latest.attempt.exerciseId === 'finger-exercise-step1';
   const secondHand = latest?.attempt.exerciseId === 'finger-exercise-step2';
+  const rpsColoring = latest?.attempt.exerciseId === 'rps-color-worksheet-5';
   const featureTitle = latest?.attempt.title ?? '손가락 운동하기';
   let featureDescription = '양손을 천천히 움직이며 따라 해보세요.';
   if (recordState === 'error') featureDescription = '최근 기록을 불러오지 못했어요. 손가락 운동부터 시작할 수 있어요.';
   else if (secondHand) featureDescription = '왼손과 오른손을 번갈아 움직여 보세요.';
+  else if (rpsColoring) featureDescription = '지는 손을 찾아 같은 색으로 칠해 보세요.';
   else if (latest?.attempt.exerciseId === 'shape-connect-worksheet-1') featureDescription = '다른 도형을 피해 같은 모양을 선으로 이어 보세요.';
   else if (latest?.attempt.exerciseId === 'picture-match-v1') featureDescription = '같은 꽃 그림을 천천히 찾아보세요.';
   else if (latest && !firstHand) featureDescription = recentExercise?.prompt ?? latest.activity.description;
@@ -58,6 +61,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     const exerciseId = latest?.attempt.exerciseId;
     if (!exerciseId || exerciseId === 'finger-exercise-step1') navigation.navigate('HandExercise');
     else if (exerciseId === 'finger-exercise-step2') navigation.navigate('AlternatingHands');
+    else if (exerciseId === 'rps-color-worksheet-5') navigation.navigate('RpsColoring');
     else if (exerciseId === 'shape-connect-worksheet-1') navigation.navigate('ShapeConnect');
     else if (exerciseId === 'flower-shadow-worksheet-4') navigation.navigate('FlowerShadow');
     else if (exerciseId === 'picture-match-v1') navigation.navigate('PictureMatch');
@@ -97,6 +101,11 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
         <View style={styles.handItem}><HandPose pose="open" hand="left" size={78} /><Text style={styles.handLabel}>왼손 펴기</Text></View>
         <Text accessibilityElementsHidden style={styles.handArrow}>↔</Text>
         <View style={styles.handItem}><HandPose pose="fist" hand="right" size={78} /><Text style={styles.handLabel}>오른손 쥐기</Text></View>
+      </View> : rpsColoring ? <View style={styles.rpsPreview} accessible accessibilityLabel="최근 활동, 초록색 보, 노란색 가위, 빨간색 바위">
+        {rpsColoringRounds.map(round => <View key={round.reference} style={styles.rpsPreviewHand}>
+          <Image source={round.sample} style={styles.rpsPreviewImage} resizeMode="contain" accessible={false} />
+          <Text style={styles.handLabel}>{round.referenceLabel}</Text>
+        </View>)}
       </View> : latest && <View style={styles.activityPreview}><ActivityIcon name={latest.activity.id} size={94} /><Text style={styles.previewLabel}>{latest.activity.domain}</Text></View>}
       <Text style={styles.featureTitle}>{featureLoading ? '최근 활동을 확인하고 있어요' : featureTitle}</Text>
       <Text style={styles.featureDescription}>{featureLoading ? '잠시만 기다려 주세요.' : featureDescription}</Text>
@@ -137,6 +146,9 @@ const styles = StyleSheet.create({
   handItem: { flex: 1, alignItems: 'center', gap: 2 },
   handLabel: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 19, color: '#625E4F', textAlign: 'center', includeFontPadding: false },
   handArrow: { fontFamily: fonts.bold, fontSize: 19, color: '#9A8D6D' },
+  rpsPreview: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 12 },
+  rpsPreviewHand: { flex: 1, alignItems: 'center' },
+  rpsPreviewImage: { width: 86, height: 86 },
   activityPreview: { minHeight: 110, marginTop: 12, borderRadius: 18, backgroundColor: '#FFFAE9', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 16 },
   previewLabel: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: '#6A704E', includeFontPadding: false },
   featureTitle: { marginTop: 11, fontFamily: fonts.bold, fontSize: 24, lineHeight: 35, color: '#5C4A2B', includeFontPadding: false },

@@ -15,6 +15,41 @@ export const shapeColors: Record<ShapeKind, string> = {
 
 export const cellCenter = ({ row, col }: Cell): Point => ({ x: col * 100 + 50, y: row * 100 + 50 });
 
+export const pointCell = ({ x, y }: Point): Cell => ({
+  row: Math.min(4, Math.floor(y / 100)),
+  col: Math.min(4, Math.floor(x / 100)),
+});
+
+// Follow the grid boundaries crossed by one finger movement. Every returned
+// step changes only a row or a column, so a diagonal swipe never draws a
+// diagonal line across the worksheet.
+export function cellsAlongMove(from: Point, to: Point): Cell[] {
+  const start = pointCell(from);
+  const end = pointCell(to);
+  let { row, col } = start;
+  const cells: Cell[] = [];
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const stepX = Math.sign(dx);
+  const stepY = Math.sign(dy);
+  const intervalX = stepX ? 100 / Math.abs(dx) : Infinity;
+  const intervalY = stepY ? 100 / Math.abs(dy) : Infinity;
+  let nextX = stepX ? ((stepX > 0 ? (col + 1) * 100 : col * 100) - from.x) / dx : Infinity;
+  let nextY = stepY ? ((stepY > 0 ? (row + 1) * 100 : row * 100) - from.y) / dy : Infinity;
+
+  while (row !== end.row || col !== end.col) {
+    if (col !== end.col && (row === end.row || nextX <= nextY)) {
+      col += stepX;
+      nextX += intervalX;
+    } else {
+      row += stepY;
+      nextY += intervalY;
+    }
+    cells.push({ row, col });
+  }
+  return cells;
+}
+
 // The first board is the worked example; boards 2–4 are the three activities.
 export const shapePuzzles: ShapePuzzle[] = [
   { number: 1, pairs: [

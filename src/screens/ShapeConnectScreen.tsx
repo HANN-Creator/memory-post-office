@@ -25,7 +25,7 @@ export function ShapeConnectScreen({ navigation }: HomeStackScreenProps<'ShapeCo
   const [puzzleIndex, setPuzzleIndex] = useState(1);
   const [connections, setConnections] = useState<ShapeConnection[]>([]);
   const [boardVersion, setBoardVersion] = useState(0);
-  const [hint, setHint] = useState('색 모양에서 시작해 같은 모양까지 선을 그어 주세요.');
+  const [hint, setHint] = useState('색 모양을 누른 채 같은 모양까지 손가락으로 선을 그어 주세요.');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const puzzle = shapePuzzles[puzzleIndex];
@@ -85,7 +85,7 @@ export function ShapeConnectScreen({ navigation }: HomeStackScreenProps<'ShapeCo
         <Text style={styles.noticeText}>동그라미끼리, 세모끼리 같은 모양이 이어져 있어요.</Text>
       </View>
       <ShapeConnectBoard puzzle={shapePuzzles[0]} connections={exampleConnections} size={boardSize} disabled />
-      <Text style={styles.instruction}>모양 위에서 선을 시작해 같은 모양 위에서 손을 떼세요. 두 모양을 차례로 눌러도 연결할 수 있어요.</Text>
+      <Text style={styles.instruction}>모양을 손가락으로 누른 채 격자 칸을 따라 선을 그으세요. 같은 모양 위에 도착하면 손을 떼세요.</Text>
       <PrimaryButton title={started ? '계속 연결하기' : '직접 연결해 보기'} onPress={() => { setStarted(true); setPhase('puzzle'); }} style={styles.primary} />
     </>}
 

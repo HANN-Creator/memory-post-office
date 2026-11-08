@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
-import { cellCenter, shapeColors, shapeNames, type Cell, type Point, type ShapeConnection, type ShapeKind, type ShapePuzzle } from '../data/shapeConnect';
+import { cellCenter, cellsAlongMove, shapeColors, shapeNames, type Cell, type Point, type ShapeConnection, type ShapeKind, type ShapePuzzle } from '../data/shapeConnect';
 
 type Endpoint = { kind: ShapeKind; which: 0 | 1; cell: Cell };
-type Draft = { start: Endpoint; points: Point[]; moved: boolean };
+type Draft = { start: Endpoint; cells: Cell[]; lastPoint: Point };
 type Props = {
   puzzle: ShapePuzzle;
   connections: ShapeConnection[];
@@ -25,15 +25,13 @@ function ShapeSymbol({ kind, point }: { kind: ShapeKind; point: Point }) {
 }
 
 export function ShapeConnectBoard({ puzzle, connections, size, disabled = false, onConnect, onHint }: Props) {
-  const [selected, setSelected] = useState<Endpoint | null>(null);
   const [visibleDraft, setVisibleDraft] = useState<ShapeConnection | null>(null);
-  const selectedRef = useRef<Endpoint | null>(null);
   const draftRef = useRef<Draft | null>(null);
 
   function boardPoint(event: GestureResponderEvent): Point {
     return {
-      x: Math.max(0, Math.min(500, event.nativeEvent.locationX / size * 500)),
-      y: Math.max(0, Math.min(500, event.nativeEvent.locationY / size * 500)),
+      x: Math.max(0, Math.min(499.999, event.nativeEvent.locationX / size * 500)),
+      y: Math.max(0, Math.min(499.999, event.nativeEvent.locationY / size * 500)),
     };
   }
 
@@ -51,15 +49,9 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
     return nearest;
   }
 
-  function select(endpoint: Endpoint | null) {
-    selectedRef.current = endpoint;
-    setSelected(endpoint);
-  }
-
   function finish(connection: ShapeConnection) {
     draftRef.current = null;
     setVisibleDraft(null);
-    select(null);
     onConnect?.(connection);
     onHint?.(`${shapeNames[connection.kind]}를 연결했어요.`);
   }
@@ -72,49 +64,50 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
       onHint?.('색 모양 위에서 선을 시작해 주세요.');
       return;
     }
-    const points = [cellCenter(start.cell)];
-    draftRef.current = { start, points, moved: false };
-    setVisibleDraft({ kind: start.kind, points });
+    draftRef.current = { start, cells: [start.cell], lastPoint: cellCenter(start.cell) };
+    setVisibleDraft({ kind: start.kind, points: [cellCenter(start.cell)] });
   }
 
-  function move(event: GestureResponderEvent) {
+  function advance(event: GestureResponderEvent) {
     const draft = draftRef.current;
     if (!draft) return;
     const point = boardPoint(event);
-    if (distance(point, draft.points[draft.points.length - 1]) < 5) return;
-    draft.moved = true;
-    draft.points.push(point);
-    setVisibleDraft({ kind: draft.start.kind, points: [...draft.points] });
+    const crossed = cellsAlongMove(draft.lastPoint, point);
+    draft.lastPoint = point;
+    if (!crossed.length) return;
+    for (const cell of crossed) {
+      const previous = draft.cells[draft.cells.length - 2];
+      if (previous?.row === cell.row && previous.col === cell.col) draft.cells.pop();
+      else draft.cells.push(cell);
+    }
+    setVisibleDraft({ kind: draft.start.kind, points: draft.cells.map(cellCenter) });
   }
 
   function release(event: GestureResponderEvent) {
     const draft = draftRef.current;
+    advance(event);
     draftRef.current = null;
     setVisibleDraft(null);
     if (!draft) return;
     const end = endpointNear(boardPoint(event));
-    if (end?.kind === draft.start.kind && end.which !== draft.start.which) {
-      finish({ kind: draft.start.kind, points: [...draft.points, cellCenter(end.cell)] });
+    const lastCell = draft.cells[draft.cells.length - 1];
+    if (end?.kind === draft.start.kind && end.which !== draft.start.which &&
+      lastCell.row === end.cell.row && lastCell.col === end.cell.col && draft.cells.length > 1) {
+      finish({ kind: draft.start.kind, points: draft.cells.map(cellCenter) });
       return;
     }
-    const previous = selectedRef.current;
-    if (!draft.moved && previous?.kind === draft.start.kind && previous.which !== draft.start.which) {
-      finish({ kind: draft.start.kind, points: [cellCenter(previous.cell), cellCenter(draft.start.cell)] });
-      return;
-    }
-    select(draft.start);
-    onHint?.(draft.moved ? '같은 모양 위에서 손을 떼어 주세요. 다시 그리거나 다른 모양을 누를 수 있어요.' : '같은 모양을 한 번 더 누르거나, 선을 그어 연결해 주세요.');
+    onHint?.('선을 끝까지 그린 뒤 같은 모양 위에서 손을 떼어 주세요.');
   }
 
   return <View
     accessible
-    accessibilityLabel={disabled ? '같은 모양끼리 연결한 예시 그림' : '같은 모양에서 시작해 선을 그어 연결하는 그림판. 모양 두 개를 차례로 눌러도 연결할 수 있어요.'}
+    accessibilityLabel={disabled ? '같은 모양끼리 연결한 예시 그림' : '같은 모양에서 시작해 손가락으로 칸을 따라 선을 그리는 그림판'}
     style={[styles.board, { width: size, height: size, touchAction: disabled ? 'auto' : 'none' } as ViewStyle]}
     onStartShouldSetResponder={() => !disabled}
     onMoveShouldSetResponder={() => !disabled}
     onResponderTerminationRequest={() => false}
     onResponderGrant={begin}
-    onResponderMove={move}
+    onResponderMove={advance}
     onResponderRelease={release}
     onResponderTerminate={() => { draftRef.current = null; setVisibleDraft(null); }}>
     <Svg width={size} height={size} viewBox="0 0 500 500" pointerEvents="none" accessible={false}>
@@ -122,7 +115,6 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
       {Array.from({ length: 25 }, (_, index) => <Rect key={index} x={(index % 5) * 100 + 4} y={Math.floor(index / 5) * 100 + 4} width={92} height={92} rx={12} fill="#FFFDF8" />)}
       {connections.map(connection => <Polyline key={connection.kind} points={connection.points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke={shapeColors[connection.kind]} strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />)}
       {visibleDraft && <Polyline points={visibleDraft.points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke={shapeColors[visibleDraft.kind]} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />}
-      {selected && <Circle cx={cellCenter(selected.cell).x} cy={cellCenter(selected.cell).y} r={38} fill="none" stroke={shapeColors[selected.kind]} strokeWidth={5} opacity={0.7} />}
       {puzzle.pairs.flatMap(pair => [<ShapeSymbol key={`${pair.kind}-1`} kind={pair.kind} point={cellCenter(pair.first)} />, <ShapeSymbol key={`${pair.kind}-2`} kind={pair.kind} point={cellCenter(pair.second)} />])}
     </Svg>
   </View>;

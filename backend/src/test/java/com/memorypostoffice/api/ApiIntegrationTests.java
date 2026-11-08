@@ -121,6 +121,17 @@ class ApiIntegrationTests {
         assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("finger-exercise-step2");
         assertThat(recent.body.path("attention").has("answer")).isFalse();
     }
+    @Test void shapeConnectionExerciseSavesAnUnscoredSpatialRecord() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "shape-connect-worksheet-1", "answer", "unfinished"), owner.token).status).isEqualTo(400);
+        var saved = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "shape-connect-worksheet-1", "answer", "completed"), owner.token);
+        assertThat(saved.status).isEqualTo(201);
+        assertThat(saved.body.path("scored").asBoolean()).isFalse();
+        assertThat(saved.body.path("title").asText()).isEqualTo("같은 모양 연결하기 · 1번");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("shape-connect-worksheet-1");
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

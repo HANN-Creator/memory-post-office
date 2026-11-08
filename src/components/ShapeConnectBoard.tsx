@@ -1,0 +1,131 @@
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
+import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
+import { cellCenter, shapeColors, shapeNames, type Cell, type Point, type ShapeConnection, type ShapeKind, type ShapePuzzle } from '../data/shapeConnect';
+
+type Endpoint = { kind: ShapeKind; which: 0 | 1; cell: Cell };
+type Draft = { start: Endpoint; points: Point[]; moved: boolean };
+type Props = {
+  puzzle: ShapePuzzle;
+  connections: ShapeConnection[];
+  size: number;
+  disabled?: boolean;
+  onConnect?: (connection: ShapeConnection) => void;
+  onHint?: (message: string) => void;
+};
+
+function distance(a: Point, b: Point) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+function ShapeSymbol({ kind, point }: { kind: ShapeKind; point: Point }) {
+  const fill = shapeColors[kind];
+  if (kind === 'circle') return <Circle cx={point.x} cy={point.y} r={23} fill={fill} />;
+  if (kind === 'square') return <Rect x={point.x - 22} y={point.y - 22} width={44} height={44} rx={3} fill={fill} />;
+  if (kind === 'triangle') return <Path d={`M ${point.x} ${point.y - 25} L ${point.x + 26} ${point.y + 22} L ${point.x - 26} ${point.y + 22} Z`} fill={fill} />;
+  return <Path d={`M ${point.x} ${point.y - 27} L ${point.x + 27} ${point.y} L ${point.x} ${point.y + 27} L ${point.x - 27} ${point.y} Z`} fill={fill} />;
+}
+
+export function ShapeConnectBoard({ puzzle, connections, size, disabled = false, onConnect, onHint }: Props) {
+  const [selected, setSelected] = useState<Endpoint | null>(null);
+  const [visibleDraft, setVisibleDraft] = useState<ShapeConnection | null>(null);
+  const selectedRef = useRef<Endpoint | null>(null);
+  const draftRef = useRef<Draft | null>(null);
+
+  function boardPoint(event: GestureResponderEvent): Point {
+    return {
+      x: Math.max(0, Math.min(500, event.nativeEvent.locationX / size * 500)),
+      y: Math.max(0, Math.min(500, event.nativeEvent.locationY / size * 500)),
+    };
+  }
+
+  function endpointNear(point: Point): Endpoint | null {
+    let nearest: Endpoint | null = null;
+    let nearestDistance = 54;
+    for (const pair of puzzle.pairs) {
+      if (connections.some(connection => connection.kind === pair.kind)) continue;
+      for (const which of [0, 1] as const) {
+        const endpoint = { kind: pair.kind, which, cell: which === 0 ? pair.first : pair.second };
+        const gap = distance(point, cellCenter(endpoint.cell));
+        if (gap < nearestDistance) { nearest = endpoint; nearestDistance = gap; }
+      }
+    }
+    return nearest;
+  }
+
+  function select(endpoint: Endpoint | null) {
+    selectedRef.current = endpoint;
+    setSelected(endpoint);
+  }
+
+  function finish(connection: ShapeConnection) {
+    draftRef.current = null;
+    setVisibleDraft(null);
+    select(null);
+    onConnect?.(connection);
+    onHint?.(`${shapeNames[connection.kind]}를 연결했어요.`);
+  }
+
+  function begin(event: GestureResponderEvent) {
+    const start = endpointNear(boardPoint(event));
+    if (!start) {
+      draftRef.current = null;
+      setVisibleDraft(null);
+      onHint?.('색 모양 위에서 선을 시작해 주세요.');
+      return;
+    }
+    const points = [cellCenter(start.cell)];
+    draftRef.current = { start, points, moved: false };
+    setVisibleDraft({ kind: start.kind, points });
+  }
+
+  function move(event: GestureResponderEvent) {
+    const draft = draftRef.current;
+    if (!draft) return;
+    const point = boardPoint(event);
+    if (distance(point, draft.points[draft.points.length - 1]) < 5) return;
+    draft.moved = true;
+    draft.points.push(point);
+    setVisibleDraft({ kind: draft.start.kind, points: [...draft.points] });
+  }
+
+  function release(event: GestureResponderEvent) {
+    const draft = draftRef.current;
+    draftRef.current = null;
+    setVisibleDraft(null);
+    if (!draft) return;
+    const end = endpointNear(boardPoint(event));
+    if (end?.kind === draft.start.kind && end.which !== draft.start.which) {
+      finish({ kind: draft.start.kind, points: [...draft.points, cellCenter(end.cell)] });
+      return;
+    }
+    const previous = selectedRef.current;
+    if (!draft.moved && previous?.kind === draft.start.kind && previous.which !== draft.start.which) {
+      finish({ kind: draft.start.kind, points: [cellCenter(previous.cell), cellCenter(draft.start.cell)] });
+      return;
+    }
+    select(draft.start);
+    onHint?.(draft.moved ? '같은 모양 위에서 손을 떼어 주세요. 다시 그리거나 다른 모양을 누를 수 있어요.' : '같은 모양을 한 번 더 누르거나, 선을 그어 연결해 주세요.');
+  }
+
+  return <View
+    accessible
+    accessibilityLabel={disabled ? '같은 모양끼리 연결한 예시 그림' : '같은 모양에서 시작해 선을 그어 연결하는 그림판. 모양 두 개를 차례로 눌러도 연결할 수 있어요.'}
+    style={[styles.board, { width: size, height: size, touchAction: disabled ? 'auto' : 'none' } as ViewStyle]}
+    onStartShouldSetResponder={() => !disabled}
+    onMoveShouldSetResponder={() => !disabled}
+    onResponderTerminationRequest={() => false}
+    onResponderGrant={begin}
+    onResponderMove={move}
+    onResponderRelease={release}
+    onResponderTerminate={() => { draftRef.current = null; setVisibleDraft(null); }}>
+    <Svg width={size} height={size} viewBox="0 0 500 500" pointerEvents="none" accessible={false}>
+      <Rect x={0} y={0} width={500} height={500} rx={20} fill="#D7DDD2" />
+      {Array.from({ length: 25 }, (_, index) => <Rect key={index} x={(index % 5) * 100 + 4} y={Math.floor(index / 5) * 100 + 4} width={92} height={92} rx={12} fill="#FFFDF8" />)}
+      {connections.map(connection => <Polyline key={connection.kind} points={connection.points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke={shapeColors[connection.kind]} strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />)}
+      {visibleDraft && <Polyline points={visibleDraft.points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke={shapeColors[visibleDraft.kind]} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />}
+      {selected && <Circle cx={cellCenter(selected.cell).x} cy={cellCenter(selected.cell).y} r={38} fill="none" stroke={shapeColors[selected.kind]} strokeWidth={5} opacity={0.7} />}
+      {puzzle.pairs.flatMap(pair => [<ShapeSymbol key={`${pair.kind}-1`} kind={pair.kind} point={cellCenter(pair.first)} />, <ShapeSymbol key={`${pair.kind}-2`} kind={pair.kind} point={cellCenter(pair.second)} />])}
+    </Svg>
+  </View>;
+}
+
+const styles = StyleSheet.create({ board: { borderRadius: 20, overflow: 'hidden', alignSelf: 'center' } });

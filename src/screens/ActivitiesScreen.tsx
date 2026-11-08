@@ -43,7 +43,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     if (recordState === 'error') return '최근 활동을 불러오지 못했어요';
     const recent = latestAttempts[id];
     if (recent) return `최근 · ${recent.title}`;
-    const firstTitle = id === 'attention' ? '손가락 운동하기' : lessonFor(id)[0]?.title ?? '활동 시작하기';
+    const firstTitle = id === 'attention' ? '손가락 운동하기' : id === 'spatial' ? '같은 모양 연결하기' : lessonFor(id)[0]?.title ?? '활동 시작하기';
     return `1번 · ${firstTitle}`;
   }
 
@@ -80,7 +80,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     <Text accessibilityRole="header" style={styles.sectionTitle}>영역별로 활동하기</Text>
     <View style={styles.grid}>
       {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.domain}, ${cardSubtitle(activity.id)}`}
-        onPress={() => activity.id === 'attention' ? navigation.navigate('AttentionLessons') : navigation.navigate('ActivityDetail', { id: activity.id })}
+        onPress={() => activity.id === 'attention' ? navigation.navigate('AttentionLessons') : activity.id === 'spatial' ? navigation.navigate('ShapeConnect') : navigation.navigate('ActivityDetail', { id: activity.id })}
         style={({ pressed }) => [styles.card, { width: stacked ? contentWidth : (contentWidth - 14) / 2, backgroundColor: activity.background, borderColor: activity.border }, pressed && styles.pressed]}>
         <View style={styles.cardTop}><ActivityIcon name={activity.id} size={32} /><AppIcon name="chevron" size={16} color="#9B9F87" /></View>
         <Text style={styles.cardTitle}>{activity.domain}</Text>

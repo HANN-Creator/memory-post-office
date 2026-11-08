@@ -93,6 +93,22 @@ class ApiIntegrationTests {
         assertThat(call("GET", "/api/v1/activity-attempts", null, other.token).body.path("items").size()).isZero();
         assertThat(call("GET", "/api/v1/me/summary", null, owner.token).body.path("completedActivities").asInt()).isEqualTo(1);
     }
+    @Test void latestActivitiesAreGroupedByDomainAndOwnedByUser() throws Exception {
+        var owner = signup(); var other = signup();
+        String path = "/api/v1/activity-attempts/latest-by-activity";
+        assertThat(call("GET", path, null, owner.token).body.size()).isZero();
+        assertThat(call("GET", path, null, null).status).isEqualTo(401);
+        call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step1", "answer", "completed"), owner.token);
+        call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "word-chain-apple-v1", "answer", "snack"), owner.token);
+        call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "picture-match-v1", "answer", "coral"), owner.token);
+        var latest = call("GET", path, null, owner.token);
+        assertThat(latest.status).isEqualTo(200);
+        assertThat(latest.body.path("attention").path("exerciseId").asText()).isEqualTo("picture-match-v1");
+        assertThat(latest.body.path("attention").has("answer")).isFalse();
+        assertThat(latest.body.path("language").path("title").asText()).isEqualTo("낱말 이어가기");
+        assertThat(latest.body.has("memory")).isFalse();
+        assertThat(call("GET", path, null, other.token).body.size()).isZero();
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

@@ -5,6 +5,9 @@ import com.memorypostoffice.api.common.*;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 public class ActivityController {
     public record Submit(@NotNull UUID requestId, @NotBlank @Size(max = 60) String exerciseId, @NotBlank @Size(max = 2000) String answer) {}
     public record AttemptView(UUID id, String exerciseId, String answer, boolean correct, boolean scored, String title, String feedback, Instant createdAt) {}
+    public record LatestActivityView(String exerciseId, String title, Instant createdAt) {}
     private final AttemptRepository attempts; private final UserRepository users; private final ExerciseCatalog catalog;
     public ActivityController(AttemptRepository attempts, UserRepository users, ExerciseCatalog catalog) { this.attempts = attempts; this.users = users; this.catalog = catalog; }
     private AttemptView view(ActivityAttempt row) { var grade = catalog.grade(row.exerciseId, row.answer); return new AttemptView(row.id, row.exerciseId, row.answer, row.correct, grade.scored(), grade.title(), grade.feedback(), row.createdAt); }
@@ -32,4 +36,13 @@ public class ActivityController {
     }
     @GetMapping @Transactional(readOnly = true)
     PageResult<AttemptView> list(@AuthenticationPrincipal UserPrincipal user, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return PageResult.of(attempts.findByUserId(user.id(), PageResult.request(page, size)).map(this::view)); }
+    @GetMapping("/latest-by-activity") @Transactional(readOnly = true)
+    Map<String, LatestActivityView> latestByActivity(@AuthenticationPrincipal UserPrincipal user) {
+        var latest = new LinkedHashMap<String, LatestActivityView>();
+        for (var activityId : List.of("attention", "language", "memory", "reminiscence", "spatial", "sequence")) {
+            attempts.findFirstByUserIdAndExerciseIdInOrderByCreatedAtDescIdDesc(user.id(), catalog.idsForActivity(activityId))
+                    .ifPresent(attempt -> latest.put(activityId, new LatestActivityView(attempt.exerciseId, catalog.grade(attempt.exerciseId, attempt.answer).title(), attempt.createdAt)));
+        }
+        return latest;
+    }
 }

@@ -1,18 +1,51 @@
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { AppIcon } from '../components/AppIcon';
 import { ActivityIcon } from '../components/ActivityIcon';
 import { HandPose } from '../components/HandPose';
-import { activities } from '../data/activities';
+import { activities, type ActivityId } from '../data/activities';
+import { lessonFor } from '../data/exercises';
+import { dataService, type LatestActivity } from '../services/data';
+import { useSession } from '../services/session';
 import { fonts } from '../theme';
 import type { HomeStackScreenProps } from '../navigation/types';
 
 export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activities'>) {
+  const session = useSession();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const contentWidth = Math.min(width, 480) - 44;
   const stacked = width < 350 || fontScale > 1.25;
+  const [latestAttempts, setLatestAttempts] = useState<Partial<Record<ActivityId, LatestActivity>>>({});
+  const [recordState, setRecordState] = useState<'ready' | 'loading' | 'error'>('ready');
+
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (!session) {
+      setLatestAttempts({});
+      setRecordState('ready');
+      return () => { active = false; };
+    }
+    setRecordState('loading');
+    dataService.latestActivityAttempts().then(value => {
+      if (active) { setLatestAttempts(value); setRecordState('ready'); }
+    }).catch(() => {
+      if (active) setRecordState('error');
+    });
+    return () => { active = false; };
+  }, [session]));
+
+  function cardSubtitle(id: ActivityId) {
+    if (recordState === 'loading') return '최근 활동 확인 중…';
+    if (recordState === 'error') return '최근 활동을 불러오지 못했어요';
+    const recent = latestAttempts[id];
+    if (recent) return `최근 · ${recent.title}`;
+    const firstTitle = id === 'attention' ? '손가락 운동하기' : lessonFor(id)[0]?.title ?? '활동 시작하기';
+    return `1번 · ${firstTitle}`;
+  }
 
   return <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: Math.max(47, insets.top + 8) }]} showsVerticalScrollIndicator={false}>
     <StatusBar style="dark" />
@@ -44,14 +77,14 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
       </Pressable>
     </View>
 
-    <Text accessibilityRole="header" style={styles.sectionTitle}>다른 활동도 해볼까요?</Text>
+    <Text accessibilityRole="header" style={styles.sectionTitle}>영역별로 활동하기</Text>
     <View style={styles.grid}>
-      {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.title}, ${activity.domain}`}
-        onPress={() => activity.id === 'attention' ? navigation.navigate('PictureMatch') : navigation.navigate('ActivityDetail', { id: activity.id })}
+      {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.domain}, ${cardSubtitle(activity.id)}`}
+        onPress={() => activity.id === 'attention' ? navigation.navigate(recordState === 'ready' && latestAttempts.attention?.exerciseId === 'picture-match-v1' ? 'PictureMatch' : 'HandExercise') : navigation.navigate('ActivityDetail', { id: activity.id })}
         style={({ pressed }) => [styles.card, { width: stacked ? contentWidth : (contentWidth - 14) / 2, backgroundColor: activity.background, borderColor: activity.border }, pressed && styles.pressed]}>
         <View style={styles.cardTop}><ActivityIcon name={activity.id} size={32} /><AppIcon name="chevron" size={16} color="#9B9F87" /></View>
-        <Text style={styles.cardTitle}>{activity.title}</Text>
-        <Text style={styles.domain}>{activity.domain}</Text>
+        <Text style={styles.cardTitle}>{activity.domain}</Text>
+        <Text style={styles.cardSubtitle} numberOfLines={2}>{cardSubtitle(activity.id)}</Text>
       </Pressable>)}
     </View>
   </ScrollView>;
@@ -78,9 +111,9 @@ const styles = StyleSheet.create({
   startLabel: { flex: 1, marginLeft: 30, textAlign: 'center', fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: '#604D28', includeFontPadding: false },
   sectionTitle: { marginTop: 22, marginBottom: 14, fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: '#49533F', includeFontPadding: false },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 12 },
-  card: { minHeight: 100, paddingHorizontal: 15, paddingVertical: 8, borderWidth: 1, borderRadius: 19 },
+  card: { minHeight: 112, paddingHorizontal: 15, paddingVertical: 10, borderWidth: 1, borderRadius: 19 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 28, color: '#4C5641', includeFontPadding: false },
-  domain: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: '#72775F', includeFontPadding: false },
+  cardSubtitle: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, color: '#72775F', includeFontPadding: false },
   pressed: { opacity: 0.75 },
 });

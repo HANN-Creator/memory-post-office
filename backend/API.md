@@ -21,6 +21,7 @@
 | GET | /activities/exercises/picture-match-v1 | 없음 | 꽃 그림 예시 문제 |
 | POST | /activity-attempts | 필요 | 답안 제출·서버 채점·저장 (201) |
 | GET | /activity-attempts | 필요 | 내 답안 기록 |
+| GET | /activity-attempts/latest-by-activity | 필요 | 여섯 영역별 가장 최근 활동 기록 |
 | GET | /walk-courses | 없음 | 예시 코스 검색 |
 | GET | /walk-routing/status | 없음 | TMAP 경로 중계 설정 유무 |
 | POST | /walk-routing/pedestrian | 없음 | TMAP 보행 경로 조회·GeoJSON 반환 |

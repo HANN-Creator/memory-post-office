@@ -18,6 +18,15 @@ public class ExerciseCatalog {
         try (var input = new ClassPathResource("catalog/exercises.json").getInputStream()) { exercises = List.of(mapper.readValue(input, Exercise[].class)); }
     }
     public List<PublicExercise> list() { return exercises.stream().map(e -> new PublicExercise(e.id, e.activityId, e.kind, e.title, e.prompt, e.cue, e.choices, e.reference)).toList(); }
+    public List<String> idsForActivity(String activityId) {
+        var ids = new ArrayList<String>();
+        if (activityId.equals("attention")) {
+            ids.add("finger-exercise-step1");
+            ids.add("picture-match-v1");
+        }
+        for (var exercise : exercises) if (activityId.equals(exercise.activityId)) ids.add(exercise.id);
+        return ids;
+    }
     public Grade grade(String id, String answer) {
         if (id.equals("finger-exercise-step1")) {
             if (!answer.equals("completed")) throw ApiException.badRequest("운동을 마친 뒤 다시 시도해 주세요.");

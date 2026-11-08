@@ -6,6 +6,8 @@ import { PictureMatchScreen } from '../screens/PictureMatchScreen';
 import { ActivityPlayScreen } from '../screens/ActivityPlayScreen';
 import { ActivityCompleteScreen } from '../screens/ActivityCompleteScreen';
 import { HandExerciseScreen } from '../screens/HandExerciseScreen';
+import { AttentionLessonsScreen } from '../screens/AttentionLessonsScreen';
+import { AlternatingHandsScreen } from '../screens/AlternatingHandsScreen';
 import type { HomeStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -19,5 +21,7 @@ export function HomeNavigator() {
     <Stack.Screen name="ActivityPlay" component={ActivityPlayScreen} />
     <Stack.Screen name="ActivityComplete" component={ActivityCompleteScreen} />
     <Stack.Screen name="HandExercise" component={HandExerciseScreen} />
+    <Stack.Screen name="AttentionLessons" component={AttentionLessonsScreen} />
+    <Stack.Screen name="AlternatingHands" component={AlternatingHandsScreen} />
   </Stack.Navigator>;
 }

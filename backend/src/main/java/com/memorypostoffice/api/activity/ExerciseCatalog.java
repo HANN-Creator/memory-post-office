@@ -22,6 +22,7 @@ public class ExerciseCatalog {
         var ids = new ArrayList<String>();
         if (activityId.equals("attention")) {
             ids.add("finger-exercise-step1");
+            ids.add("finger-exercise-step2");
             ids.add("picture-match-v1");
         }
         for (var exercise : exercises) if (activityId.equals(exercise.activityId)) ids.add(exercise.id);
@@ -31,6 +32,10 @@ public class ExerciseCatalog {
         if (id.equals("finger-exercise-step1")) {
             if (!answer.equals("completed")) throw ApiException.badRequest("운동을 마친 뒤 다시 시도해 주세요.");
             return new Grade(true, false, "손가락 운동하기 · 1단계", "네 세트의 손가락 운동을 마쳤어요.");
+        }
+        if (id.equals("finger-exercise-step2")) {
+            if (!answer.equals("completed")) throw ApiException.badRequest("운동을 마친 뒤 다시 시도해 주세요.");
+            return new Grade(true, false, "손가락 운동하기 · 2단계", "왼손과 오른손을 번갈아 20회 움직였어요.");
         }
         if (id.equals("picture-match-v1")) {
             if (!Set.of("yellow", "coral", "blue").contains(answer)) throw ApiException.badRequest("그림을 다시 골라주세요.");

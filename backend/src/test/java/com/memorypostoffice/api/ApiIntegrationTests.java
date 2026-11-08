@@ -109,6 +109,18 @@ class ApiIntegrationTests {
         assertThat(latest.body.has("memory")).isFalse();
         assertThat(call("GET", path, null, other.token).body.size()).isZero();
     }
+    @Test void secondFingerExerciseSavesAnUnscoredAttentionRecord() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step2", "answer", "unfinished"), owner.token).status).isEqualTo(400);
+        var saved = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step2", "answer", "completed"), owner.token);
+        assertThat(saved.status).isEqualTo(201);
+        assertThat(saved.body.path("scored").asBoolean()).isFalse();
+        assertThat(saved.body.path("title").asText()).isEqualTo("손가락 운동하기 · 2단계");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("finger-exercise-step2");
+        assertThat(recent.body.path("attention").has("answer")).isFalse();
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

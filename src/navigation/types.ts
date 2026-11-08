@@ -13,6 +13,8 @@ export type HomeStackParamList = {
   ActivityPlay: { id: ActivityId };
   ActivityComplete: ActivityCompletion;
   HandExercise: undefined;
+  AttentionLessons: undefined;
+  AlternatingHands: undefined;
 };
 
 export type MainTabParamList = {

@@ -7,7 +7,8 @@ import { AppIcon } from '../components/AppIcon';
 import { ActivityIcon } from '../components/ActivityIcon';
 import { HandPose } from '../components/HandPose';
 import { activities, type ActivityId } from '../data/activities';
-import { lessonFor } from '../data/exercises';
+import { exercises, lessonFor } from '../data/exercises';
+import { selectMostRecentActivity } from '../data/recentActivity';
 import { dataService, type LatestActivity } from '../services/data';
 import { useSession } from '../services/session';
 import { fonts } from '../theme';
@@ -19,24 +20,49 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
   const { width, fontScale } = useWindowDimensions();
   const contentWidth = Math.min(width, 480) - 44;
   const stacked = width < 350 || fontScale > 1.25;
-  const [latestAttempts, setLatestAttempts] = useState<Partial<Record<ActivityId, LatestActivity>>>({});
+  const [latestRecords, setLatestRecords] = useState<{ ownerId: string; attempts: Partial<Record<ActivityId, LatestActivity>> } | null>(null);
   const [recordState, setRecordState] = useState<'ready' | 'loading' | 'error'>('ready');
+  const latestAttempts = latestRecords && session && latestRecords.ownerId === session.user.id ? latestRecords.attempts : {};
+  const featureLoading = !!session && (recordState === 'loading' || (recordState === 'ready' && latestRecords?.ownerId !== session.user.id));
 
   useFocusEffect(useCallback(() => {
     let active = true;
     if (!session) {
-      setLatestAttempts({});
+      setLatestRecords(null);
       setRecordState('ready');
       return () => { active = false; };
     }
     setRecordState('loading');
     dataService.latestActivityAttempts().then(value => {
-      if (active) { setLatestAttempts(value); setRecordState('ready'); }
+      if (active) { setLatestRecords({ ownerId: session.user.id, attempts: value }); setRecordState('ready'); }
     }).catch(() => {
       if (active) setRecordState('error');
     });
     return () => { active = false; };
   }, [session]));
+
+  const latest = recordState === 'ready' && !featureLoading ? selectMostRecentActivity(activities, latestAttempts) : null;
+  const recentExercise = latest ? exercises.find(item => item.id === latest.attempt.exerciseId) : undefined;
+  const firstHand = !latest || latest.attempt.exerciseId === 'finger-exercise-step1';
+  const secondHand = latest?.attempt.exerciseId === 'finger-exercise-step2';
+  const featureTitle = latest?.attempt.title ?? '손가락 운동하기';
+  let featureDescription = '양손을 천천히 움직이며 따라 해보세요.';
+  if (recordState === 'error') featureDescription = '최근 기록을 불러오지 못했어요. 손가락 운동부터 시작할 수 있어요.';
+  else if (secondHand) featureDescription = '왼손과 오른손을 번갈아 움직여 보세요.';
+  else if (latest?.attempt.exerciseId === 'shape-connect-worksheet-1') featureDescription = '다른 도형을 피해 같은 모양을 선으로 이어 보세요.';
+  else if (latest?.attempt.exerciseId === 'picture-match-v1') featureDescription = '같은 꽃 그림을 천천히 찾아보세요.';
+  else if (latest && !firstHand) featureDescription = recentExercise?.prompt ?? latest.activity.description;
+  const featureMeta = featureLoading ? '' : latest ? new Date(latest.attempt.createdAt).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : '20회 × 4세트';
+
+  function openFeatured() {
+    const exerciseId = latest?.attempt.exerciseId;
+    if (!exerciseId || exerciseId === 'finger-exercise-step1') navigation.navigate('HandExercise');
+    else if (exerciseId === 'finger-exercise-step2') navigation.navigate('AlternatingHands');
+    else if (exerciseId === 'shape-connect-worksheet-1') navigation.navigate('ShapeConnect');
+    else if (exerciseId === 'picture-match-v1') navigation.navigate('PictureMatch');
+    else if (latest && recentExercise) navigation.navigate('ActivityPlay', { id: latest.activity.id, startExerciseId: exerciseId });
+    else if (latest) navigation.navigate('ActivityDetail', { id: latest.activity.id });
+  }
 
   function cardSubtitle(id: ActivityId) {
     if (recordState === 'loading') return '최근 활동 확인 중…';
@@ -57,23 +83,28 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
 
     <View style={styles.firstActivity}>
       <View style={styles.featureHeader}>
-        <Text style={styles.featureBadge}>오늘의 손 운동 · 1단계</Text>
-        <Text style={styles.repetitionBadge}>20회 × 4세트</Text>
+        <Text style={styles.featureBadge}>{featureLoading ? '최근 활동 확인 중' : latest ? `가장 최근 · ${latest.activity.domain}` : recordState === 'error' ? '기록 확인 실패 · 추천 활동' : '첫 활동 추천'}</Text>
+        <Text style={styles.repetitionBadge}>{featureMeta}</Text>
       </View>
-      <View style={styles.handDemo}>
+      {featureLoading ? <View style={styles.activityPreview}><ActivityIcon name="attention" size={78} /><Text style={styles.previewLabel}>기록 확인 중…</Text></View> : firstHand ? <View style={styles.handDemo}>
         <View style={styles.handItem}><HandPose pose="fist" size={72} /><Text style={styles.handLabel}>주먹을 쥐고</Text></View>
         <Text accessibilityElementsHidden style={styles.handArrow}>→</Text>
         <View style={styles.handItem}><HandPose pose="open" size={72} /><Text style={styles.handLabel}>손을 펴요</Text></View>
         <Text accessibilityElementsHidden style={styles.handArrow}>→</Text>
         <View style={styles.handItem}><HandPose pose="fist" size={72} /><Text style={styles.handLabel}>다시 쥐어요</Text></View>
-      </View>
-      <Text style={styles.featureTitle}>손가락 운동하기</Text>
-      <Text style={styles.featureDescription}>양손을 천천히 움직이며 따라 해보세요.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="손가락 운동 1단계 시작하기"
-        accessibilityHint="20회씩 네 세트로 된 손 운동을 시작합니다"
-        onPress={() => navigation.navigate('HandExercise')}
-        style={({ pressed }) => [styles.start, pressed && styles.pressed]}>
-        <Text style={styles.startLabel}>운동 시작하기</Text><AppIcon name="chevron" size={20} color="#8C6E2E" />
+      </View> : secondHand ? <View style={styles.handDemo}>
+        <View style={styles.handItem}><HandPose pose="open" hand="left" size={78} /><Text style={styles.handLabel}>왼손 펴기</Text></View>
+        <Text accessibilityElementsHidden style={styles.handArrow}>↔</Text>
+        <View style={styles.handItem}><HandPose pose="fist" hand="right" size={78} /><Text style={styles.handLabel}>오른손 쥐기</Text></View>
+      </View> : latest && <View style={styles.activityPreview}><ActivityIcon name={latest.activity.id} size={94} /><Text style={styles.previewLabel}>{latest.activity.domain}</Text></View>}
+      <Text style={styles.featureTitle}>{featureLoading ? '최근 활동을 확인하고 있어요' : featureTitle}</Text>
+      <Text style={styles.featureDescription}>{featureLoading ? '잠시만 기다려 주세요.' : featureDescription}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={featureLoading ? '최근 활동 확인 중' : `${featureTitle} ${latest ? '다시 하기' : '시작하기'}`}
+        accessibilityHint={featureLoading ? undefined : latest ? '최근에 한 인지활동을 다시 시작합니다' : '첫 손가락 운동을 시작합니다'}
+        accessibilityState={{ disabled: featureLoading }} disabled={featureLoading}
+        onPress={openFeatured}
+        style={({ pressed }) => [styles.start, featureLoading && styles.startDisabled, pressed && styles.pressed]}>
+        <Text style={styles.startLabel}>{featureLoading ? '확인 중…' : latest ? '다시 해보기' : '운동 시작하기'}</Text><AppIcon name="chevron" size={20} color="#8C6E2E" />
       </Pressable>
     </View>
 
@@ -105,9 +136,12 @@ const styles = StyleSheet.create({
   handItem: { flex: 1, alignItems: 'center', gap: 2 },
   handLabel: { fontFamily: fonts.medium, fontSize: 12.5, lineHeight: 19, color: '#625E4F', textAlign: 'center', includeFontPadding: false },
   handArrow: { fontFamily: fonts.bold, fontSize: 19, color: '#9A8D6D' },
+  activityPreview: { minHeight: 110, marginTop: 12, borderRadius: 18, backgroundColor: '#FFFAE9', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 16 },
+  previewLabel: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: '#6A704E', includeFontPadding: false },
   featureTitle: { marginTop: 11, fontFamily: fonts.bold, fontSize: 24, lineHeight: 35, color: '#5C4A2B', includeFontPadding: false },
   featureDescription: { marginTop: 1, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: '#776445', includeFontPadding: false },
   start: { minHeight: 52, borderRadius: 17, backgroundColor: '#FFD66B', paddingVertical: 10, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  startDisabled: { backgroundColor: '#E8DFC4' },
   startLabel: { flex: 1, marginLeft: 30, textAlign: 'center', fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: '#604D28', includeFontPadding: false },
   sectionTitle: { marginTop: 22, marginBottom: 14, fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: '#49533F', includeFontPadding: false },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 12 },

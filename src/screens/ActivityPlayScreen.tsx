@@ -16,7 +16,7 @@ import type { HomeStackScreenProps } from '../navigation/types';
 type Result = { correct: boolean; scored: boolean; feedback: string; saved: boolean };
 export function ActivityPlayScreen({ navigation, route }: HomeStackScreenProps<'ActivityPlay'>) {
   const lesson = lessonFor(route.params.id);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => Math.max(0, lesson.findIndex(item => item.id === route.params.startExerciseId)));
   const [selected, setSelected] = useState('');
   const [sequence, setSequence] = useState<string[]>([]);
   const [story, setStory] = useState('');

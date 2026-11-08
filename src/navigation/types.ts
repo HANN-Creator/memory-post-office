@@ -10,7 +10,7 @@ export type HomeStackParamList = {
   Activities: undefined;
   ActivityDetail: { id: ActivityId };
   PictureMatch: undefined;
-  ActivityPlay: { id: ActivityId };
+  ActivityPlay: { id: ActivityId; startExerciseId?: string };
   ActivityComplete: ActivityCompletion;
   HandExercise: undefined;
   AttentionLessons: undefined;

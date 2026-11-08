@@ -9,6 +9,8 @@ export type HomeStackParamList = {
   HomeOverview: undefined;
   Activities: undefined;
   ActivityDetail: { id: ActivityId };
+  WorksheetLibrary: { id: ActivityId };
+  WorksheetPlay: { id: string };
   PictureMatch: undefined;
   ActivityPlay: { id: ActivityId; startExerciseId?: string };
   ActivityComplete: ActivityCompletion;

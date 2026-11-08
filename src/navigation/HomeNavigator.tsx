@@ -2,6 +2,8 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { HomeScreen } from '../screens/HomeScreen';
 import { ActivitiesScreen } from '../screens/ActivitiesScreen';
 import { ActivityDetailScreen } from '../screens/ActivityDetailScreen';
+import { WorksheetLibraryScreen } from '../screens/WorksheetLibraryScreen';
+import { WorksheetPlayScreen } from '../screens/WorksheetPlayScreen';
 import { PictureMatchScreen } from '../screens/PictureMatchScreen';
 import { ActivityPlayScreen } from '../screens/ActivityPlayScreen';
 import { ActivityCompleteScreen } from '../screens/ActivityCompleteScreen';
@@ -22,6 +24,8 @@ export function HomeNavigator() {
     <Stack.Screen name="HomeOverview" component={HomeScreen} />
     <Stack.Screen name="Activities" component={ActivitiesScreen} />
     <Stack.Screen name="ActivityDetail" component={ActivityDetailScreen} />
+    <Stack.Screen name="WorksheetLibrary" component={WorksheetLibraryScreen} />
+    <Stack.Screen name="WorksheetPlay" component={WorksheetPlayScreen} />
     <Stack.Screen name="PictureMatch" component={PictureMatchScreen} />
     <Stack.Screen name="ActivityPlay" component={ActivityPlayScreen} />
     <Stack.Screen name="ActivityComplete" component={ActivityCompleteScreen} />

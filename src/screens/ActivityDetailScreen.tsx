@@ -16,7 +16,7 @@ export function ActivityDetailScreen({ navigation, route }: HomeStackScreenProps
     </View>
     <Text style={styles.noticeTitle}>이렇게 해보세요</Text>
     {activityInstructions[activity.id].map((line, i) => <View key={line} style={styles.step}><Text style={styles.number}>{i + 1}</Text><Text style={styles.line}>{line}</Text></View>)}
-    <PrimaryButton title="활동 시작하기" onPress={() => activity.id === 'attention' ? navigation.navigate('PictureMatch') : navigation.navigate('ActivityPlay', { id: activity.id })} style={{ marginTop: 24 }} />
+    <PrimaryButton title="학습지 목록 보기" onPress={() => navigation.navigate('WorksheetLibrary', { id: activity.id })} style={{ marginTop: 24 }} />
   </DetailLayout>;
 }
 

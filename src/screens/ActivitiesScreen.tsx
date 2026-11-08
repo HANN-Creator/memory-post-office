@@ -11,6 +11,7 @@ import { exercises, lessonFor } from '../data/exercises';
 import { selectMostRecentActivity } from '../data/recentActivity';
 import { rpsColoringRounds } from '../data/rpsColoring';
 import { gostopCardGroups } from '../data/gostopScore';
+import { worksheetFor, worksheetsFor } from '../data/worksheetCatalog';
 import { dataService, type LatestActivity } from '../services/data';
 import { useSession } from '../services/session';
 import { fonts } from '../theme';
@@ -49,7 +50,8 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
   const secondHand = latest?.attempt.exerciseId === 'finger-exercise-step2';
   const rpsColoring = latest?.attempt.exerciseId === 'rps-color-worksheet-5';
   const gostopScore = latest?.attempt.exerciseId === 'gostop-score-worksheet-6';
-  const featureTitle = latest?.attempt.title ?? '손가락 운동하기';
+  const recentWorksheet = worksheetFor(latest?.attempt.exerciseId);
+  const featureTitle = recentWorksheet?.title ?? latest?.attempt.title ?? '손가락 운동하기';
   let featureDescription = '양손을 천천히 움직이며 따라 해보세요.';
   if (recordState === 'error') featureDescription = '최근 기록을 불러오지 못했어요. 손가락 운동부터 시작할 수 있어요.';
   else if (secondHand) featureDescription = '왼손과 오른손을 번갈아 움직여 보세요.';
@@ -57,6 +59,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
   else if (gostopScore) featureDescription = '모은 화투 패를 보고 점수를 더해 보세요.';
   else if (latest?.attempt.exerciseId === 'shape-connect-worksheet-1') featureDescription = '다른 도형을 피해 같은 모양을 선으로 이어 보세요.';
   else if (latest?.attempt.exerciseId === 'picture-match-v1') featureDescription = '같은 꽃 그림을 천천히 찾아보세요.';
+  else if (recentWorksheet) featureDescription = recentWorksheet.instruction;
   else if (latest && !firstHand) featureDescription = recentExercise?.prompt ?? latest.activity.description;
   const featureMeta = featureLoading ? '' : latest ? new Date(latest.attempt.createdAt).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' }) : '20회 × 4세트';
 
@@ -69,6 +72,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     else if (exerciseId === 'shape-connect-worksheet-1') navigation.navigate('ShapeConnect');
     else if (exerciseId === 'flower-shadow-worksheet-4') navigation.navigate('FlowerShadow');
     else if (exerciseId === 'picture-match-v1') navigation.navigate('PictureMatch');
+    else if (worksheetFor(exerciseId)) navigation.navigate('WorksheetPlay', { id: exerciseId });
     else if (latest && recentExercise) navigation.navigate('ActivityPlay', { id: latest.activity.id, startExerciseId: exerciseId });
     else if (latest) navigation.navigate('ActivityDetail', { id: latest.activity.id });
   }
@@ -77,8 +81,8 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     if (recordState === 'loading') return '최근 활동 확인 중…';
     if (recordState === 'error') return '최근 활동을 불러오지 못했어요';
     const recent = latestAttempts[id];
-    if (recent) return `최근 · ${recent.title}`;
-    const firstTitle = id === 'attention' ? '손가락 운동하기' : id === 'spatial' ? '같은 모양 연결하기' : lessonFor(id)[0]?.title ?? '활동 시작하기';
+    if (recent) return `최근 · ${worksheetFor(recent.exerciseId)?.title ?? recent.title}`;
+    const firstTitle = worksheetsFor(id)[0]?.title ?? lessonFor(id)[0]?.title ?? '활동 시작하기';
     return `1번 · ${firstTitle}`;
   }
 
@@ -127,7 +131,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     <Text accessibilityRole="header" style={styles.sectionTitle}>영역별로 활동하기</Text>
     <View style={styles.grid}>
       {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.domain}, ${cardSubtitle(activity.id)}`}
-        onPress={() => activity.id === 'attention' ? navigation.navigate('AttentionLessons') : activity.id === 'spatial' ? navigation.navigate('SpatialLessons') : navigation.navigate('ActivityDetail', { id: activity.id })}
+        onPress={() => navigation.navigate('WorksheetLibrary', { id: activity.id })}
         style={({ pressed }) => [styles.card, { width: stacked ? contentWidth : (contentWidth - 14) / 2, backgroundColor: activity.background, borderColor: activity.border }, pressed && styles.pressed]}>
         <View style={styles.cardTop}><ActivityIcon name={activity.id} size={32} /><AppIcon name="chevron" size={16} color="#9B9F87" /></View>
         <Text style={styles.cardTitle}>{activity.domain}</Text>

@@ -177,6 +177,18 @@ class ApiIntegrationTests {
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
         assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("gostop-score-worksheet-6");
     }
+    @Test void importedWorksheetSavesAsAnUnscoredActivityInItsDomain() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        var saved = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "worksheet-spatial-8", "answer", "marked-on-worksheet"), owner.token);
+        assertThat(saved.status).isEqualTo(201);
+        assertThat(saved.body.path("correct").asBoolean()).isTrue();
+        assertThat(saved.body.path("scored").asBoolean()).isFalse();
+        assertThat(saved.body.path("title").asText()).isEqualTo("학습지 활동 · 8번");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("worksheet-spatial-8");
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "worksheet-spatial-9", "answer", "x"), owner.token).status).isEqualTo(400);
+    }
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);

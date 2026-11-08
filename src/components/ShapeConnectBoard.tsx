@@ -49,6 +49,11 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
     return nearest;
   }
 
+  function isOtherShape(cell: Cell, kind: ShapeKind): boolean {
+    return puzzle.pairs.some(pair => pair.kind !== kind &&
+      [pair.first, pair.second].some(shapeCell => shapeCell.row === cell.row && shapeCell.col === cell.col));
+  }
+
   function finish(connection: ShapeConnection) {
     draftRef.current = null;
     setVisibleDraft(null);
@@ -76,6 +81,12 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
     draft.lastPoint = point;
     if (!crossed.length) return;
     for (const cell of crossed) {
+      if (isOtherShape(cell, draft.start.kind)) {
+        draftRef.current = null;
+        setVisibleDraft(null);
+        onHint?.('다른 도형에 닿았어요. 빈 칸을 따라 다시 그려 주세요.');
+        return;
+      }
       const previous = draft.cells[draft.cells.length - 2];
       if (previous?.row === cell.row && previous.col === cell.col) draft.cells.pop();
       else draft.cells.push(cell);
@@ -84,8 +95,8 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
   }
 
   function release(event: GestureResponderEvent) {
-    const draft = draftRef.current;
     advance(event);
+    const draft = draftRef.current;
     draftRef.current = null;
     setVisibleDraft(null);
     if (!draft) return;

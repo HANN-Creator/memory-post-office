@@ -2,6 +2,7 @@ import type { ImageSourcePropType } from 'react-native';
 
 export const gostopScoreExerciseId = 'gostop-score-worksheet-6';
 export const gostopScoreAnswer = 10;
+export const gostopFullBoardImage = require('../../assets/images/attention-gostop/full-board.png');
 
 export type GostopCardGroup = {
   id: 'bright' | 'birds' | 'pi';

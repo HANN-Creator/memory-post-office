@@ -1,11 +1,20 @@
-import { useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ImageSourcePropType, type ViewStyle } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { fonts } from '../theme';
+import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
 
 type Point = { x: number; y: number };
 type Stroke = { id: number; points: Point[] };
-type Props = { image: ImageSourcePropType; width: number; height: number; disabled?: boolean; onChanged?: (hasMarks: boolean) => void };
+type Props = {
+  width: number;
+  height: number;
+  guide: ReactNode;
+  accessibilityLabel: string;
+  strokeColor?: string;
+  disabled?: boolean;
+  onChanged?: (hasMarks: boolean) => void;
+};
 
 function pathFor(points: Point[]) {
   if (!points.length) return '';
@@ -13,7 +22,8 @@ function pathFor(points: Point[]) {
   return `M ${points.map(point => `${point.x} ${point.y}`).join(' L ')}`;
 }
 
-export function WorksheetDrawingBoard({ image, width, height, disabled = false, onChanged }: Props) {
+export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel, strokeColor = '#EF7D58', disabled = false, onChanged }: Props) {
+  const drawingTouch = useDrawingScrollLock(!disabled);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const active = useRef<Point[] | null>(null);
   const nextId = useRef(1);
@@ -51,7 +61,9 @@ export function WorksheetDrawingBoard({ image, width, height, disabled = false, 
   }
 
   return <View>
-    <View accessible accessibilityLabel={disabled ? '학습지 그림' : '학습지 그림 위에 손가락이나 마우스로 표시하는 그림판'}
+    <DrawingGestureSurface enabled={!disabled}>
+    <View accessible accessibilityLabel={accessibilityLabel}
+      {...drawingTouch}
       style={[styles.board, { width, height, touchAction: disabled ? 'auto' : 'none' } as ViewStyle]}
       onStartShouldSetResponder={() => !disabled}
       onMoveShouldSetResponder={() => !disabled}
@@ -59,12 +71,13 @@ export function WorksheetDrawingBoard({ image, width, height, disabled = false, 
       onResponderGrant={begin}
       onResponderMove={move}
       onResponderRelease={end}
-      onResponderTerminate={() => { active.current = null; }}>
-      <Image source={image} style={StyleSheet.absoluteFill} resizeMode="stretch" accessible={false} />
+      onResponderTerminate={() => { active.current = null; drawingTouch.onTouchCancel(); }}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>{guide}</View>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
-        {strokes.map(stroke => <Path key={stroke.id} d={pathFor(stroke.points)} fill="none" stroke="#EF5D4A" strokeWidth={Math.max(4, width / 82)} strokeLinecap="round" strokeLinejoin="round" opacity={0.9} />)}
+        {strokes.map(stroke => <Path key={stroke.id} d={pathFor(stroke.points)} fill="none" stroke={strokeColor} strokeWidth={Math.max(4, width / 74)} strokeLinecap="round" strokeLinejoin="round" opacity={0.93} />)}
       </Svg>
     </View>
+    </DrawingGestureSurface>
     {!disabled && <Pressable accessibilityRole="button" accessibilityLabel="표시한 선 모두 지우기" onPress={clear} style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
       <Text style={styles.clearText}>표시 지우기</Text>
     </Pressable>}
@@ -72,7 +85,7 @@ export function WorksheetDrawingBoard({ image, width, height, disabled = false, 
 }
 
 const styles = StyleSheet.create({
-  board: { alignSelf: 'center', overflow: 'hidden', borderRadius: 18, borderWidth: 2, borderColor: '#E5D8B7', backgroundColor: '#FFFFFF' },
+  board: { alignSelf: 'center', overflow: 'hidden', borderRadius: 22, borderWidth: 2, borderColor: '#E5D8B7', backgroundColor: '#FFFEF8' },
   clear: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 10, borderRadius: 16, backgroundColor: '#F0F1E8' },
   clearText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 26, color: '#687159', includeFontPadding: false },
   pressed: { opacity: 0.76 },

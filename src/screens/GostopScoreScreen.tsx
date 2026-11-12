@@ -4,7 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ServiceNotice } from '../components/ServiceNotice';
-import { gostopCardGroups, gostopScoreAnswer, gostopScoreChoices, gostopScoreExerciseId, gostopTableImage } from '../data/gostopScore';
+import { gostopCardGroups, gostopFullBoardImage, gostopScoreAnswer, gostopScoreChoices, gostopScoreExerciseId } from '../data/gostopScore';
 import { playSound } from '../features/sound/sounds';
 import type { HomeStackScreenProps } from '../navigation/types';
 import { authErrorMessage } from '../services/auth';
@@ -15,10 +15,9 @@ import { colors, fonts } from '../theme';
 export function GostopScoreScreen({ navigation }: HomeStackScreenProps<'GostopScore'>) {
   const session = useSession();
   const { width } = useWindowDimensions();
-  const tableImageHeight = (Math.min(width, 480) - 68) * 565 / 749;
+  const boardImageHeight = (Math.min(width, 480) - 48) * 579 / 664;
   const requestId = useRef('');
   const [selected, setSelected] = useState<number | null>(null);
-  const [tableOpen, setTableOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,29 +63,10 @@ export function GostopScoreScreen({ navigation }: HomeStackScreenProps<'GostopSc
       description="설날 영희네 집에서 가족끼리 고스톱을 쳤어요. 영희가 모은 패는 모두 몇 점일까요?"
       onBack={() => navigation.goBack()}>
       {!done ? <>
-        <Pressable accessibilityRole="button" accessibilityLabel={tableOpen ? '탁자 위 패 접기' : '탁자 위 패 펼쳐 보기'}
-          accessibilityState={{ expanded: tableOpen }} onPress={() => setTableOpen(value => !value)}
-          style={({ pressed }) => [styles.tableToggle, pressed && styles.pressed]}>
-          <View style={styles.toggleWords}>
-            <Text style={styles.toggleTitle}>탁자 위에 놓인 패</Text>
-            <Text style={styles.toggleDetail}>영희가 모은 패와 구분해 보세요.</Text>
-          </View>
-          <Text style={styles.toggleSymbol}>{tableOpen ? '−' : '+'}</Text>
-        </Pressable>
-        {tableOpen && <View style={styles.tableCard} accessible accessibilityLabel="탁자에 놓인 꽃 패 네 장과 뒤집힌 패 더미">
-          <Image source={gostopTableImage} style={[styles.tableImage, { height: tableImageHeight }]} resizeMode="contain" accessible={false} />
-        </View>}
-
-        <Text style={styles.sectionTitle}>영희가 모은 패</Text>
-        <Text style={styles.sectionHint}>그림을 세어 점수를 더해 보세요.</Text>
-        {gostopCardGroups.map(group => <View key={group.id} style={styles.groupCard}>
-          <View style={styles.groupHeader}>
-            <Text style={styles.groupName}>{group.label}</Text>
-            <Text style={styles.groupCount}>{group.countLabel}</Text>
-          </View>
-          <Image source={group.image} style={[styles.groupImage, { height: group.imageHeight }]} resizeMode="contain"
-            accessibilityLabel={`${group.label} ${group.countLabel}`} />
-        </View>)}
+        <View style={styles.boardCard} accessible accessibilityLabel="고스톱 판 전체. 위쪽은 탁자에 놓인 패, 아래 왼쪽은 영희의 패, 아래 오른쪽은 점수 계산에 사용할 패입니다.">
+          <Image source={gostopFullBoardImage} style={[styles.boardImage, { height: boardImageHeight }]} resizeMode="contain" accessible={false} />
+        </View>
+        <Text style={styles.boardHint}>판 전체를 보고 영희가 모은 패의 점수를 더해 보세요.</Text>
 
         <Pressable accessibilityRole="button" accessibilityLabel={helpOpen ? '점수 계산 도움말 접기' : '점수 계산 도움말 보기'}
           accessibilityState={{ expanded: helpOpen }} onPress={() => setHelpOpen(value => !value)}
@@ -137,20 +117,10 @@ export function GostopScoreScreen({ navigation }: HomeStackScreenProps<'GostopSc
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  tableToggle: { minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, paddingVertical: 10, borderRadius: 19, backgroundColor: '#F0F4EB' },
-  toggleWords: { flex: 1 },
-  toggleTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 29, color: colors.ink, includeFontPadding: false },
-  toggleDetail: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: colors.body, includeFontPadding: false },
   toggleSymbol: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 32, color: '#648052', includeFontPadding: false },
-  tableCard: { marginTop: 10, padding: 9, borderRadius: 19, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EAE6D7' },
-  tableImage: { width: '100%' },
-  sectionTitle: { marginTop: 24, fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: colors.ink, includeFontPadding: false },
-  sectionHint: { marginTop: 3, marginBottom: 13, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
-  groupCard: { padding: 14, marginBottom: 13, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E9E2D3' },
-  groupHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  groupName: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink, includeFontPadding: false },
-  groupCount: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 12, backgroundColor: '#FFF0BD', fontFamily: fonts.bold, fontSize: 17, lineHeight: 25, color: '#735E2F', includeFontPadding: false },
-  groupImage: { width: '100%', marginTop: 10 },
+  boardCard: { overflow: 'hidden', borderRadius: 20, borderWidth: 1, borderColor: '#E6DED0', backgroundColor: '#FFFFFF' },
+  boardImage: { width: '100%' },
+  boardHint: { marginTop: 12, fontFamily: fonts.medium, fontSize: 17, lineHeight: 27, color: colors.body, includeFontPadding: false },
   helpButton: { minHeight: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 17, borderRadius: 17, backgroundColor: '#EAF1E4' },
   helpButtonText: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: '#526849', includeFontPadding: false },
   helpCard: { padding: 17, marginTop: 8, borderRadius: 16, backgroundColor: '#F5F8F0', gap: 7 },

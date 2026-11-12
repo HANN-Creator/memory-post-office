@@ -1,0 +1,20 @@
+// Illustration crops extracted from the attached PDFs. The question text,
+// choices, and answer fields are native app controls in SourceWorksheetActivity.
+export const worksheetPieces = {
+  '20': [require('../../assets/images/worksheet-pieces/20-1.jpg')],
+  '31': [require('../../assets/images/worksheet-pieces/31-1.jpg'), require('../../assets/images/worksheet-pieces/31-2.jpg'), require('../../assets/images/worksheet-pieces/31-3.jpg'), require('../../assets/images/worksheet-pieces/31-4.jpg')],
+  '68': [require('../../assets/images/worksheet-pieces/68-1.jpg'), require('../../assets/images/worksheet-pieces/68-2.jpg'), require('../../assets/images/worksheet-pieces/68-3.jpg'), require('../../assets/images/worksheet-pieces/68-4.jpg')],
+  '7': [require('../../assets/images/worksheet-pieces/7-1.jpg'), require('../../assets/images/worksheet-pieces/7-2.jpg'), require('../../assets/images/worksheet-pieces/7-3.jpg'), require('../../assets/images/worksheet-pieces/7-4.jpg')],
+  '35': [require('../../assets/images/worksheet-pieces/35-1.jpg'), require('../../assets/images/worksheet-pieces/35-2.jpg'), require('../../assets/images/worksheet-pieces/35-3.jpg'), require('../../assets/images/worksheet-pieces/35-4.jpg')],
+  '57': [require('../../assets/images/worksheet-pieces/57-1.jpg'), require('../../assets/images/worksheet-pieces/57-2.jpg'), require('../../assets/images/worksheet-pieces/57-3.jpg')],
+  '72': [require('../../assets/images/worksheet-pieces/72-1.jpg'), require('../../assets/images/worksheet-pieces/72-2.jpg'), require('../../assets/images/worksheet-pieces/72-3.jpg')],
+  '82': [require('../../assets/images/worksheet-pieces/82-1.jpg'), require('../../assets/images/worksheet-pieces/82-2.jpg'), require('../../assets/images/worksheet-pieces/82-3.jpg'), require('../../assets/images/worksheet-pieces/82-4.jpg')],
+  '90': [require('../../assets/images/worksheet-pieces/90-1.jpg'), require('../../assets/images/worksheet-pieces/90-2.jpg')],
+  '92': [require('../../assets/images/worksheet-pieces/92-1.jpg'), require('../../assets/images/worksheet-pieces/92-2.jpg'), require('../../assets/images/worksheet-pieces/92-3.jpg'), require('../../assets/images/worksheet-pieces/92-4.jpg'), require('../../assets/images/worksheet-pieces/92-5.jpg'), require('../../assets/images/worksheet-pieces/92-6.jpg'), require('../../assets/images/worksheet-pieces/92-7.jpg'), require('../../assets/images/worksheet-pieces/92-8.jpg'), require('../../assets/images/worksheet-pieces/92-9.jpg')],
+  '59': [require('../../assets/images/worksheet-pieces/59-1.jpg'), require('../../assets/images/worksheet-pieces/59-2.jpg')],
+  '42': [require('../../assets/images/worksheet-pieces/42-1.jpg'), require('../../assets/images/worksheet-pieces/42-2.jpg'), require('../../assets/images/worksheet-pieces/42-3.jpg')],
+  '85': [require('../../assets/images/worksheet-pieces/85-1.jpg')],
+  '43': [require('../../assets/images/worksheet-pieces/43-1.jpg')],
+  '56': [require('../../assets/images/worksheet-pieces/56-1.jpg')],
+  '86': [require('../../assets/images/worksheet-pieces/86-1.jpg')],
+} as const;

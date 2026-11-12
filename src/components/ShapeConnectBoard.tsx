@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 import { cellCenter, cellsAlongMove, shapeColors, shapeNames, type Cell, type Point, type ShapeConnection, type ShapeKind, type ShapePuzzle } from '../data/shapeConnect';
+import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
 
 type Endpoint = { kind: ShapeKind; which: 0 | 1; cell: Cell };
 type Draft = { start: Endpoint; cells: Cell[]; lastPoint: Point };
@@ -25,6 +26,7 @@ function ShapeSymbol({ kind, point }: { kind: ShapeKind; point: Point }) {
 }
 
 export function ShapeConnectBoard({ puzzle, connections, size, disabled = false, onConnect, onHint }: Props) {
+  const drawingTouch = useDrawingScrollLock(!disabled);
   const [visibleDraft, setVisibleDraft] = useState<ShapeConnection | null>(null);
   const draftRef = useRef<Draft | null>(null);
 
@@ -110,7 +112,8 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
     onHint?.('선을 끝까지 그린 뒤 같은 모양 위에서 손을 떼어 주세요.');
   }
 
-  return <View
+  return <DrawingGestureSurface enabled={!disabled}><View
+    {...drawingTouch}
     accessible
     accessibilityLabel={disabled ? '같은 모양끼리 연결한 예시 그림' : '같은 모양에서 시작해 손가락으로 칸을 따라 선을 그리는 그림판'}
     style={[styles.board, { width: size, height: size, touchAction: disabled ? 'auto' : 'none' } as ViewStyle]}
@@ -120,7 +123,7 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
     onResponderGrant={begin}
     onResponderMove={advance}
     onResponderRelease={release}
-    onResponderTerminate={() => { draftRef.current = null; setVisibleDraft(null); }}>
+    onResponderTerminate={() => { draftRef.current = null; setVisibleDraft(null); drawingTouch.onTouchCancel(); }}>
     <Svg width={size} height={size} viewBox="0 0 500 500" pointerEvents="none" accessible={false}>
       <Rect x={0} y={0} width={500} height={500} rx={20} fill="#D7DDD2" />
       {Array.from({ length: 25 }, (_, index) => <Rect key={index} x={(index % 5) * 100 + 4} y={Math.floor(index / 5) * 100 + 4} width={92} height={92} rx={12} fill="#FFFDF8" />)}
@@ -128,7 +131,7 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
       {visibleDraft && <Polyline points={visibleDraft.points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke={shapeColors[visibleDraft.kind]} strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" opacity={0.7} />}
       {puzzle.pairs.flatMap(pair => [<ShapeSymbol key={`${pair.kind}-1`} kind={pair.kind} point={cellCenter(pair.first)} />, <ShapeSymbol key={`${pair.kind}-2`} kind={pair.kind} point={cellCenter(pair.second)} />])}
     </Svg>
-  </View>;
+  </View></DrawingGestureSurface>;
 }
 
 const styles = StyleSheet.create({ board: { borderRadius: 20, overflow: 'hidden', alignSelf: 'center' } });

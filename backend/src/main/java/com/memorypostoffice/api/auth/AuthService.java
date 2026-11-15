@@ -31,21 +31,25 @@ public class AuthService {
         this.dummyHash = passwords.encode(tokens.generate());
     }
     private String email(String value) { return value.trim().toLowerCase(Locale.ROOT); }
+    private String username(String value) { return value == null ? null : value.trim().toLowerCase(Locale.ROOT); }
     private void checkPassword(String value) { if (value.getBytes(StandardCharsets.UTF_8).length > 72) throw ApiException.badRequest("비밀번호는 영문·숫자 기준 64자, UTF-8 기준 72바이트 이내로 입력해 주세요."); }
     @Transactional
     public SessionView signup(Signup input) {
         checkPassword(input.password());
         String address = email(input.email());
+        String loginName = username(input.username());
         if (users.existsByEmail(address)) throw new ApiException(HttpStatus.CONFLICT, "EMAIL_EXISTS", "이미 가입한 이메일이에요. 로그인해 주세요.");
-        var user = users.saveAndFlush(new UserAccount(input.name().trim(), address, passwords.encode(input.password())));
+        if (loginName != null && users.existsByUsername(loginName)) throw new ApiException(HttpStatus.CONFLICT, "USERNAME_EXISTS", "이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.");
+        var user = users.saveAndFlush(new UserAccount(input.name().trim(), loginName, address, passwords.encode(input.password())));
         return issue(user);
     }
     @Transactional
     public SessionView login(Login input) {
         checkPassword(input.password());
-        var user = users.findByEmail(email(input.identifier()));
+        String identifier = email(input.identifier());
+        var user = identifier.contains("@") ? users.findByEmail(identifier) : users.findByUsername(identifier);
         boolean valid = passwords.matches(input.password(), user.map(value -> value.passwordHash).orElse(dummyHash));
-        if (user.isEmpty() || !valid) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "이메일 주소와 비밀번호를 다시 확인해 주세요.");
+        if (user.isEmpty() || !valid) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "아이디 또는 이메일 주소와 비밀번호를 다시 확인해 주세요.");
         return issue(user.get());
     }
     private SessionView issue(UserAccount user) {
@@ -65,10 +69,12 @@ public class AuthService {
         String code = tokens.recoveryCode();
         RecoveryChallenge challenge = null;
         if (input.mode().equals("password")) challenge = recovery.save(new RecoveryChallenge(address, passwords.encode(code)));
-        if (users.existsByEmail(address)) {
+        var account = users.findByEmail(address);
+        if (account.isPresent()) {
             var message = new SimpleMailMessage(); message.setFrom(mailFrom); message.setTo(address);
             message.setSubject("추억우체국 계정 안내");
-            message.setText(input.mode().equals("password") ? "비밀번호 재설정 인증번호: " + code + "\n10분 안에 앱에 입력해 주세요. 요청하지 않았다면 이 메일을 무시해 주세요." : "추억우체국의 로그인 아이디는 이 이메일 주소입니다.");
+            String loginId = account.get().username == null ? account.get().email : account.get().username;
+            message.setText(input.mode().equals("password") ? "비밀번호 재설정 인증번호: " + code + "\n10분 안에 앱에 입력해 주세요. 요청하지 않았다면 이 메일을 무시해 주세요." : "추억우체국의 로그인 아이디는 " + loginId + "입니다.");
             try { mail.send(message); }
             catch (MailException e) { throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "MAIL_UNAVAILABLE", "메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요."); }
         }

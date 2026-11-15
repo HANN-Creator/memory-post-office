@@ -15,7 +15,7 @@ export function WalkHeader({ title, step, onClose, onBack, overMap = false, mini
 
 export function WalkFooter({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  return <View style={[styles.footer, { paddingBottom: Math.max(20, insets.bottom + 8) }]}>{children}</View>;
+  return <View style={[styles.footer, { paddingBottom: Math.max(20, insets.bottom + 8) }]}><View style={styles.footerContent}>{children}</View></View>;
 }
 
 const styles = StyleSheet.create({
@@ -26,6 +26,7 @@ const styles = StyleSheet.create({
   minimalIcon: { backgroundColor: 'transparent', borderRadius: 24 },
   title: { flex: 1, fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: '#4D5644', paddingVertical: 4 },
   step: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 23, color: '#766C4D', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 12, backgroundColor: '#FFF4CE' },
-  footer: { paddingTop: 12, paddingHorizontal: 22, backgroundColor: '#F8F7F4', gap: 10 },
+  footer: { paddingTop: 12, paddingHorizontal: 22, backgroundColor: '#F8F7F4' },
+  footerContent: { width: '100%', maxWidth: 760, alignSelf: 'center', gap: 10 },
   pressed: { opacity: 0.7 },
 });

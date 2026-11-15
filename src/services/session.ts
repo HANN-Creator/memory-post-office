@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type User = { id: string; name: string; email: string; createdAt: string };
+export type User = { id: string; name: string; username: string | null; email: string; createdAt: string };
 export type Session = { accessToken: string; tokenType: 'Bearer'; expiresAt: string; user: User };
 // Keep credentials out of AsyncStorage/localStorage. A fresh app launch requires login.
 let session: Session | null = null;

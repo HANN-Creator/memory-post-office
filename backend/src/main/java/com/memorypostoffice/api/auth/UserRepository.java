@@ -8,7 +8,9 @@ import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<UserAccount, UUID> {
     Optional<UserAccount> findByEmail(String email);
+    Optional<UserAccount> findByUsername(String username);
     boolean existsByEmail(String email);
+    boolean existsByUsername(String username);
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select u from UserAccount u where u.id = :id")
     Optional<UserAccount> lockById(@Param("id") UUID id);
 }

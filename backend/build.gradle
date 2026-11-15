@@ -40,6 +40,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// Local .env may point at Supabase; tests must never run against that database.
+	workingDir = layout.buildDirectory.dir('test-workdir').get().asFile
+	doFirst { workingDir.mkdirs() }
 }
 
 springBoot {

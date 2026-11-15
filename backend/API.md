@@ -46,16 +46,16 @@
 회원가입:
 
 ```json
-{"name":"테스트 사용자","email":"example@example.invalid","password":"Example-Password9"}
+{"name":"테스트 사용자","username":"memoryuser","email":"example@example.invalid","password":"Example-Password9"}
 ```
 
 로그인:
 
 ```json
-{"identifier":"example@example.invalid","password":"Example-Password9"}
+{"identifier":"memoryuser","password":"Example-Password9"}
 ```
 
-성공 응답은 `accessToken`, `tokenType: "Bearer"`, `expiresAt`, `user: { id, name, email, createdAt }`를 포함합니다. 비밀번호·비밀번호 해시·토큰 해시는 응답하지 않습니다. 이메일을 아이디로 사용하며 공백 제거와 소문자 정규화를 적용합니다. 비밀번호는 8~64자, UTF-8 기준 최대 72바이트입니다.
+성공 응답은 `accessToken`, `tokenType: "Bearer"`, `expiresAt`, `user: { id, name, username, email, createdAt }`를 포함합니다. 비밀번호·비밀번호 해시·토큰 해시는 응답하지 않습니다. 아이디는 영문으로 시작하는 4~20자의 영문·숫자·밑줄이며 대소문자를 구분하지 않습니다. 기존 계정처럼 아이디가 없는 경우에는 이메일로 로그인할 수 있습니다. 이메일은 공백 제거와 소문자 정규화를 적용합니다. 비밀번호는 8~64자, UTF-8 기준 최대 72바이트입니다.
 
 계정 찾기:
 

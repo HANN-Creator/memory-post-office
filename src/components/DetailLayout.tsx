@@ -31,14 +31,16 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
     <GestureDetector gesture={scrollGesture}>
     <ScrollView ref={scrollRef} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={{ paddingTop: Math.max(16, insets.top + 8), paddingBottom: insets.bottom + 32 }}>
       <StatusBar style="dark" />
-      <Pressable accessibilityRole="button" accessibilityLabel="뒤로 가기" onPress={onBack} style={styles.back}>
-        <AppIcon name="back" color={colors.ink} /><Text style={styles.backText}>뒤로</Text>
-      </Pressable>
-      <View style={styles.content}>
-        {!!badge && <Text style={styles.badge}>{badge}</Text>}
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-        {!!description && <Text style={styles.description}>{description}</Text>}
-        {children}
+      <View style={styles.frame}>
+        <Pressable accessibilityRole="button" accessibilityLabel="뒤로 가기" onPress={onBack} style={styles.back}>
+          <AppIcon name="back" color={colors.ink} /><Text style={styles.backText}>뒤로</Text>
+        </Pressable>
+        <View style={styles.content}>
+          {!!badge && <Text style={styles.badge}>{badge}</Text>}
+          <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+          {!!description && <Text style={styles.description}>{description}</Text>}
+          {children}
+        </View>
       </View>
     </ScrollView>
     </GestureDetector>
@@ -49,6 +51,7 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
+  frame: { width: '100%', maxWidth: 760, alignSelf: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, alignSelf: 'flex-start', paddingHorizontal: 20 },
   backText: { fontFamily: fonts.medium, color: colors.ink, fontSize: 16 },
   content: { paddingHorizontal: 24, paddingTop: 20 },

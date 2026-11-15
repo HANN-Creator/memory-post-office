@@ -25,7 +25,7 @@ export function RoadRoutesScreen({ navigation, onPreview }: WalkScreenProps<'Wal
   const insets = useSafeAreaInsets();
   const courses = result?.courses ?? [];
   const selected = courses.find(course => course.id === selectedId);
-  const mapHeight = Math.max(310 + insets.top, height - 456 - insets.bottom);
+  const mapHeight = Math.max((height < 600 && fontScale <= 1.25 ? 220 : 310) + insets.top, height - 456 - insets.bottom);
   const hasPoints = !!result || selectedPlaces.length > 0 || selectedAvoidPlaces.length > 0;
   const cardWidth = fontScale > 1.25 ? 216 : Math.min(176, Math.max(152, (Math.min(width, 480) - 58) / 2));
   return <View style={styles.screen}>

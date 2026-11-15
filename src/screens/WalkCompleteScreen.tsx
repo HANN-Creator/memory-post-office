@@ -48,7 +48,7 @@ export function WalkCompleteScreen({ navigation, route }: WalkScreenProps<'WalkC
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  content: { padding: 24, alignItems: 'center' },
+  content: { width: '100%', maxWidth: 760, alignSelf: 'center', padding: 24, alignItems: 'center' },
   check: { width: 96, height: 96, borderRadius: 35, backgroundColor: '#FFF1BE', alignItems: 'center', justifyContent: 'center', marginVertical: 18 },
   heading: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 42, color: '#4D5644', textAlign: 'center' },
   description: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 28, color: '#777D68', marginTop: 12, textAlign: 'center' },

@@ -3,5 +3,14 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}
+  flyway:
+    schemas: ${DB_SCHEMA:memory_post_office}
+    create-schemas: true
+  jpa:
+    properties:
+      hibernate:
+        default_schema: ${DB_SCHEMA:memory_post_office}
 app:
   cors-origins: ${CORS_ORIGINS}

@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AppIcon } from '../components/AppIcon';
 import { homePreview, previewPostcards } from '../data/homePreview';
 import { colors, fonts } from '../theme';
+import { useAppLayout } from '../layout';
 import { useSession } from '../services/session';
 import { dataService, postcardImages, type Postcard } from '../services/data';
 import { authErrorMessage } from '../services/auth';
@@ -14,6 +15,10 @@ import { ServiceNotice } from '../components/ServiceNotice';
 import type { MainTabScreenProps } from '../navigation/types';
 
 export function AlbumScreen({ navigation }: MainTabScreenProps<'Album'>) {
+  const { width, fontScale } = useAppLayout(true);
+  const columns = width >= 700 && fontScale <= 1.25 ? 2 : 1;
+  const layoutWidth = columns === 2 ? width : Math.min(width, 640);
+  const cardWidth = columns === 2 ? (layoutWidth - 48 - 14) / 2 : layoutWidth - 48;
   const insets = useSafeAreaInsets();
   const session = useSession();
   const [cards, setCards] = useState<Postcard[]>([]);
@@ -32,7 +37,7 @@ export function AlbumScreen({ navigation }: MainTabScreenProps<'Album'>) {
   }
   const displayed = session ? cards.map(card => ({ ...card, image: postcardImages[card.theme] })) : previewPostcards;
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: Math.max(52, insets.top + 16) }]}>
+    <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { maxWidth: layoutWidth, paddingTop: Math.max(52, insets.top + 16) }]}>
       <StatusBar style="dark" />
       <Text accessibilityRole="header" style={styles.title}>추억앨범</Text>
       <Text style={styles.description}>{session ? '차곡차곡 모아둔\n나의 소중한 추억이에요.' : '산책과 활동에서 모을 추억을\n미리 살펴보세요.'}</Text>
@@ -44,14 +49,14 @@ export function AlbumScreen({ navigation }: MainTabScreenProps<'Album'>) {
       {session && <PrimaryButton title="새 엽서 쓰기" onPress={() => navigation.navigate('PostcardEditor')} style={{ marginBottom: 18 }} />}
       <ServiceNotice message={notice} />
       {!!notice && <PrimaryButton title="다시 불러오기" onPress={() => setReload(value => value + 1)} style={{ marginBottom: 18 }} />}
-      {displayed.map((postcard) => (
+      <View style={styles.cardGrid}>{displayed.map((postcard) => (
         <Pressable key={postcard.id} accessibilityRole="button" accessibilityLabel={`${postcard.title}, ${session ? '' : '예시 '}엽서 보기`}
-          onPress={() => navigation.navigate('Postcard', { id: postcard.id })} style={({ pressed }) => [styles.card, pressed && { opacity: 0.75 }]}>
+          onPress={() => navigation.navigate('Postcard', { id: postcard.id })} style={({ pressed }) => [styles.card, { width: cardWidth }, pressed && { opacity: 0.75 }]}>
           <Image source={postcard.image} accessible={false} style={styles.thumbnail} />
           <View style={styles.cardText}><Text style={styles.cardTitle}>{postcard.title}</Text><Text style={styles.cardHint}>엽서 보기</Text></View>
           <AppIcon name="chevron" size={20} />
         </Pressable>
-      ))}
+      ))}</View>
       {session && hasNext && <PrimaryButton title="엽서 더 보기" busy={busy} onPress={more} />}
     </ScrollView>
   );
@@ -59,7 +64,8 @@ export function AlbumScreen({ navigation }: MainTabScreenProps<'Album'>) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  content: { paddingHorizontal: 24, paddingBottom: 24 },
+  content: { width: '100%', alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 24 },
+  cardGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14 },
   title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 40, color: colors.ink },
   description: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 28, color: colors.body, marginTop: 12, marginBottom: 24 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 18, backgroundColor: '#FFF1C6', borderRadius: 18 },

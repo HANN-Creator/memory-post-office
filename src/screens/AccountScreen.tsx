@@ -30,8 +30,9 @@ export function AccountScreen({ navigation }: NativeStackScreenProps<RootStackPa
     {!session ? <PrimaryButton title="로그인하러 가기" onPress={() => navigation.navigate('Login')} /> : <>
       <View style={styles.avatar}><AppIcon name="profile" size={46} color="#8D793D" /></View>
       <View style={{ gap: 18 }}><FormField label="이름" showLabel value={name} onChangeText={value => { setName(value); setSaved(false); }} maxLength={60} editable={!busy} placeholder="어떻게 불러드릴까요?" />
+      {session.user.username && <View style={styles.email}><Text style={styles.label}>로그인 아이디</Text><Text selectable style={styles.value}>{session.user.username}</Text></View>}
       <View style={styles.email}><Text style={styles.label}>로그인 이메일</Text><Text selectable style={styles.value}>{session.user.email}</Text></View>
-      <Text style={styles.note}>이 이메일로 로그인하고 비밀번호를 찾을 수 있어요.</Text>
+      <Text style={styles.note}>아이디나 이메일로 로그인할 수 있고, 이 이메일로 비밀번호를 찾을 수 있어요.</Text>
       <ServiceNotice message={notice} />
       {saved && <View accessibilityLiveRegion="polite" style={styles.success}><AppIcon name="check" /><Text style={styles.successText}>이름을 저장했어요.</Text></View>}
       <PrimaryButton title="이름 저장" busy={busy} disabled={!name.trim() || name.trim() === session.user.name} onPress={save} />

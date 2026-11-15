@@ -57,7 +57,7 @@ export function ProfileScreen({ navigation }: MainTabScreenProps<'Profile'>) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  content: { paddingHorizontal: 24, paddingBottom: 24 },
+  content: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 24 },
   title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 40, color: colors.ink },
   visitor: { marginVertical: 26, padding: 24, borderRadius: 24, backgroundColor: '#FFF1C6', alignItems: 'center' },
   avatar: { width: 62, height: 62, borderRadius: 22, backgroundColor: '#FFFBF0', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },

@@ -81,7 +81,7 @@ const styles = StyleSheet.create({
   mapControls: { position: 'absolute', right: 16, bottom: 38 },
   form: { flexGrow: 0, flexShrink: 1, backgroundColor: mapPalette.paper, borderTopLeftRadius: 30, borderTopRightRadius: 30,
     shadowColor: '#4F5A3E', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 5 },
-  formContent: { paddingHorizontal: 22, paddingTop: 20, gap: 10 },
+  formContent: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 22, paddingTop: 20, gap: 10 },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headingCopy: { flex: 1 },
   heading: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: mapPalette.ink },

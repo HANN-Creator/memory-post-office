@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F8F7F4' },
   demoLink: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
   demoLabel: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 23, color: '#6B715E', textDecorationLine: 'underline' },
-  content: { paddingHorizontal: 22, paddingBottom: 8, gap: 14 },
+  content: { width: '100%', maxWidth: 804, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 8, gap: 14 },
   intro: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: '#52534F', marginBottom: 2 },
   timeCard: { minHeight: 84, borderRadius: 17, paddingHorizontal: 18, paddingVertical: 13, backgroundColor: '#FFFFFF', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   eyebrow: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 24, color: '#777872' },

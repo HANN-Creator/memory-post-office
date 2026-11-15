@@ -34,7 +34,7 @@ function PreviewRoutes({ navigation, onRealRoutes }: WalkScreenProps<'WalkRoutes
   const selectedIndex = courses.findIndex(course => course.id === selectedId);
   const selected = courses[selectedIndex];
   useEffect(() => { if (selectedId && !selected) setSelectedId(null); }, [selectedId, selected, setSelectedId]);
-  const mapHeight = Math.max(310 + insets.top, height - 456 - insets.bottom);
+  const mapHeight = Math.max((height < 600 && fontScale <= 1.25 ? 220 : 310) + insets.top, height - 456 - insets.bottom);
   const cardWidth = fontScale > 1.25 ? 216 : Math.min(176, Math.max(152, (Math.min(width, 480) - 58) / 2));
 
   return <View style={styles.screen}>

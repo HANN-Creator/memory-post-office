@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -26,6 +26,7 @@ import { HistoryScreen } from './src/screens/HistoryScreen';
 import type { RootStackParamList } from './src/navigation/types';
 import { colors } from './src/theme';
 import { startSounds } from './src/features/sound/sounds';
+import { APP_MAX_WIDTH } from './src/layout';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -34,6 +35,34 @@ const navigationTheme = {
   ...DefaultTheme,
   colors: { ...DefaultTheme.colors, background: colors.white, primary: colors.ink },
 };
+
+function AppContent() {
+  const insets = useSafeAreaInsets();
+  return <View style={[styles.canvas, { paddingLeft: insets.left, paddingRight: insets.right }]}>
+    <View style={styles.app}>
+      <NavigationContainer theme={navigationTheme} documentTitle={{ formatter: () => '추억우체국' }}>
+        <Stack.Navigator initialRouteName="Story" screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
+          {/* Expo Go uses application-level status bars; screens manage them with expo-status-bar. */}
+          <Stack.Screen name="Story" component={StoryScreen} initialParams={{ step: 0 }} options={{ title: '추억우체국 이야기' }} />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ title: '로그인' }} />
+          <Stack.Screen name="Signup" component={SignupScreen} options={{ title: '회원가입', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ title: '계정 찾기', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Main" component={MainNavigator} options={{ title: '추억우체국' }} />
+          <Stack.Screen name="Walk" component={WalkNavigator} options={{ title: '산책하기', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Feature" component={MembershipScreen} options={{ title: '이용권 안내', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: '이용권 확인', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: '주문·결제 내역', animation: 'slide_from_right' }} />
+          <Stack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ title: '주문 상세', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Account" component={AccountScreen} options={{ title: '내 정보 수정', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Help" component={HelpScreen} options={{ title: '사용 도움말', animation: 'slide_from_right' }} />
+          <Stack.Screen name="Postcard" component={PostcardScreen} options={{ title: '추억 엽서', animation: 'slide_from_right' }} />
+          <Stack.Screen name="PostcardEditor" component={PostcardEditorScreen} options={{ title: '엽서 쓰기', animation: 'slide_from_right' }} />
+          <Stack.Screen name="History" component={HistoryScreen} options={{ title: '활동·산책 기록', animation: 'slide_from_right' }} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </View>
+  </View>;
+}
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ NotoSansKR_400Regular, NotoSansKR_500Medium, NotoSansKR_700Bold });
@@ -50,30 +79,7 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
-      <View style={styles.canvas}>
-        <View style={styles.app}>
-          <NavigationContainer theme={navigationTheme} documentTitle={{ formatter: () => '추억우체국' }}>
-            <Stack.Navigator initialRouteName="Story" screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
-              {/* Expo Go uses application-level status bars; screens manage them with expo-status-bar. */}
-              <Stack.Screen name="Story" component={StoryScreen} initialParams={{ step: 0 }} options={{ title: '추억우체국 이야기' }} />
-              <Stack.Screen name="Login" component={LoginScreen} options={{ title: '로그인' }} />
-              <Stack.Screen name="Signup" component={SignupScreen} options={{ title: '회원가입', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Recovery" component={RecoveryScreen} options={{ title: '계정 찾기', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Main" component={MainNavigator} options={{ title: '추억우체국' }} />
-              <Stack.Screen name="Walk" component={WalkNavigator} options={{ title: '산책하기', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Feature" component={MembershipScreen} options={{ title: '이용권 안내', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: '이용권 확인', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Orders" component={OrdersScreen} options={{ title: '주문·결제 내역', animation: 'slide_from_right' }} />
-              <Stack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ title: '주문 상세', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Account" component={AccountScreen} options={{ title: '내 정보 수정', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Help" component={HelpScreen} options={{ title: '사용 도움말', animation: 'slide_from_right' }} />
-              <Stack.Screen name="Postcard" component={PostcardScreen} options={{ title: '추억 엽서', animation: 'slide_from_right' }} />
-              <Stack.Screen name="PostcardEditor" component={PostcardEditorScreen} options={{ title: '엽서 쓰기', animation: 'slide_from_right' }} />
-              <Stack.Screen name="History" component={HistoryScreen} options={{ title: '활동·산책 기록', animation: 'slide_from_right' }} />
-            </Stack.Navigator>
-          </NavigationContainer>
-        </View>
-      </View>
+      <AppContent />
     </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -82,5 +88,5 @@ export default function App() {
 const styles = StyleSheet.create({
   loading: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.cream },
   canvas: { flex: 1, backgroundColor: colors.cream, alignItems: 'center' },
-  app: { flex: 1, width: '100%', maxWidth: 480, backgroundColor: colors.white, overflow: 'hidden' },
+  app: { flex: 1, width: '100%', maxWidth: APP_MAX_WIDTH, backgroundColor: colors.white, overflow: 'hidden' },
 });

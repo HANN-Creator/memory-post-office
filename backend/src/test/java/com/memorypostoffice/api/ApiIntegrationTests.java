@@ -64,6 +64,17 @@ class ApiIntegrationTests {
         assertThat(call("GET", "/api/v1/me", null, fresh).status).isEqualTo(401);
         assertThat(call("GET", "/api/v1/me", null, "not-a-token").status).isEqualTo(401);
     }
+    @Test void usernamesSupportCaseInsensitiveLoginAndRejectDuplicates() throws Exception {
+        String username = "member_" + UUID.randomUUID().toString().substring(0, 8);
+        String email = UUID.randomUUID() + "@example.invalid";
+        var created = call("POST", "/api/v1/auth/signup", Map.of("name", "아이디 사용자", "username", username.toUpperCase(Locale.ROOT), "email", email, "password", "Test-only-Password9"), null);
+        assertThat(created.status).isEqualTo(201);
+        assertThat(created.body.path("user").path("username").asText()).isEqualTo(username);
+        assertThat(call("POST", "/api/v1/auth/login", Map.of("identifier", username.toUpperCase(Locale.ROOT), "password", "Test-only-Password9"), null).status).isEqualTo(200);
+        assertThat(call("POST", "/api/v1/auth/login", Map.of("identifier", username, "password", "Wrong-Password9"), null).status).isEqualTo(401);
+        assertThat(call("POST", "/api/v1/auth/signup", Map.of("name", "중복 아이디", "username", username, "email", UUID.randomUUID() + "@example.invalid", "password", "Test-only-Password9"), null).status).isEqualTo(409);
+        assertThat(call("POST", "/api/v1/auth/signup", Map.of("name", "잘못된 아이디", "username", "ab", "email", UUID.randomUUID() + "@example.invalid", "password", "Test-only-Password9"), null).status).isEqualTo(400);
+    }
     @Test void validationAndCorsRejectInvalidInput() throws Exception {
         assertThat(call("GET", "/actuator/health", null, null).status).isEqualTo(200);
         assertThat(call("POST", "/api/v1/auth/signup", Map.of("name", " ", "email", "bad", "password", "a"), null).status).isEqualTo(400);

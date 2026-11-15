@@ -2,7 +2,7 @@ import { api, ApiError } from './api';
 import { getSession, setSession, type Session } from './session';
 
 export type LoginInput = { identifier: string; password: string };
-export type SignupInput = { name: string; email: string; password: string };
+export type SignupInput = { name: string; username: string; email: string; password: string };
 export type RecoveryInput = { mode: 'identifier' | 'password'; email: string };
 export type RecoveryResult = { challengeId: string | null; message: string };
 

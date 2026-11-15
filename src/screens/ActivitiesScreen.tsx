@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
@@ -15,14 +15,19 @@ import { worksheetFor, worksheetsFor } from '../data/worksheetCatalog';
 import { dataService, type LatestActivity } from '../services/data';
 import { useSession } from '../services/session';
 import { fonts } from '../theme';
+import { useAppLayout } from '../layout';
 import type { HomeStackScreenProps } from '../navigation/types';
 
 export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activities'>) {
   const session = useSession();
   const insets = useSafeAreaInsets();
-  const { width, fontScale } = useWindowDimensions();
-  const contentWidth = Math.min(width, 480) - 44;
+  const { width, fontScale } = useAppLayout(true);
+  const wide = width >= 720 && fontScale <= 1.25;
+  const layoutWidth = wide ? width : Math.min(width, 560);
+  const contentWidth = layoutWidth - 44;
   const stacked = width < 350 || fontScale > 1.25;
+  const gridWidth = wide ? contentWidth * 0.58 - 20 : contentWidth;
+  const cardWidth = stacked ? gridWidth : (gridWidth - 14) / 2;
   const [latestRecords, setLatestRecords] = useState<{ ownerId: string; attempts: Partial<Record<ActivityId, LatestActivity>> } | null>(null);
   const [recordState, setRecordState] = useState<'ready' | 'loading' | 'error'>('ready');
   const latestAttempts = latestRecords && session && latestRecords.ownerId === session.user.id ? latestRecords.attempts : {};
@@ -86,7 +91,7 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     return `1번 · ${firstTitle}`;
   }
 
-  return <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: Math.max(47, insets.top + 8) }]} showsVerticalScrollIndicator={false}>
+  return <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { maxWidth: layoutWidth, paddingTop: Math.max(47, insets.top + 8) }]} showsVerticalScrollIndicator={false}>
     <StatusBar style="dark" />
     <View style={styles.header}>
       <Pressable accessibilityRole="button" accessibilityLabel="홈으로 돌아가기" onPress={() => navigation.goBack()} style={({ pressed }) => [styles.back, pressed && styles.pressed]}><AppIcon name="back" color="#687055" /></Pressable>
@@ -94,21 +99,23 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
     </View>
     <Text style={styles.instruction}>하고 싶은 활동을 골라보세요.</Text>
 
+    <View style={[styles.columns, wide && styles.wideColumns]}>
+    <View style={[styles.featureColumn, wide && { width: contentWidth * 0.42 }]}>
     <View style={styles.firstActivity}>
       <View style={styles.featureHeader}>
         <Text style={styles.featureBadge}>{featureLoading ? '최근 활동 확인 중' : latest ? `가장 최근 · ${latest.activity.domain}` : recordState === 'error' ? '기록 확인 실패 · 추천 활동' : '첫 활동 추천'}</Text>
         <Text style={styles.repetitionBadge}>{featureMeta}</Text>
       </View>
       {featureLoading ? <View style={styles.activityPreview}><ActivityIcon name="attention" size={78} /><Text style={styles.previewLabel}>기록 확인 중…</Text></View> : firstHand ? <View style={styles.handDemo}>
-        <View style={styles.handItem}><HandPose pose="fist" size={72} /><Text style={styles.handLabel}>주먹을 쥐고</Text></View>
+        <View style={styles.handItem}><HandPose pose="fist" size={wide ? 58 : 72} /><Text style={styles.handLabel}>주먹을 쥐고</Text></View>
         <Text accessibilityElementsHidden style={styles.handArrow}>→</Text>
-        <View style={styles.handItem}><HandPose pose="open" size={72} /><Text style={styles.handLabel}>손을 펴요</Text></View>
+        <View style={styles.handItem}><HandPose pose="open" size={wide ? 58 : 72} /><Text style={styles.handLabel}>손을 펴요</Text></View>
         <Text accessibilityElementsHidden style={styles.handArrow}>→</Text>
-        <View style={styles.handItem}><HandPose pose="fist" size={72} /><Text style={styles.handLabel}>다시 쥐어요</Text></View>
+        <View style={styles.handItem}><HandPose pose="fist" size={wide ? 58 : 72} /><Text style={styles.handLabel}>다시 쥐어요</Text></View>
       </View> : secondHand ? <View style={styles.handDemo}>
-        <View style={styles.handItem}><HandPose pose="open" hand="left" size={78} /><Text style={styles.handLabel}>왼손 펴기</Text></View>
+        <View style={styles.handItem}><HandPose pose="open" hand="left" size={wide ? 64 : 78} /><Text style={styles.handLabel}>왼손 펴기</Text></View>
         <Text accessibilityElementsHidden style={styles.handArrow}>↔</Text>
-        <View style={styles.handItem}><HandPose pose="fist" hand="right" size={78} /><Text style={styles.handLabel}>오른손 쥐기</Text></View>
+        <View style={styles.handItem}><HandPose pose="fist" hand="right" size={wide ? 64 : 78} /><Text style={styles.handLabel}>오른손 쥐기</Text></View>
       </View> : rpsColoring ? <View style={styles.rpsPreview} accessible accessibilityLabel="최근 활동, 초록색 보, 노란색 가위, 빨간색 바위">
         {rpsColoringRounds.map(round => <View key={round.reference} style={styles.rpsPreviewHand}>
           <Image source={round.sample} style={styles.rpsPreviewImage} resizeMode="contain" accessible={false} />
@@ -127,23 +134,31 @@ export function ActivitiesScreen({ navigation }: HomeStackScreenProps<'Activitie
         <Text style={styles.startLabel}>{featureLoading ? '확인 중…' : latest ? '다시 해보기' : '운동 시작하기'}</Text><AppIcon name="chevron" size={20} color="#8C6E2E" />
       </Pressable>
     </View>
+    </View>
 
+    <View style={[styles.gridColumn, wide && { width: contentWidth * 0.58 - 20 }]}>
     <Text accessibilityRole="header" style={styles.sectionTitle}>영역별로 활동하기</Text>
     <View style={styles.grid}>
       {activities.map(activity => <Pressable key={activity.id} accessibilityRole="button" accessibilityLabel={`${activity.domain}, ${cardSubtitle(activity.id)}`}
         onPress={() => navigation.navigate('WorksheetLibrary', { id: activity.id })}
-        style={({ pressed }) => [styles.card, { width: stacked ? contentWidth : (contentWidth - 14) / 2, backgroundColor: activity.background, borderColor: activity.border }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.card, { width: cardWidth, backgroundColor: activity.background, borderColor: activity.border }, pressed && styles.pressed]}>
         <View style={styles.cardTop}><ActivityIcon name={activity.id} size={32} /><AppIcon name="chevron" size={16} color="#9B9F87" /></View>
         <Text style={styles.cardTitle}>{activity.domain}</Text>
         <Text style={styles.cardSubtitle} numberOfLines={2}>{cardSubtitle(activity.id)}</Text>
       </Pressable>)}
+    </View>
+    </View>
     </View>
   </ScrollView>;
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  content: { paddingHorizontal: 22, paddingBottom: 18 },
+  content: { width: '100%', alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 18 },
+  columns: { gap: 0 },
+  wideColumns: { flexDirection: 'row', gap: 20, alignItems: 'flex-start' },
+  featureColumn: { width: '100%' },
+  gridColumn: { width: '100%' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   back: { width: 48, minHeight: 48, backgroundColor: '#F8F3E5', borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   heading: { flex: 1, fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: '#454D3D', includeFontPadding: false },

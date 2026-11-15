@@ -27,7 +27,10 @@ export function WalkSessionScreen({ navigation, route }: WalkScreenProps<'WalkSe
   const elapsedBefore = useRef(0);
   const [seconds, setSeconds] = useState(0);
   const [running, setRunning] = useState(true);
-  const { width, fontScale } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
+  const mapHeight = height < 600 && fontScale <= 1.25
+    ? Math.max(200, height * 0.62)
+    : Math.max(310, Math.min(width, 480) * 0.93);
 
   function elapsed() { return elapsedBefore.current + (startedAt.current === null ? 0 : (Date.now() - startedAt.current) / 1000); }
   useEffect(() => {
@@ -53,9 +56,9 @@ export function WalkSessionScreen({ navigation, route }: WalkScreenProps<'WalkSe
   return <View style={styles.screen}>
     <StatusBar style="dark" />
     <ScrollView showsVerticalScrollIndicator={false}>
-      <View>{liveCourse ? <View style={{ height: Math.max(310, Math.min(width, 480) * 0.93) }}><NearbyMap position={roadRecommendation!.origin}
+      <View>{liveCourse ? <View style={{ height: mapHeight }}><NearbyMap position={roadRecommendation!.origin}
         places={selectedPlaces} avoidPlaces={selectedAvoidPlaces} routeCoordinates={liveCourse.coordinates} detailed={false} topInset={110} recenterVersion={0} /></View>
-        : <WalkMap height={Math.max(310, Math.min(width, 480) * 0.93)} course={previewCourse} showNotice={false} />}
+        : <WalkMap height={mapHeight} course={previewCourse} showNotice={false} />}
         <WalkHeader title={liveCourse ? '선택한 산책길' : '산책 화면 체험'} step="3 / 3" onClose={() => navigation.getParent()?.goBack()} overMap /></View>
       <View style={styles.content}>
         <View style={styles.status} accessibilityLiveRegion="polite"><View style={[styles.dot, !running && styles.pausedDot]} /><Text style={styles.statusText}>{running ? liveCourse ? '산책 시간을 기록하고 있어요' : '체험 중이에요' : '잠시 쉬고 있어요'}</Text></View>
@@ -74,7 +77,7 @@ export function WalkSessionScreen({ navigation, route }: WalkScreenProps<'WalkSe
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  content: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 22, alignItems: 'center' },
+  content: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 24, paddingBottom: 22, alignItems: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, backgroundColor: '#EEF3E4' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#8AA761' },
   pausedDot: { backgroundColor: '#C1A465' },

@@ -3,7 +3,7 @@
     "name": "추억우체국",
     "slug": "memory-post-office",
     "version": "1.0.4",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {

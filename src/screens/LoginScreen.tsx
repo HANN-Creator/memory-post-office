@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -10,12 +10,15 @@ import { ServiceNotice } from '../components/ServiceNotice';
 import { authErrorMessage, authService } from '../services/auth';
 import { setSession } from '../services/session';
 import { colors, fonts } from '../theme';
+import { useAppLayout } from '../layout';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
 export function LoginScreen({ navigation }: Props) {
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useAppLayout();
   const scale = Math.min(width, 480) / 390;
+  const wide = width >= 700 && fontScale <= 1.25;
+  const wideSceneHeight = Math.max(height < 500 ? 560 : 750, height);
   const insets = useSafeAreaInsets();
   const identifierRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
@@ -56,16 +59,16 @@ export function LoginScreen({ navigation }: Props) {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <StatusBar style="dark" />
-      <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ minHeight: height }}>
-        <View style={[styles.scene, { minHeight: 742 * scale }]}>
-          <Image source={require('../../assets/images/login-background.png')} resizeMode="stretch"
-            accessible={false} style={[styles.background, { height: 742 * scale }]} />
-          <View style={[styles.bubble, { top: 153 * scale, left: 65 * scale, width: 260 * scale, minHeight: 96 * scale }]}>
+      <ScrollView style={[styles.scroll, wide && styles.wideScroll]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false} contentContainerStyle={{ minHeight: height }}>
+        <View style={[styles.scene, wide && styles.wideScene, { minHeight: wide ? wideSceneHeight : 742 * scale }]}>
+          <Image source={require('../../assets/images/login-background.png')} resizeMode={wide ? 'cover' : 'stretch'}
+            accessible={false} style={[styles.background, wide && styles.wideBackground, { height: wide ? wideSceneHeight : 742 * scale }]} />
+          <View style={[styles.bubble, wide ? { top: wideSceneHeight * 0.2, left: 52, width: 300, minHeight: 96 } : { top: 153 * scale, left: 65 * scale, width: 260 * scale, minHeight: 96 * scale }]}>
             <Text accessibilityRole="header" style={styles.greeting}>어서오세요!</Text>
             <Text style={styles.welcome}>오늘의 추억을 함께 모아요.</Text>
             <View style={styles.bubbleTail} />
           </View>
-          <View style={{ paddingTop: Math.max(484 * scale, insets.top + 400 * scale), paddingHorizontal: 36 * scale, paddingBottom: 21 * scale }}>
+          <View style={wide ? [styles.wideForm, { minHeight: wideSceneHeight }] : { paddingTop: Math.max(484 * scale, insets.top + 400 * scale), paddingHorizontal: 36 * scale, paddingBottom: 21 * scale }}>
             <View style={styles.fields}>
               <FormField ref={identifierRef} label="이메일 주소 또는 아이디" value={identifier}
                 onChangeText={(value) => { setIdentifier(value); setErrors((old) => ({ ...old, identifier: undefined })); setNotice(''); }}
@@ -82,7 +85,7 @@ export function LoginScreen({ navigation }: Props) {
             </Pressable>
           </View>
         </View>
-        <View style={[styles.footer, { paddingBottom: Math.max(10, insets.bottom + 8) }]}>
+        <View style={[styles.footer, wide && styles.wideFooter, { paddingBottom: Math.max(10, insets.bottom + 8) }]}>
           <View style={styles.footerRow}>
             <Text style={styles.footerText}>처음 오셨나요?</Text>
             <Pressable accessibilityRole="button" onPress={() => { Keyboard.dismiss(); navigation.navigate('Signup'); }} style={styles.signup}>
@@ -99,17 +102,23 @@ export function LoginScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.white },
+  screen: { flex: 1, backgroundColor: colors.cream },
+  scroll: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: colors.white },
+  wideScroll: { maxWidth: 1024 },
   scene: { backgroundColor: colors.sage, borderBottomLeftRadius: 19, borderBottomRightRadius: 19, overflow: 'hidden' },
+  wideScene: { backgroundColor: colors.sage, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   background: { position: 'absolute', top: 0, left: 0, width: '100%' },
+  wideBackground: { width: '48%' },
   bubble: { position: 'absolute', backgroundColor: colors.yellow, borderRadius: 19, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 14 },
   greeting: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 28.5, color: colors.goldInk, textAlign: 'center', includeFontPadding: false },
   welcome: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 25.6, letterSpacing: -0.55, color: colors.goldInk, textAlign: 'center', includeFontPadding: false },
   bubbleTail: { position: 'absolute', bottom: -10, width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.yellow },
   fields: { gap: 13 },
+  wideForm: { width: '52%', marginLeft: '48%', paddingHorizontal: 46, paddingVertical: 36, justifyContent: 'center', backgroundColor: colors.paleSage },
   recovery: { alignSelf: 'center', minHeight: 44, marginTop: 10, paddingHorizontal: 12, paddingVertical: 9, alignItems: 'center', justifyContent: 'center' },
   recoveryLabel: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 24, color: '#56614B', textDecorationLine: 'underline' },
   footer: { alignItems: 'center', paddingTop: 8, paddingHorizontal: 20 },
+  wideFooter: { position: 'absolute', right: 0, bottom: 12, width: '52%', paddingHorizontal: 46 },
   footerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10 },
   preview: { minHeight: 44, width: '100%', maxWidth: 318, marginTop: 4, paddingVertical: 8, paddingHorizontal: 18, borderRadius: 24, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' },
   previewText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 27, color: colors.goldInk, textAlign: 'center' },

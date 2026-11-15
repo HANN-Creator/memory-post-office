@@ -4,7 +4,15 @@ Java 21 / Spring Boot 4.1.1 / Gradle 8.14 / Spring Security / Spring Data JPA / 
 
 ## 실행
 
-Windows PowerShell에서 이 폴더를 열고 실행합니다.
+macOS/Linux에서는 저장소의 `backend` 폴더에서 실행합니다.
+
+```bash
+cd backend
+./gradlew test bootJar
+./gradlew bootRun
+```
+
+Windows PowerShell에서는 이 폴더를 열고 실행합니다.
 
 ```powershell
 .\gradlew.bat bootRun
@@ -30,7 +38,7 @@ java -jar build/libs/memory-post-office-api-1.0.0.jar
 
 | 영역 | 동작 |
 | --- | --- |
-| 계정 | 회원가입, 이메일 로그인, 내 정보·이름 수정, 로그아웃, 로그인 토큰 만료·폐기 |
+| 계정 | 회원가입, 아이디·이메일 로그인, 내 정보·이름 수정, 로그아웃, 로그인 토큰 만료·폐기 |
 | 계정 찾기 | SMTP 설정 시 이메일 안내, 6자리 인증번호로 비밀번호 변경, 10분 유효·5회 제한·일회성 사용 |
 | 인지활동 | PDF 내용을 앱 UI로 재구성한 93개 활동, 손가락 운동 1·2단계, 가위바위보 색칠하기 5번, 고스톱 점수 계산하기 6번, 같은 모양 연결하기 1번, 같은 그림의 그림자 찾기 4번 활동 기록 |
 | 산책 | TMAP 보행자 경로 중계, 별도 예시 코스·체험 시간 저장·목록 |
@@ -85,7 +93,22 @@ $env:CORS_ORIGINS = 'https://app.example.com'
 .\gradlew.bat bootRun
 ```
 
-PostgreSQL 드라이버와 마이그레이션 설정은 포함되어 있습니다. 이 작업에서는 H2를 사용해 실행·통합 테스트했으며 실제 PostgreSQL 서버 연결은 별도 확인이 필요합니다.
+운영 프로필의 `DB_SCHEMA` 기본값은 `memory_post_office`입니다. Flyway가 이 스키마를 만들고 테이블을 관리하며, JPA도 같은 스키마를 사용합니다. `DB_POOL_SIZE` 기본값은 5입니다. 로컬 PostgreSQL에서 전용 스키마 생성과 회원가입·엽서 저장을 확인했습니다.
+
+### Supabase Postgres
+
+Supabase 대시보드의 **Connect → Session pooler → JDBC**에서 연결 정보를 확인하세요. 세션 풀러는 IPv4 네트워크에서도 사용할 수 있으며, JDBC URL에 `sslmode=require`를 넣습니다. DB 비밀번호는 서버의 `DB_PASSWORD`에만 설정하고 Expo 공개 환경변수에는 넣지 않습니다.
+
+```dotenv
+spring.profiles.active=prod
+DB_URL=jdbc:postgresql://<대시보드의-pooler-host>:5432/postgres?sslmode=require
+DB_USERNAME=postgres.<project-ref>
+DB_PASSWORD=<데이터베이스-비밀번호>
+DB_SCHEMA=memory_post_office
+DB_POOL_SIZE=5
+```
+
+풀러 호스트와 사용자 이름은 프로젝트마다 다르므로 대시보드의 값을 그대로 사용합니다. 앱은 Supabase에 직접 연결하지 않고 Spring Boot API를 호출합니다. 자세한 연결 방식은 [Supabase Spring Boot 안내](https://supabase.com/docs/guides/getting-started/quickstarts/spring-boot)를 참고하세요.
 
 ## 이메일 설정
 

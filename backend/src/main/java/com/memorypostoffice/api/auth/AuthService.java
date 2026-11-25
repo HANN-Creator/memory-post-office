@@ -16,6 +16,7 @@ import static com.memorypostoffice.api.auth.AuthDtos.*;
 
 @Service
 public class AuthService {
+    private static final String KAKAO_DEFAULT_NAME = "카카오 사용자";
     private final UserRepository users;
     private final SessionRepository sessions;
     private final RecoveryRepository recovery;
@@ -51,6 +52,13 @@ public class AuthService {
         boolean valid = passwords.matches(input.password(), user.map(value -> value.passwordHash).orElse(dummyHash));
         if (user.isEmpty() || !valid) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "아이디 또는 이메일 주소와 비밀번호를 다시 확인해 주세요.");
         return issue(user.get());
+    }
+    @Transactional
+    public SessionView loginWithKakao(long kakaoId, String nickname) {
+        var name = nickname == null || nickname.isBlank() ? KAKAO_DEFAULT_NAME : nickname;
+        var user = users.lockByKakaoId(kakaoId).orElseGet(() -> users.saveAndFlush(new UserAccount(kakaoId, name)));
+        if (KAKAO_DEFAULT_NAME.equals(user.name)) user.name = name;
+        return issue(user);
     }
     private SessionView issue(UserAccount user) {
         sessions.deleteByExpiresAtBefore(Instant.now());

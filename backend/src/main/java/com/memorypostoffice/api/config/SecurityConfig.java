@@ -32,11 +32,14 @@ public class SecurityConfig {
             .csrf(value -> value.disable()).sessionManagement(value -> value.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .formLogin(value -> value.disable()).httpBasic(value -> value.disable()).logout(value -> value.disable())
             .authorizeHttpRequests(value -> value
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/walk-routing/status").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/walk-routing/pedestrian").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/activities", "/api/v1/activities/exercises", "/api/v1/activities/exercises/picture-match-v1", "/api/v1/walk-courses", "/api/v1/membership/plans").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/recovery", "/api/v1/auth/password/reset").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/kakao/callback").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/recovery", "/api/v1/auth/password/reset",
+                    "/api/v1/auth/kakao/start", "/api/v1/auth/kakao/finish").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(value -> value.authenticationEntryPoint((request, response, error) -> jsonError(response, 401, "UNAUTHORIZED", "다시 로그인해 주세요."))
                 .accessDeniedHandler((request, response, error) -> jsonError(response, 403, "FORBIDDEN", "이 정보에 접근할 수 없어요.")))

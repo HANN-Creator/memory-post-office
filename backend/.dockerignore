@@ -1,5 +1,6 @@
 **
 !Dockerfile
+!Dockerfile.api
 !gradlew
 !build.gradle
 !settings.gradle

@@ -1,5 +1,7 @@
 package com.memorypostoffice.api;
 
+import com.memorypostoffice.api.activity.ActivityAttempt;
+import com.memorypostoffice.api.activity.AttemptRepository;
 import com.memorypostoffice.api.auth.*;
 import com.memorypostoffice.api.membership.PaymentGateway;
 import java.net.URI;
@@ -21,6 +23,7 @@ class ApiIntegrationTests {
     @LocalServerPort int port;
     @Autowired ObjectMapper mapper;
     @Autowired UserRepository users;
+    @Autowired AttemptRepository attempts;
     @Autowired SessionRepository sessions;
     @Autowired RecoveryRepository recovery;
     @Autowired PasswordEncoder passwords;
@@ -104,12 +107,22 @@ class ApiIntegrationTests {
         assertThat(call("GET", "/api/v1/activity-attempts", null, other.token).body.path("items").size()).isZero();
         assertThat(call("GET", "/api/v1/me/summary", null, owner.token).body.path("completedActivities").asInt()).isEqualTo(1);
     }
+    @Test void historyIncludesAttemptsFromRetiredActivities() throws Exception {
+        var account = signup();
+        attempts.save(new ActivityAttempt(account.id, UUID.randomUUID(), "finger-exercise-step1", "completed", true));
+        var history = call("GET", "/api/v1/activity-attempts?size=50", null, account.token);
+        assertThat(history.status).isEqualTo(200);
+        var record = history.body.path("items").get(0);
+        assertThat(record.path("exerciseId").asText()).isEqualTo("finger-exercise-step1");
+        assertThat(record.path("correct").asBoolean()).isTrue();
+        assertThat(record.path("createdAt").asText()).isNotBlank();
+    }
     @Test void latestActivitiesAreGroupedByDomainAndOwnedByUser() throws Exception {
         var owner = signup(); var other = signup();
         String path = "/api/v1/activity-attempts/latest-by-activity";
         assertThat(call("GET", path, null, owner.token).body.size()).isZero();
         assertThat(call("GET", path, null, null).status).isEqualTo(401);
-        call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step1", "answer", "completed"), owner.token);
+        call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "rps-color-worksheet-5", "answer", "rock,paper,scissors"), owner.token);
         call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "word-chain-apple-v1", "answer", "snack"), owner.token);
         call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "picture-match-v1", "answer", "coral"), owner.token);
         var latest = call("GET", path, null, owner.token);
@@ -120,28 +133,24 @@ class ApiIntegrationTests {
         assertThat(latest.body.has("memory")).isFalse();
         assertThat(call("GET", path, null, other.token).body.size()).isZero();
     }
-    @Test void secondFingerExerciseSavesAnUnscoredAttentionRecord() throws Exception {
+    @Test void removedFingerExercisesCannotBeSubmitted() throws Exception {
         var owner = signup();
         String path = "/api/v1/activity-attempts";
-        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step2", "answer", "unfinished"), owner.token).status).isEqualTo(400);
-        var saved = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step2", "answer", "completed"), owner.token);
-        assertThat(saved.status).isEqualTo(201);
-        assertThat(saved.body.path("scored").asBoolean()).isFalse();
-        assertThat(saved.body.path("title").asText()).isEqualTo("손가락 운동하기 · 2단계");
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step1", "answer", "completed"), owner.token).status).isEqualTo(400);
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "finger-exercise-step2", "answer", "completed"), owner.token).status).isEqualTo(400);
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
-        assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("finger-exercise-step2");
-        assertThat(recent.body.path("attention").has("answer")).isFalse();
+        assertThat(recent.body.has("attention")).isFalse();
     }
     @Test void shapeConnectionExerciseSavesAnUnscoredSpatialRecord() throws Exception {
         var owner = signup();
         String path = "/api/v1/activity-attempts";
-        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "shape-connect-worksheet-1", "answer", "unfinished"), owner.token).status).isEqualTo(400);
-        var saved = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "shape-connect-worksheet-1", "answer", "completed"), owner.token);
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "shape-connect-worksheet-3", "answer", "unfinished"), owner.token).status).isEqualTo(400);
+        var saved = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "shape-connect-worksheet-3", "answer", "completed"), owner.token);
         assertThat(saved.status).isEqualTo(201);
         assertThat(saved.body.path("scored").asBoolean()).isFalse();
-        assertThat(saved.body.path("title").asText()).isEqualTo("같은 모양 연결하기 · 1번");
+        assertThat(saved.body.path("title").asText()).isEqualTo("같은 모양 연결하기 · 3번");
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
-        assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("shape-connect-worksheet-1");
+        assertThat(recent.body.path("spatial").path("exerciseId").asText()).isEqualTo("shape-connect-worksheet-3");
     }
     @Test void flowerShadowWorksheetGradesFiveChoicesAndAppearsAsRecentSpatialActivity() throws Exception {
         var owner = signup();
@@ -176,17 +185,34 @@ class ApiIntegrationTests {
     @Test void gostopWorksheetGradesScoreAndAppearsAsRecentAttentionActivity() throws Exception {
         var owner = signup();
         String path = "/api/v1/activity-attempts";
-        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "12"), owner.token).status).isEqualTo(400);
-        var incorrect = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "9"), owner.token);
+        assertThat(call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "10"), owner.token).status).isEqualTo(400);
+        var incorrect = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "20"), owner.token);
         assertThat(incorrect.status).isEqualTo(201);
         assertThat(incorrect.body.path("correct").asBoolean()).isFalse();
         assertThat(incorrect.body.path("scored").asBoolean()).isTrue();
-        var correct = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "10"), owner.token);
+        var correct = call("POST", path, Map.of("requestId", UUID.randomUUID(), "exerciseId", "gostop-score-worksheet-6", "answer", "21"), owner.token);
         assertThat(correct.status).isEqualTo(201);
         assertThat(correct.body.path("correct").asBoolean()).isTrue();
         assertThat(correct.body.path("title").asText()).isEqualTo("고스톱 점수 계산하기 · 6번");
+        assertThat(correct.body.path("feedback").asText()).contains("오광 15점", "21점");
         var recent = call("GET", path + "/latest-by-activity", null, owner.token);
         assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("gostop-score-worksheet-6");
+    }
+    @Test void oldGostopRecordsStillCountAsCompleted() throws Exception {
+        var owner = signup();
+        String path = "/api/v1/activity-attempts";
+        UUID requestId = UUID.randomUUID();
+        var saved = attempts.save(new ActivityAttempt(owner.id, requestId, "gostop-score-worksheet-6", "10", true));
+        var history = call("GET", path, null, owner.token);
+        var record = history.body.path("items").get(0);
+        assertThat(record.path("correct").asBoolean()).isTrue();
+        assertThat(record.path("title").asText()).isEqualTo("고스톱 점수 계산하기 · 6번");
+        var recent = call("GET", path + "/latest-by-activity", null, owner.token);
+        assertThat(recent.body.path("attention").path("exerciseId").asText()).isEqualTo("gostop-score-worksheet-6");
+        var replay = call("POST", path, Map.of("requestId", requestId, "exerciseId", "gostop-score-worksheet-6", "answer", "10"), owner.token);
+        assertThat(replay.status).isEqualTo(201);
+        assertThat(replay.body.path("id").asText()).isEqualTo(saved.id.toString());
+        assertThat(replay.body.path("correct").asBoolean()).isTrue();
     }
     @Test void importedWorksheetSavesAsAnUnscoredActivityInItsDomain() throws Exception {
         var owner = signup();
@@ -240,20 +266,14 @@ class ApiIntegrationTests {
         assertThat(call("GET", "/api/v1/walk-records", null, other.token).body.path("items").size()).isZero();
         assertThat(call("POST", "/api/v1/walk-records", Map.of("requestId", UUID.randomUUID(), "courseId", "park", "durationSeconds", -1), owner.token).status).isEqualTo(400);
     }
-    @Test void postcardCrudRejectsOtherOwnersAndStaleVersions() throws Exception {
-        var owner = signup(); var other = signup();
-        var created = call("POST", "/api/v1/postcards", Map.of("title", "테스트 엽서", "message", "테스트 산책 이야기", "theme", "walk"), owner.token);
-        assertThat(created.status).isEqualTo(201);
-        String path = "/api/v1/postcards/" + created.body.path("id").asText();
-        var update = Map.of("title", "수정한 엽서", "message", "새 이야기", "theme", "activities", "version", 0);
-        assertThat(call("GET", path, null, other.token).status).isEqualTo(404);
-        assertThat(call("PUT", path, update, other.token).status).isEqualTo(404);
-        assertThat(call("DELETE", path, null, other.token).status).isEqualTo(404);
-        assertThat(call("PUT", path, update, owner.token).status).isEqualTo(200);
-        assertThat(call("PUT", path, update, owner.token).status).isEqualTo(409);
-        assertThat(call("GET", path, null, owner.token).body.path("message").asText()).isEqualTo("새 이야기");
-        assertThat(call("DELETE", path, null, owner.token).status).isEqualTo(204);
-        assertThat(call("GET", path, null, owner.token).status).isEqualTo(404);
+    @Test void postcardsAreNoLongerAvailable() throws Exception {
+        var owner = signup();
+        assertThat(call("GET", "/api/v1/postcards", null, owner.token).status).isBetween(400, 499);
+        assertThat(call("POST", "/api/v1/postcards",
+            Map.of("title", "테스트 엽서", "message", "테스트 산책 이야기", "theme", "walk"), owner.token).status).isBetween(400, 499);
+        var summary = call("GET", "/api/v1/me/summary", null, owner.token);
+        assertThat(summary.status).isEqualTo(200);
+        assertThat(summary.body.has("postcards")).isFalse();
     }
     @Test void recoveryCodesAreSingleUseAndBoundedAndRevokeLogin() throws Exception {
         var account = signup();

@@ -22,6 +22,17 @@ public class ActivityController {
     private final AttemptRepository attempts; private final UserRepository users; private final ExerciseCatalog catalog;
     public ActivityController(AttemptRepository attempts, UserRepository users, ExerciseCatalog catalog) { this.attempts = attempts; this.users = users; this.catalog = catalog; }
     private AttemptView view(ActivityAttempt row) { var grade = catalog.grade(row.exerciseId, row.answer); return new AttemptView(row.id, row.exerciseId, row.answer, row.correct, grade.scored(), grade.title(), grade.feedback(), row.createdAt); }
+    private AttemptView historyView(ActivityAttempt row) {
+        try {
+            return view(row);
+        } catch (ApiException error) {
+            // Entries saved before the exercise or its answer format changed remain readable.
+            if (error.status != HttpStatus.BAD_REQUEST) throw error;
+            String title = ExerciseCatalog.GOSTOP_ID.equals(row.exerciseId) ? ExerciseCatalog.GOSTOP_TITLE : "이전 인지활동";
+            return new AttemptView(row.id, row.exerciseId, row.answer, row.correct, true,
+                    title, "이전에 저장한 활동 기록이에요.", row.createdAt);
+        }
+    }
     @PostMapping @Transactional @ResponseStatus(HttpStatus.CREATED)
     AttemptView submit(@AuthenticationPrincipal UserPrincipal user, @Valid @RequestBody Submit input) {
         users.lockById(user.id()).orElseThrow(ApiException::unauthorized);
@@ -29,19 +40,19 @@ public class ActivityController {
         if (previous.isPresent()) {
             var row = previous.get();
             if (!row.answer.equals(input.answer()) || !row.exerciseId.equals(input.exerciseId())) throw new ApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT", "같은 요청 번호로 다른 답을 저장할 수 없어요.");
-            return view(row);
+            return historyView(row);
         }
         var grade = catalog.grade(input.exerciseId(), input.answer());
         return view(attempts.save(new ActivityAttempt(user.id(), input.requestId(), input.exerciseId(), input.answer(), grade.correct())));
     }
     @GetMapping @Transactional(readOnly = true)
-    PageResult<AttemptView> list(@AuthenticationPrincipal UserPrincipal user, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return PageResult.of(attempts.findByUserId(user.id(), PageResult.request(page, size)).map(this::view)); }
+    PageResult<AttemptView> list(@AuthenticationPrincipal UserPrincipal user, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) { return PageResult.of(attempts.findByUserId(user.id(), PageResult.request(page, size)).map(this::historyView)); }
     @GetMapping("/latest-by-activity") @Transactional(readOnly = true)
     Map<String, LatestActivityView> latestByActivity(@AuthenticationPrincipal UserPrincipal user) {
         var latest = new LinkedHashMap<String, LatestActivityView>();
         for (var activityId : List.of("attention", "language", "memory", "reminiscence", "spatial", "sequence")) {
             attempts.findFirstByUserIdAndExerciseIdInOrderByCreatedAtDescIdDesc(user.id(), catalog.idsForActivity(activityId))
-                    .ifPresent(attempt -> latest.put(activityId, new LatestActivityView(attempt.exerciseId, catalog.grade(attempt.exerciseId, attempt.answer).title(), attempt.createdAt)));
+                    .ifPresent(attempt -> latest.put(activityId, new LatestActivityView(attempt.exerciseId, historyView(attempt).title(), attempt.createdAt)));
         }
         return latest;
     }

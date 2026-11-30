@@ -92,8 +92,11 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
         }
       }
       await recordOriginal(session?.user.id ?? 'local', 'worksheet-spatial-4', 'spatial');
-      if (navigation.isFocused()) navigation.replace('DailyPractice', {
-        id: 'worksheet-spatial-4', checkpoint: 0, originalFinishedThisSession: true,
+      if (navigation.isFocused()) navigation.replace('ActivityComplete', {
+        activityId: 'spatial', activityTitle: '같은 그림의 그림자 찾기',
+        count: flowerShadowQuestions.length - 1, correct: flowerShadowQuestions.length - 1, saved: !!session,
+        summary: '꽃 그림자 다섯 개를 모두 찾았어요.',
+        nextPracticeId: 'worksheet-spatial-4', nextPracticeCheckpoint: 0,
       });
     } catch (error) {
       setNotice(authErrorMessage(error));
@@ -138,7 +141,7 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
     </DetailLayout>
     <View style={styles.footer}>
       <ServiceNotice message={notice} />
-      <PrimaryButton title={phase === 'example' ? started ? '계속 그림자 찾기' : '직접 그림자 찾기' : lastQuestion ? '다음 회차 풀기' : '다음 꽃으로'}
+      <PrimaryButton title={phase === 'example' ? started ? '계속 그림자 찾기' : '직접 그림자 찾기' : lastQuestion ? '활동 마치기' : '다음 꽃으로'}
         disabled={phase === 'puzzle' && !correct} busy={busy}
         onPress={() => {
           if (phase === 'example') { setStarted(true); setPhase('puzzle'); }

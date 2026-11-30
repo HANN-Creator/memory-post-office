@@ -7,7 +7,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { ServiceNotice } from '../components/ServiceNotice';
 import { activities } from '../data/activities';
 import { practiceParts } from '../data/practiceRounds';
-import { isContinuousWorksheet, memoryPracticeId, nextPracticePartLabel, nextQuestionDelayMs, practiceLimit, practiceOffset, questionProgress, type PracticeTrack } from '../data/practiceSequence';
+import { memoryPracticeId, nextPracticePartLabel, nextQuestionDelayMs, practiceLimit, practiceOffset, questionProgress, type PracticeTrack } from '../data/practiceSequence';
 import { worksheetFor } from '../data/worksheetCatalog';
 import { useResponsiveTextStyles } from '../layout';
 import type { ActivityStackScreenProps } from '../navigation/types';
@@ -33,26 +33,29 @@ export function DailyPracticeScreen({ navigation, route }: Props) {
   if (!track || !ready || (lookupCheckpoint && ownerId && !history)) return <DetailLayout title={track?.title ?? '활동을 찾을 수 없어요'} badge="" onBack={navigation.goBack}>
     <Text accessibilityLiveRegion="polite">{track ? '이어 풀 기록을 확인하고 있어요.' : '활동 목록에서 다시 골라주세요.'}</Text>
   </DetailLayout>;
-  const entry = route.params.review ? 'review' : route.params.checkpoint ?? 'latest';
-  return <PracticeSession key={`${owner}:${id}:${entry}`} owner={owner} track={track} initial={done + 1} checkpoint={checkpoint} review={route.params.review}
-    initialFinished={route.params.originalFinishedThisSession ? 1 : 0} navigation={navigation} />;
+  const initial = route.params.review ? route.params.startNumber ?? 1 : done + 1;
+  const entry = route.params.review ? `review:${initial}` : route.params.checkpoint ?? 'latest';
+  return <PracticeSession key={`${owner}:${id}:${entry}`} owner={owner} track={track} initial={initial} checkpoint={checkpoint} review={route.params.review}
+    navigation={navigation} />;
 }
 
-function PracticeSession({ owner, track, initial, checkpoint, review, initialFinished, navigation }: {
-  owner: string; track: PracticeTrack; initial: number; checkpoint: number; review?: boolean; initialFinished: number; navigation: Props['navigation'];
+function PracticeSession({ owner, track, initial, checkpoint, review, navigation }: {
+  owner: string; track: PracticeTrack; initial: number; checkpoint: number; review?: boolean; navigation: Props['navigation'];
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const focused = useIsFocused();
-  const [number, setNumber] = useState(review ? 1 : initial);
+  // A late history refresh must not replace the question already on screen.
+  const [number] = useState(initial);
+  const [startingCheckpoint] = useState(checkpoint);
   const [step, setStep] = useState(0);
   const [correct, setCorrect] = useState(false);
   const [recorded, setRecorded] = useState(false);
-  const [finished, setFinished] = useState(initialFinished);
   const [notice, setNotice] = useState('');
   const mountActive = useRef(true);
+  const finishing = useRef(false);
+  const savingRound = useRef(false);
   useEffect(() => { mountActive.current = true; return () => { mountActive.current = false; }; }, []);
   const limit = practiceLimit(track.id);
-  const continuous = isContinuousWorksheet(track.source);
   const offset = practiceOffset(track.id);
   const ended = number > limit;
   const current = Math.min(number, limit);
@@ -65,50 +68,52 @@ function PracticeSession({ owner, track, initial, checkpoint, review, initialFin
   const onCorrect = useCallback(() => setCorrect(true), []);
 
   const saveRound = useCallback(() => {
+    if (recorded || savingRound.current) return;
     setNotice('');
-    if (review) {setRecorded(true);setFinished(count=>count+1);return;}
-    void recordPractice(owner, track.id, track.domain, number, checkpoint).then(() => {
+    if (review) { setRecorded(true); return; }
+    savingRound.current = true;
+    void recordPractice(owner, track.id, track.domain, number, startingCheckpoint).then(() => {
       if (owner !== 'local') void syncPracticeHistory(owner).catch(() => {});
       if (!mountActive.current) return;
       setRecorded(true);
-      setFinished(count=>count+1);
-    }).catch(() => { if (mountActive.current) setNotice('진행 기록을 저장하지 못했어요. 다시 눌러주세요.'); });
-  }, [number, owner, checkpoint, review, track.domain, track.id]);
+    }).catch(() => { if (mountActive.current) setNotice('진행 기록을 저장하지 못했어요. 다시 눌러주세요.'); })
+      .finally(() => { savingRound.current = false; });
+  }, [number, owner, recorded, review, startingCheckpoint, track.domain, track.id]);
 
   useEffect(() => {
-    if (correct && finalPart) saveRound();
-  }, [correct, finalPart, saveRound]);
+    if (correct && finalPart && !ended && !recorded) saveRound();
+  }, [correct, ended, finalPart, recorded, saveRound]);
 
-  const advance = useCallback(() => {
+  const advancePart = useCallback(() => {
+    if (finalPart) return;
     setCorrect(false);
     setNotice('');
-    if (!finalPart) { setStep(s=>s+1); return; }
-    setStep(0);
-    setRecorded(false);
-    setNumber(value=>value+1);
+    setStep(s => s + 1);
   }, [finalPart]);
 
   const finish = useCallback(() => {
-    if (!finished || !navigation.isFocused()) return;
-    const completed = number - (recorded ? 0 : 1);
+    if (!recorded || ended || finishing.current || !navigation.isFocused()) return;
+    finishing.current = true;
     navigation.replace('ActivityComplete', {
-      activityId: track.domain, activityTitle: track.title, count: finished, correct: finished,
-      nextPracticeId: !review && completed < limit ? track.id : undefined,
-      summary: `오늘 문항 ${finished}개를 풀었어요.`,
+      activityId: track.domain, activityTitle: track.title, count: 1, correct: 1,
+      nextPracticeId: number < limit ? track.id : undefined,
+      nextPracticeCheckpoint: review ? undefined : number,
+      nextPracticeReview: review,
+      nextPracticeNumber: review && number < limit ? number + 1 : undefined,
+      summary: `${questionProgress(number + offset)} 문항을 마쳤어요.`,
     });
-  }, [finished, limit, navigation, number, recorded, review, track.domain, track.id, track.title]);
+  }, [ended, limit, navigation, number, offset, recorded, review, track.domain, track.id, track.title]);
 
   useEffect(() => {
-    if (!focused || !correct || (finalPart ? !continuous || !recorded : track.source !== '79')) return;
-    const afterFeedback = finalPart && number === limit ? finish : advance;
+    if (ended || !focused || !correct || (finalPart ? !recorded : track.source !== '79')) return;
+    const afterFeedback = finalPart ? finish : advancePart;
     const timer = setTimeout(afterFeedback, finalPart ? nextQuestionDelayMs : 1400);
     return () => clearTimeout(timer);
-  }, [advance, continuous, correct, finalPart, finish, focused, limit, number, recorded, track.source]);
+  }, [advancePart, correct, ended, finalPart, finish, focused, recorded, track.source]);
 
   if (ended) return <DetailLayout title={track.title} badge={badge} onBack={navigation.goBack}>
     <View style={styles.actions}>
       <Text style={styles.note}>100문항을 모두 풀었어요! 🎉</Text>
-      {!!finished && <PrimaryButton title="오늘의 활동 마치기" onPress={finish} />}
       <PrimaryButton title={track.id === memoryPracticeId ? '처음부터 다시 풀기' : '추가 문제 다시 풀기'}
         onPress={() => navigation.push('DailyPractice', { id: track.id, review: true })} />
       <ServiceNotice message={notice} />
@@ -118,10 +123,10 @@ function PracticeSession({ owner, track, initial, checkpoint, review, initialFin
     onBack={navigation.goBack} onCorrect={onCorrect}>
     <View style={styles.actions}>
       {!!notice && correct && finalPart && !recorded && <PrimaryButton title="진행 기록 다시 저장하기" onPress={saveRound} />}
-      {correct && (finalPart ? !continuous && recorded && number < limit : track.source !== '79') && <PrimaryButton
-        title={finalPart ? '다음 문항 풀기' : nextPracticePartLabel(track.source, track.domain)} onPress={advance} />}
+      {correct && !finalPart && track.source !== '79' && <PrimaryButton
+        title={nextPracticePartLabel(track.source, track.domain)} onPress={advancePart} />}
       {correct && finalPart && recorded && number === limit && <Text style={styles.note}>100문항을 모두 풀었어요! 🎉</Text>}
-      {!!finished && <PrimaryButton title="오늘의 활동 마치기" onPress={finish} />}
+      {correct && finalPart && recorded && <PrimaryButton title="완료 화면 보기" onPress={finish} />}
       <ServiceNotice message={notice} />
     </View>
   </PracticeQuestion>;

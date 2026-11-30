@@ -27,12 +27,14 @@ ${host ? `  <domain-config cleartextTrafficPermitted="true">
 }
 
 module.exports = function withApiNetworkSecurity(config, options) {
-  const xml = networkSecurityXml(options);
   config = withAndroidManifest(config, result => {
     AndroidConfig.Manifest.getMainApplicationOrThrow(result.modResults).$['android:networkSecurityConfig'] = '@xml/memorypost_api_network_security';
     return result;
   });
   return withDangerousMod(config, ['android', async result => {
+    // Expo also loads config plugins for web. Validate the URL when Android
+    // actually writes its network policy, not while starting the web server.
+    const xml = networkSecurityXml(options);
     const dir = path.join(result.modRequest.platformProjectRoot, 'app/src/main/res/xml');
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(path.join(dir, 'memorypost_api_network_security.xml'), xml);

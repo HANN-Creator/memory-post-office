@@ -5,9 +5,10 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { PracticeQuestion } from '../components/PracticeQuestion';
+import { CompletionPage } from './ActivityCompleteScreen';
 import { activities, type ActivityId } from '../data/activities';
 import { practiceParts, worksheetStarterParts } from '../data/practiceRounds';
-import { isContinuousWorksheet, nextPracticePartLabel, nextQuestionDelayMs, practiceCount, type PracticeTrack } from '../data/practiceSequence';
+import { nextPracticePartLabel, nextQuestionDelayMs, practiceCount, type PracticeTrack } from '../data/practiceSequence';
 import { practiceTestFirstQuestion, practiceTestMinimum, practiceTestRound, practiceTracks } from '../data/practiceTest';
 import { koreanWordWrap, useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
@@ -15,6 +16,7 @@ import { colors, fonts } from '../theme';
 type TestStack = {
   PracticeTestList: undefined;
   PracticeTestRound: { id: string; displayedNumber: number };
+  PracticeTestComplete: { id: string; displayedNumber: number };
 };
 const Stack = createNativeStackNavigator<TestStack>();
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.white } };
@@ -24,6 +26,7 @@ export function PracticeTestScreen() {
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
       <Stack.Screen name="PracticeTestList" component={TestList} />
       <Stack.Screen name="PracticeTestRound" component={TestRound} />
+      <Stack.Screen name="PracticeTestComplete" component={TestComplete} />
     </Stack.Navigator>
   </NavigationContainer>;
 }
@@ -82,14 +85,31 @@ function TestRound({ navigation, route }: NativeStackScreenProps<TestStack, 'Pra
     <Text>활동 목록에서 문항을 다시 골라주세요.</Text>
   </DetailLayout>;
   return <TestAttempt key={`${selection.track.id}:${displayedNumber}:${reset}`} selection={selection} onBack={navigation.goBack}
-    onChange={setDisplayedNumber} onReset={() => setReset(value => value + 1)} />;
+    onChange={setDisplayedNumber} onReset={() => setReset(value => value + 1)}
+    onComplete={() => {
+      if (navigation.isFocused()) navigation.replace('PracticeTestComplete', { id: selection.track.id, displayedNumber });
+    }} />;
 }
 
-function TestAttempt({ selection, onBack, onChange, onReset }: {
+function TestComplete({ navigation, route }: NativeStackScreenProps<TestStack, 'PracticeTestComplete'>) {
+  const { id, displayedNumber } = route.params;
+  const selection = practiceTestRound(id, String(displayedNumber));
+  if (!selection) return <DetailLayout title="문항을 찾을 수 없어요" badge="웹 테스트" onBack={navigation.goBack}>
+    <PrimaryButton title="활동 고르기" onPress={() => navigation.popToTop()} />
+  </DetailLayout>;
+  return <CompletionPage title={selection.track.title}
+    summary={`${displayedNumber}/${practiceCount} 문항을 마쳤어요. 테스트 기록은 저장되지 않아요.`}
+    score={{ count: 1, correct: 1 }} saved={false}
+    onPractice={displayedNumber < practiceCount ? () => navigation.replace('PracticeTestRound', { id, displayedNumber: displayedNumber + 1 }) : undefined}
+    onHome={() => navigation.popToTop()} homeLabel="활동 고르기" />;
+}
+
+function TestAttempt({ selection, onBack, onChange, onReset, onComplete }: {
   selection: NonNullable<ReturnType<typeof practiceTestRound>>;
   onBack: () => void;
   onChange: (number: number) => void;
   onReset: () => void;
+  onComplete: () => void;
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const { track, number, displayedNumber } = selection;
@@ -99,7 +119,6 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
   }, [track.source, number, displayedNumber]);
   const [step, setStep] = useState(0);
   const [correct, setCorrect] = useState(false);
-  const continuous = isContinuousWorksheet(track.source);
   const finalPart = step === parts.length - 1;
   const onCorrect = useCallback(() => setCorrect(true), []);
   const nextPart = useCallback(() => {
@@ -109,18 +128,17 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
 
   useEffect(() => {
     if (!correct) return;
-    const timer = continuous && finalPart && displayedNumber < practiceCount
-      ? setTimeout(() => onChange(displayedNumber + 1), nextQuestionDelayMs)
-      : track.source === '79' && !finalPart ? setTimeout(nextPart, 1400) : undefined;
+    const timer = finalPart ? setTimeout(onComplete, nextQuestionDelayMs)
+      : track.source === '79' ? setTimeout(nextPart, 1400) : undefined;
     return () => clearTimeout(timer);
-  }, [continuous, correct, displayedNumber, finalPart, nextPart, onChange, track.source]);
+  }, [correct, finalPart, nextPart, onComplete, track.source]);
 
   return <PracticeQuestion track={track} part={parts[step]} number={number} displayedNumber={displayedNumber} step={step}
     partCount={parts.length} onBack={onBack} onCorrect={onCorrect} controls={<View style={styles.controls}>
       <Text style={styles.help}>테스트 중 · 활동 기록에 저장되지 않아요.</Text>
       <View style={styles.row}>
         <TestButton title="이전 문항" disabled={displayedNumber <= practiceTestMinimum(track.source)} onPress={() => onChange(displayedNumber - 1)} />
-        <TestButton title="다음 문항" disabled={displayedNumber >= practiceCount} onPress={() => onChange(displayedNumber + 1)} />
+        <TestButton title="다음 문항" disabled={displayedNumber >= practiceCount || (correct && finalPart)} onPress={() => onChange(displayedNumber + 1)} />
         <TestButton title="다시 풀기" onPress={onReset} />
         <TestButton title="활동 고르기" onPress={onBack} />
       </View>
@@ -129,8 +147,7 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
     <View style={styles.section}>
       {correct && !finalPart && track.source !== '79' &&
         <PrimaryButton title={nextPracticePartLabel(track.source, track.domain)} onPress={nextPart} />}
-      {correct && finalPart && (!continuous || displayedNumber === practiceCount) &&
-        <Text accessibilityLiveRegion="polite" style={styles.label}>{continuous ? '마지막 문항을 완료했어요.' : '테스트 문항을 완료했어요.'}</Text>}
+      {correct && finalPart && <PrimaryButton title="완료 화면 보기" onPress={onComplete} />}
     </View>
   </PracticeQuestion>;
 }

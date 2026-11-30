@@ -99,19 +99,17 @@ export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenPr
         }
         await dataService.submitExercise(request.current.id, worksheet.id, answer);
       }
-      if (continuous) {
-        await recordOriginal(session?.user.id ?? 'local', worksheet.id, worksheet.activityId);
-        if (navigation.isFocused()) navigation.replace('DailyPractice', {
-          id: worksheet.id, checkpoint: 0, originalFinishedThisSession: true,
-        });
-      } else if (navigation.isFocused()) navigation.replace('ActivityComplete', {
+      if (continuous) await recordOriginal(session?.user.id ?? 'local', worksheet.id, worksheet.activityId);
+      if (navigation.isFocused()) navigation.replace('ActivityComplete', {
         activityId: worksheet.activityId,
         count: outcome?.count ?? 0,
         correct: outcome?.count ?? 0,
         saved: !!session,
         unscored: outcome?.count === undefined,
         activityTitle: worksheet.title,
-        practiceId: worksheet.id,
+        practiceId: continuous ? undefined : worksheet.id,
+        nextPracticeId: continuous ? worksheet.id : undefined,
+        nextPracticeCheckpoint: continuous ? 0 : undefined,
         summary: outcome?.summary,
       });
     } catch (error) {

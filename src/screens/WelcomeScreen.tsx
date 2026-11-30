@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
 import { useAppLayout, useResponsiveTextStyles } from '../layout';
 import { BrainMascot } from '../components/BrainMascot';
+import { ProfileLoginForm } from '../components/ProfileLoginForm';
 import { ServiceNotice } from '../components/ServiceNotice';
 import { authErrorMessage } from '../services/auth';
 import { finishKakaoWebLogin, hasKakaoWebCallback, startKakaoLogin, type KakaoSignIn } from '../services/kakaoAuth';
@@ -20,6 +21,7 @@ export function WelcomeScreen({ onRetrySession, onSignedIn }: { onRetrySession?:
   const markSize = wide ? Math.min(Math.round(width * 0.29), 296) : compact ? 158 : tablet ? 224 : 198;
   const [busy, setBusy] = useState(hasKakaoWebCallback);
   const [slowConnection, setSlowConnection] = useState(false);
+  const [showPasswordLogin, setShowPasswordLogin] = useState(false);
   const [notice, setNotice] = useState(() => wasLogoutUnconfirmed() ? '이 기기에서는 로그아웃했어요. 서버의 세션 종료는 확인하지 못했어요.' : '');
   const starting = useRef(false);
 
@@ -111,6 +113,13 @@ export function WelcomeScreen({ onRetrySession, onSignedIn }: { onRetrySession?:
               </Svg>}
               <Text style={styles.startText}>{busy ? '카카오 로그인 확인 중' : '카카오톡으로 바로 시작하기'}</Text>
             </Pressable>
+            {showPasswordLogin ? <View style={styles.accountPanel}>
+              <Text style={styles.accountTitle}>아이디로 로그인</Text>
+              <ProfileLoginForm onClose={() => setShowPasswordLogin(false)} />
+            </View> : <Pressable accessibilityRole="button" disabled={busy} onPress={() => setShowPasswordLogin(true)}
+              style={styles.accountToggle}>
+              <Text style={styles.accountToggleText}>아이디로 로그인</Text>
+            </Pressable>}
             {busy && slowConnection && <Text accessibilityLiveRegion="polite" style={styles.waitMessage}>
               서버를 연결하고 있어요. 처음에는 1~2분 정도 걸릴 수 있어요.
             </Text>}
@@ -144,6 +153,10 @@ const baseStyles = StyleSheet.create({
   description: { marginTop: 6, fontFamily: fonts.regular, fontSize: 20, lineHeight: 33, color: '#4B584B', textAlign: 'center' },
   start: { width: '100%', maxWidth: 330, minHeight: 64, marginTop: 22, paddingVertical: 13, paddingHorizontal: 14, borderRadius: 20, backgroundColor: '#FEE500', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
   startText: { flexShrink: 1, fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: '#191919', textAlign: 'center' },
+  accountToggle: { minHeight: 48, marginTop: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  accountToggleText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 26, color: '#254E37', textDecorationLine: 'underline', textAlign: 'center' },
+  accountPanel: { width: '100%', marginTop: 12, paddingTop: 18, borderTopWidth: 1, borderTopColor: '#CFDDCA' },
+  accountTitle: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 31, color: '#254E37', textAlign: 'center' },
   waitMessage: { maxWidth: 390, marginTop: 10, fontFamily: fonts.medium, fontSize: 18, lineHeight: 27, color: '#254E37', textAlign: 'center' },
   retry: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 12 },
   retryText: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 26, color: '#254E37', textDecorationLine: 'underline', textAlign: 'center' },

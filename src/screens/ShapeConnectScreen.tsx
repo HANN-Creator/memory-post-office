@@ -69,8 +69,11 @@ export function ShapeConnectScreen({ navigation }: ActivityStackScreenProps<'Sha
         await dataService.submitExercise(requestId.current, 'shape-connect-worksheet-3', 'completed');
       }
       await recordOriginal(session?.user.id ?? 'local', 'worksheet-spatial-3', 'spatial');
-      if (navigation.isFocused()) navigation.replace('DailyPractice', {
-        id: 'worksheet-spatial-3', checkpoint: 0, originalFinishedThisSession: true,
+      if (navigation.isFocused()) navigation.replace('ActivityComplete', {
+        activityId: 'spatial', activityTitle: '같은 모양 연결하기',
+        count: shapePuzzles.length - 1, correct: shapePuzzles.length - 1, saved: !!session,
+        summary: '세 장의 그림에서 같은 모양을 모두 연결했어요.',
+        nextPracticeId: 'worksheet-spatial-3', nextPracticeCheckpoint: 0,
       });
     } catch (error) {
       setNotice(authErrorMessage(error));
@@ -104,7 +107,7 @@ export function ShapeConnectScreen({ navigation }: ActivityStackScreenProps<'Sha
       <ShapeConnectBoard key={`${puzzle.number}-${boardVersion}`} puzzle={puzzle} connections={connections} size={boardSize} onConnect={connect} onHint={setHint} disabled={complete} />
       <Text accessibilityLiveRegion="polite" style={styles.hint}>{complete ? '네 쌍을 모두 연결했어요!' : hint}</Text>
       <ServiceNotice message={notice} />
-      {complete ? <PrimaryButton title={lastPuzzle ? '다음 회차 풀기' : '다음 그림으로'} busy={busy} onPress={next} style={styles.primary} /> : <PrimaryButton title="마지막 선 지우기" disabled={!connections.length} onPress={undo} style={styles.secondary} />}
+      {complete ? <PrimaryButton title={lastPuzzle ? '활동 마치기' : '다음 그림으로'} busy={busy} onPress={next} style={styles.primary} /> : <PrimaryButton title="마지막 선 지우기" disabled={!connections.length} onPress={undo} style={styles.secondary} />}
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => setPhase('example')} style={styles.exampleButton}><Text style={styles.exampleText}>예시 다시 보기</Text></Pressable>
     </>}
 

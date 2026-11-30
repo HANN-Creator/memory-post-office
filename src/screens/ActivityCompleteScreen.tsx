@@ -16,7 +16,8 @@ import { useSession } from '../services/session';
 import { fonts } from '../theme';
 
 export function ActivityCompleteScreen({ navigation, route }: ActivityStackScreenProps<'ActivityComplete'>) {
-  const { activityId, count, correct, saved, activityTitle, summary, unscored, practiceId, nextPracticeId } = route.params;
+  const { activityId, count, correct, saved, activityTitle, summary, unscored, practiceId, nextPracticeId,
+    nextPracticeCheckpoint, nextPracticeReview, nextPracticeNumber } = route.params;
   const nextId = practiceId ?? nextPracticeId;
   const title = activityTitle ?? activities.find(item => item.id === activityId)?.title ?? '두뇌 활동';
   const owner = useSession()?.user.id ?? 'local';
@@ -26,7 +27,12 @@ export function ActivityCompleteScreen({ navigation, route }: ActivityStackScree
 
   return <CompletionPage title={title} summary={summary} saved={saved}
     score={unscored ? undefined : { count, correct }}
-    onPractice={nextId ? () => navigation.replace('DailyPractice', { id: nextId }) : undefined}
+    onPractice={nextId ? () => navigation.replace('DailyPractice', {
+      id: nextId,
+      checkpoint: nextPracticeCheckpoint,
+      review: nextPracticeReview,
+      startNumber: nextPracticeNumber,
+    }) : undefined}
     onHome={() => {
       navigation.popToTop();
       navigation.navigate('Home', { screen: 'HomeOverview' });
@@ -39,14 +45,16 @@ export function DanceCompleteScreen({ navigation }: HomeStackScreenProps<'DanceC
     onHome={() => navigation.popToTop()} onFamilySettings={() => navigation.navigate('FamilySharing')} />;
 }
 
-function CompletionPage({ title, summary, score, saved, onPractice, onHome, onFamilySettings }: {
+export function CompletionPage({ title, summary, score, saved, onPractice, onHome, onFamilySettings,
+  homeLabel = '홈으로 돌아가기' }: {
   title: string;
   summary?: string;
   score?: { count: number; correct: number };
   saved?: boolean;
   onPractice?: () => void;
   onHome: () => void;
-  onFamilySettings: () => void;
+  onFamilySettings?: () => void;
+  homeLabel?: string;
 }) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const insets = useSafeAreaInsets();
@@ -85,10 +93,10 @@ function CompletionPage({ title, summary, score, saved, onPractice, onHome, onFa
 
       <View style={styles.actions}>
         {onPractice && <PrimaryButton title="다음 문제 풀기" onPress={onPractice} style={styles.practiceButton} />}
-        <ActivityFamilyShare activityTitle={title} onSettings={onFamilySettings} />
-        <Pressable accessibilityRole="button" accessibilityLabel="홈으로 돌아가기"
+        {onFamilySettings && <ActivityFamilyShare activityTitle={title} onSettings={onFamilySettings} />}
+        <Pressable accessibilityRole="button" accessibilityLabel={homeLabel}
           onPress={onHome} style={({ pressed }) => [styles.button, styles.homeButton, pressed && styles.pressed]}>
-          <Text style={styles.homeLabel}>홈으로 돌아가기</Text>
+          <Text style={styles.homeLabel}>{homeLabel}</Text>
           <View aria-hidden><AppIcon name="home" size={24} color="#FFFFFF" /></View>
         </Pressable>
       </View>

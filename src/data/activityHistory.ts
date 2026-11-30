@@ -29,6 +29,9 @@ export function activityDomainForExercise(exerciseId: string): ActivityId | unde
 
 export function activityRecordTitle({ exerciseId, title }: Pick<Attempt, 'exerciseId' | 'title'>) {
   if (exerciseId === memoryPracticeId) return '그림 기억하기';
+  if (exerciseId === 'worksheet-language-41') return '끝말잇기 · 비빔밥';
+  if (exerciseId === 'worksheet-language-61') return '끝말잇기 · 거북이';
+  if (exerciseId === 'worksheet-language-72') return '음식 이름 완성하기';
   return worksheetForExercise(exerciseId)?.title ?? title.replace(/\s*·\s*\d+(?:-\d+)?번$/, '');
 }
 

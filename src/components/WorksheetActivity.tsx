@@ -58,7 +58,6 @@ function guideType(worksheet: Worksheet): GuideType {
 
 function tileBank(worksheet: Worksheet) {
   const title = worksheet.title;
-  if (title.includes('끝말잇기')) return title.includes('김치') ? ['치', '마', '차', '창'] : title.includes('비빔밥') ? ['밥', '상', '상', '자'] : ['이', '발', '소', '금'];
   if (title.includes('과일')) return ['사', '과', '바', '나'];
   if (title.includes('음식')) return ['비', '빔', '밥', '국'];
   if (title.includes('속담')) return ['말', '복', '길', '손'];

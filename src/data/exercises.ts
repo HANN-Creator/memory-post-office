@@ -2,8 +2,8 @@ import catalog from '../../backend/src/main/resources/catalog/exercises.json';
 import type { ActivityId } from './activities';
 export type ExerciseChoice = { id: string; label: string; art: string };
 export type Exercise = { id: string; activityId: ActivityId; kind: 'word' | 'memory' | 'shape' | 'sequence' | 'reflection'; title: string; prompt: string; cue: string; choices: ExerciseChoice[]; answer: string; explanation: string; reference: ExerciseChoice[] };
-// Shared educational catalog: local answers allow visitor practice. The server grades saved results independently.
-export const exercises = catalog as Exercise[];
+// The server retains retired exercises for activity history and submissions from older app versions.
+export const exercises = (catalog as Exercise[]).filter(exercise => !exercise.id.startsWith('word-chain-'));
 export const lessonFor = (id: ActivityId) => exercises.filter(question => question.activityId === id);
 export type ActivityCompletion = { activityId: ActivityId; count: number; correct: number; saved?: boolean; activityTitle?: string; summary?: string; unscored?: boolean; practiceId?: string; nextPracticeId?: string };
 export const activityInstructions: Record<ActivityId, string[]> = {

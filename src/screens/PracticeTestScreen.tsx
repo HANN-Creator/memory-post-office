@@ -6,9 +6,9 @@ import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { PracticeQuestion } from '../components/PracticeQuestion';
 import { activities, type ActivityId } from '../data/activities';
-import { practiceParts } from '../data/practiceRounds';
-import { practiceCount, type PracticeTrack } from '../data/practiceSequence';
-import { practiceTestFirstQuestion, practiceTestRound, practiceTracks } from '../data/practiceTest';
+import { practiceParts, worksheetStarterParts } from '../data/practiceRounds';
+import { isContinuousWorksheet, nextPracticePartLabel, nextQuestionDelayMs, practiceCount, type PracticeTrack } from '../data/practiceSequence';
+import { practiceTestFirstQuestion, practiceTestMinimum, practiceTestRound, practiceTracks } from '../data/practiceTest';
 import { koreanWordWrap, useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
 
@@ -33,7 +33,8 @@ function TestList({ navigation }: NativeStackScreenProps<TestStack, 'PracticeTes
   const [domain, setDomain] = useState<ActivityId>('attention');
   const [number, setNumber] = useState(String(practiceTestFirstQuestion));
   const tracks = practiceTracks.filter(track => track.domain === domain);
-  const valid = !!tracks[0] && !!practiceTestRound(tracks[0].id, number);
+  const startsAtOne = tracks.some(track => practiceTestMinimum(track.source) === 1);
+  const valid = tracks.some(track => practiceTestRound(track.id, number));
 
   function open(track: PracticeTrack) {
     const selection = practiceTestRound(track.id, number);
@@ -47,7 +48,8 @@ function TestList({ navigation }: NativeStackScreenProps<TestStack, 'PracticeTes
       <TextInput accessibilityLabel="테스트할 문항 번호" value={number} onChangeText={setNumber}
         inputMode="numeric" maxLength={3} selectTextOnFocus style={styles.numberInput} />
       <Text accessibilityLiveRegion="polite" style={[styles.help, !valid && styles.invalid]}>
-        {valid ? '2/100부터 100/100까지 골라 볼 수 있어요.' : '2부터 100 사이의 번호를 입력해 주세요.'}
+        {startsAtOne && valid ? domain === 'spatial' || domain === 'sequence' ? '1/100부터 100/100까지 골라 볼 수 있어요.' : '일부 활동은 1번부터 테스트할 수 있어요.' : valid
+          ? '2/100부터 100/100까지 골라 볼 수 있어요.' : '2부터 100 사이의 번호를 입력해 주세요.'}
       </Text>
     </View>
     <Text style={styles.label}>활동 영역</Text>
@@ -56,12 +58,15 @@ function TestList({ navigation }: NativeStackScreenProps<TestStack, 'PracticeTes
         onPress={() => setDomain(activity.id)} />)}
     </View>
     <View style={styles.list}>
-      {tracks.map(track => <Pressable key={track.id} accessibilityRole="button" accessibilityLabel={track.title}
-        accessibilityState={{ disabled: !valid }} disabled={!valid} onPress={() => open(track)}
-        style={({ pressed }) => [styles.track, !valid && styles.disabled, pressed && styles.pressed]}>
-        <Text style={[styles.trackTitle, koreanWordWrap]}>{track.title}</Text>
-        <Text style={styles.arrow} aria-hidden>›</Text>
-      </Pressable>)}
+      {tracks.map(track => {
+        const disabled = !practiceTestRound(track.id, number);
+        return <Pressable key={track.id} accessibilityRole="button" accessibilityLabel={track.title}
+          accessibilityState={{ disabled }} disabled={disabled} onPress={() => open(track)}
+          style={({ pressed }) => [styles.track, disabled && styles.disabled, pressed && styles.pressed]}>
+          <Text style={[styles.trackTitle, koreanWordWrap]}>{track.title}</Text>
+          <Text style={styles.arrow} aria-hidden>›</Text>
+        </Pressable>;
+      })}
     </View>
     <View style={styles.section}>
       <TestButton title="일반 앱으로 돌아가기" onPress={() => window.location.assign(window.location.pathname)} />
@@ -88,9 +93,13 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const { track, number, displayedNumber } = selection;
-  const parts = useMemo(() => practiceParts(track.source, number, displayedNumber), [track.source, number, displayedNumber]);
+  const parts = useMemo(() => {
+    const starter = displayedNumber === 1 ? worksheetStarterParts(track.source) : undefined;
+    return starter ?? practiceParts(track.source, number, displayedNumber);
+  }, [track.source, number, displayedNumber]);
   const [step, setStep] = useState(0);
   const [correct, setCorrect] = useState(false);
+  const continuous = isContinuousWorksheet(track.source);
   const finalPart = step === parts.length - 1;
   const onCorrect = useCallback(() => setCorrect(true), []);
   const nextPart = useCallback(() => {
@@ -99,25 +108,29 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
   }, []);
 
   useEffect(() => {
-    if (!correct || finalPart || track.source !== '79') return;
-    const timer = setTimeout(nextPart, 1400);
+    if (!correct) return;
+    const timer = continuous && finalPart && displayedNumber < practiceCount
+      ? setTimeout(() => onChange(displayedNumber + 1), nextQuestionDelayMs)
+      : track.source === '79' && !finalPart ? setTimeout(nextPart, 1400) : undefined;
     return () => clearTimeout(timer);
-  }, [correct, finalPart, nextPart, track.source]);
+  }, [continuous, correct, displayedNumber, finalPart, nextPart, onChange, track.source]);
 
   return <PracticeQuestion track={track} part={parts[step]} number={number} displayedNumber={displayedNumber} step={step}
-    onBack={onBack} onCorrect={onCorrect} controls={<View style={styles.controls}>
+    partCount={parts.length} onBack={onBack} onCorrect={onCorrect} controls={<View style={styles.controls}>
       <Text style={styles.help}>테스트 중 · 활동 기록에 저장되지 않아요.</Text>
       <View style={styles.row}>
-        <TestButton title="이전 문항" disabled={displayedNumber <= practiceTestFirstQuestion} onPress={() => onChange(displayedNumber - 1)} />
+        <TestButton title="이전 문항" disabled={displayedNumber <= practiceTestMinimum(track.source)} onPress={() => onChange(displayedNumber - 1)} />
         <TestButton title="다음 문항" disabled={displayedNumber >= practiceCount} onPress={() => onChange(displayedNumber + 1)} />
         <TestButton title="다시 풀기" onPress={onReset} />
         <TestButton title="활동 고르기" onPress={onBack} />
       </View>
-      {parts.length > 1 && <Text style={styles.help}>이 문항의 풀이 {step + 1}/{parts.length}</Text>}
+      {track.domain !== 'spatial' && track.domain !== 'sequence' && parts.length > 1 && <Text style={styles.help}>이 문항의 풀이 {step + 1}/{parts.length}</Text>}
     </View>}>
     <View style={styles.section}>
-      {correct && !finalPart && track.source !== '79' && <PrimaryButton title="다음 칸 풀기" onPress={nextPart} />}
-      {correct && finalPart && <Text accessibilityLiveRegion="polite" style={styles.label}>테스트 문항을 완료했어요.</Text>}
+      {correct && !finalPart && track.source !== '79' &&
+        <PrimaryButton title={nextPracticePartLabel(track.source, track.domain)} onPress={nextPart} />}
+      {correct && finalPart && (!continuous || displayedNumber === practiceCount) &&
+        <Text accessibilityLiveRegion="polite" style={styles.label}>{continuous ? '마지막 문항을 완료했어요.' : '테스트 문항을 완료했어요.'}</Text>}
     </View>
   </PracticeQuestion>;
 }

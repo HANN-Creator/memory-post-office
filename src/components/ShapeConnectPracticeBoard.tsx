@@ -5,11 +5,12 @@ import type { ShapeConnection } from '../data/shapeConnect';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
 import { ShapeConnectBoard } from './ShapeConnectBoard';
+import { playSound } from '../features/sound/sounds';
 
 export function ShapeConnectPracticeBoard({ round, disabled, onCorrect }: { round: ShapeConnectRound; disabled?: boolean; onCorrect: () => void }) {
   const { contentWidth, tablet, height } = useActivityLayout();
   const styles = useResponsiveTextStyles(sheet);
-  const size = fitActivityBoard(contentWidth, Math.min(tablet ? 610 : 460, Math.max(240, height * .76)));
+  const size = fitActivityBoard(contentWidth, Math.min(tablet ? 610 : 460, Math.max(240, height * .76)), 26);
   const [connections, setConnections] = useState<ShapeConnection[]>([]);
   const [hint, setHint] = useState('모양에서 출발해 다른 도형을 피해 선을 그어 주세요.');
   const complete = connections.length === round.puzzle.pairs.length;
@@ -18,6 +19,7 @@ export function ShapeConnectPracticeBoard({ round, disabled, onCorrect }: { roun
     const next = [...connections, connection];
     setConnections(next);
     if (next.length === round.puzzle.pairs.length) onCorrect();
+    else void playSound('correct');
   }
   return <View style={styles.wrap}>
     <Text style={styles.heading}>같은 모양끼리 선으로 이어보세요</Text>

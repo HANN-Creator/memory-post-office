@@ -5,22 +5,23 @@ import Svg, { Line } from 'react-native-svg';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
-import { worksheetAtlases } from '../data/worksheetAtlases';
+import { wordChoiceGlyphs, worksheetAtlases } from '../data/worksheetAtlases';
+import { ingredientMatchInstruction, originalIngredientMatch, type IngredientMatch } from '../data/ingredientMatching';
 import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
 import { useQuestionDetail } from './QuestionAudio';
 
-const pictures = ['오이', '완두콩', '양파', '당근'] as const;
-const names = ['완두콩', '오이', '당근', '양파'] as const;
-const correctTargets = [1, 0, 3, 2] as const;
 const lineColors = ['#71A96C', '#DDAA44', '#C5789A', '#E38758'] as const;
 
-export function Language82Matching({ disabled = false, onResponseChange }: { disabled?: boolean; onResponseChange: (value: string) => void }) {
+export function Language82Matching({ disabled = false, onResponseChange, round }: {
+  disabled?: boolean; onResponseChange: (value: string) => void; round?: IngredientMatch;
+}) {
+  const { pictures, names } = round ?? originalIngredientMatch;
   const drawingTouch = useDrawingScrollLock(!disabled);
   const { contentWidth, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const [availableWidth, setAvailableWidth] = useState(0);
   const [selectedPicture, setSelectedPicture] = useState<number | null>(null);
-  const [matches, setMatches] = useState<(number | null)[]>([null, null, null, null]);
+  const [matches, setMatches] = useState<(number | null)[]>(() => pictures.map(() => null));
   const [feedback, setFeedback] = useState('');
   const [feedbackCorrect, setFeedbackCorrect] = useState(false);
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null);
@@ -30,10 +31,11 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
   const boardOrigin = useRef({ x: 0, y: 0 });
   const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), tablet ? 640 : 470, 30);
   const rowHeight = Math.max(110, Math.min(tablet ? 140 : 124, boardWidth * 0.27));
-  const boardHeight = rowHeight * 4;
+  const boardHeight = rowHeight * pictures.length;
   const columnWidth = boardWidth * 0.32;
   const matchedCount = matches.filter(value => value !== null).length;
-  useQuestionDetail('왼쪽 그림을 보고 오른쪽의 이름까지 선을 그어 보세요.');
+  const canReset = !disabled && (!round || matchedCount < pictures.length) && (matchedCount > 0 || selectedPicture !== null);
+  useQuestionDetail(ingredientMatchInstruction);
 
   useEffect(() => { onResponseChange(''); }, [onResponseChange]);
 
@@ -56,7 +58,7 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
       setFeedbackCorrect(false);
       return false;
     }
-    if (correctTargets[pictureIndex] !== nameIndex) {
+    if (pictures[pictureIndex].name !== names[nameIndex]) {
       setFeedback('오답이에요. 그림을 다시 보고 다른 이름으로 이어보세요.');
       setFeedbackCorrect(false);
       return false;
@@ -121,11 +123,11 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
   }
 
   function reset() {
-    if (disabled) return;
+    if (!canReset) return;
     dragFrom.current = null;
     setDragPoint(null);
     setSelectedPicture(null);
-    setMatches([null, null, null, null]);
+    setMatches(pictures.map(() => null));
     setFeedback('처음부터 다시 이어보세요.');
     setFeedbackCorrect(true);
     onResponseChange('');
@@ -153,13 +155,16 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
       </Svg>
       <View style={styles.columns}>
         <View style={{ width: columnWidth }}>
-          {pictures.map((picture, index) => <Pressable key={index} accessibilityRole="button"
+          {pictures.map(({ name, symbol }, index) => <Pressable key={name} accessibilityRole="button"
             accessibilityLabel={`${index + 1}번째 재료 그림${matches[index] !== null ? ', 연결 완료' : ''}`}
             accessibilityState={{ selected: selectedPicture === index, disabled }} disabled={disabled}
             onPressIn={event => startLine(index, event)}
             onPress={() => { dragFrom.current = null; selectPicture(index); }}
             style={[styles.pictureButton, { height: rowHeight - 8 }, selectedPicture === index && styles.selectedButton, matches[index] !== null && styles.matchedButton]}>
-            <View style={styles.picture} pointerEvents="none"><WorksheetAtlasPiece atlas={worksheetAtlases['82']} index={index} label={`${picture} 그림`} size={74} /></View>
+            <View style={styles.picture} pointerEvents="none">
+              <WorksheetAtlasPiece atlas={worksheetAtlases[symbol ? 'word-icons' : '82']}
+                index={symbol ? wordChoiceGlyphs[symbol] : index} label={`${name} 그림`} size={Math.min(74, columnWidth - 14)} />
+            </View>
             <View style={[styles.leftDot, matches[index] !== null && { backgroundColor: lineColors[index] }]} />
           </Pressable>)}
         </View>
@@ -176,9 +181,9 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
     </View>
     </DrawingGestureSurface>
     <View style={styles.footerRow}>
-      <Text style={styles.progress}>{matchedCount} / 4개 연결</Text>
-      <Pressable accessibilityRole="button" disabled={disabled || matchedCount === 0 && selectedPicture === null} onPress={reset}
-        style={[styles.resetButton, (disabled || matchedCount === 0 && selectedPicture === null) && styles.resetDisabled]}>
+      <Text style={styles.progress}>{matchedCount} / {pictures.length}개 연결</Text>
+      <Pressable accessibilityRole="button" disabled={!canReset} onPress={reset}
+        style={[styles.resetButton, !canReset && styles.resetDisabled]}>
         <Text style={styles.resetText}>처음부터</Text>
       </Pressable>
     </View>

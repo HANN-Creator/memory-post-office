@@ -7,14 +7,14 @@ import { useQuestionDetail } from './QuestionAudio';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 
-type GridPoint = readonly [number, number];
+import type { GridPoint } from '../data/spatialPractice';
 type Point = { x: number; y: number };
 type Feedback = { correct: boolean; message: string };
 type Direction = 'forward' | 'reverse';
 
 const boardSize = 400;
 const dot = ([column, row]: GridPoint): Point => ({ x: 40 + column * 80, y: 40 + row * 80 });
-const routes: GridPoint[][] = [
+const originalRoutes: GridPoint[][] = [
   [[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[4,2],[4,3],[4,4],[3,4],[3,3],[3,2],[3,1],[2,1],[1,1],[0,1],[0,0]],
   [[0,0],[1,0],[1,1],[1,2],[1,3],[2,3],[3,3],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0]],
   [[0,0],[1,0],[2,0],[3,0],[4,0],[4,1],[3,1],[2,1],[1,1],[1,2],[1,3],[2,3],[3,3],[4,3],[4,4],[3,4],[2,4],[1,4],[0,4],[0,3],[0,2],[0,1],[0,0]],
@@ -49,7 +49,8 @@ function DotBoard({ route, width, completed, current, wrong, reference = false }
   </Svg>;
 }
 
-export function Spatial33DotTracing({ disabled = false, onResponseChange, onPageChange }: {
+export function Spatial33DotTracing({ routes = originalRoutes, disabled = false, onResponseChange, onPageChange }: {
+  routes?: readonly GridPoint[][];
   disabled?: boolean;
   onResponseChange: (value: string) => void;
   onPageChange?: () => void;
@@ -68,7 +69,7 @@ export function Spatial33DotTracing({ disabled = false, onResponseChange, onPage
   const previousRef = useRef<Point | null>(null);
   const drawingRef = useRef(false);
   const [wrong, setWrong] = useState<Point | null>(null);
-  const [completed, setCompleted] = useState([false, false, false]);
+  const [completed, setCompleted] = useState(() => routes.map(() => false));
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), Math.min(drawingHeight, tablet ? 560 : 450), 26);
   const forwardRoute = routes[puzzle].map(dot);

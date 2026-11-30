@@ -6,7 +6,7 @@ import { WorksheetDrawingBoard } from './WorksheetDrawingBoard';
 import { Weather12Table } from './Weather12Table';
 import { NumericAnswerChoices } from './NumericAnswerChoices';
 import { worksheetArt } from '../data/worksheetArt';
-import { worksheetAtlases } from '../data/worksheetAtlases';
+import { worksheetAtlases, type WorksheetAtlas } from '../data/worksheetAtlases';
 import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
 import { WorksheetNoSign } from './WorksheetNoSign';
 import { WorksheetNativeDrawingGuide } from './WorksheetNativeDrawingGuide';
@@ -23,6 +23,7 @@ import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 
 type Props = { worksheet: Worksheet; disabled: boolean; onResponseChange: (value: string) => void };
+export type WorksheetGallery = { atlas: WorksheetAtlas; pictures: readonly { index: number; label: string }[] };
 const inks = ['#E94745', '#F3A544', '#4E80C6', '#F5D84E', '#7DBD58', '#815EB4', '#2E3442'];
 const sea = [{ icon: '🐠', name: '물고기' }, { icon: '🦀', name: '꽃게' }, { icon: '🪼', name: '해파리' }, { icon: '⭐', name: '불가사리' }];
 const garden = [{ icon: '🐛', name: '애벌레' }, { icon: '🦋', name: '나비' }, { icon: '🐝', name: '벌' }, { icon: '🌼', name: '꽃' }];
@@ -33,7 +34,6 @@ const gardenGiven = ['', '', '🐛', '🦋', '🐝', '', '🌼', '', '🦋', '�
 const seaSolution = ['⭐', '🪼', '🐠', '🦀', '🦀', '🐠', '🪼', '⭐', '🐠', '🦀', '⭐', '🪼', '🪼', '⭐', '🦀', '🐠'];
 const gardenSolution = ['🌼', '🐝', '🐛', '🦋', '🐝', '🦋', '🌼', '🐛', '🦋', '🐛', '🐝', '🌼', '🐛', '🌼', '🦋', '🐝'];
 type CardFeedback = { status: 'correct' | 'incorrect' | 'waiting'; message: string };
-const wordChainStarts: Record<string, string> = { '13': '김치', '41': '비빔밥', '61': '거북이' };
 const instantFeedbackSources = new Set(['12', '34', '43', '59', '85', '89', '93', '97', '98']);
 const cleanAnswer = (value: string) => value.replace(/\s/g, '').trim();
 
@@ -77,7 +77,7 @@ function FishRow({ index, example = false }: { index: number; example?: boolean 
 }
 
 function canCheckField(task: SourceWorksheetTask, sourceNumber: string, index: number) {
-  return !!task.fields?.[index]?.answer || !!wordChainStarts[sourceNumber] || sourceNumber === '14';
+  return !!task.fields?.[index]?.answer || sourceNumber === '14';
 }
 
 function checkWeather12Field(index: number, value: string): CardFeedback {
@@ -93,7 +93,7 @@ function checkWeather12Field(index: number, value: string): CardFeedback {
   return { status: 'correct', message: '정답이에요! 날씨 표를 잘 보셨어요.' };
 }
 
-function checkField(task: SourceWorksheetTask, sourceNumber: string, index: number, value: string, answers: string[], checks: (CardFeedback | undefined)[]): CardFeedback {
+function checkField(task: SourceWorksheetTask, sourceNumber: string, index: number, value: string, answers: string[]): CardFeedback {
   if (sourceNumber === '12') return checkWeather12Field(index, value);
   const answer = cleanAnswer(value);
   const field = task.fields?.[index];
@@ -120,21 +120,6 @@ function checkField(task: SourceWorksheetTask, sourceNumber: string, index: numb
     if (answers.some((other, otherIndex) => otherIndex !== index && cleanAnswer(other) === answer))
       return { status: 'incorrect', message: '오답이에요. 앞 카드와 다른 낱말을 만들어보세요.' };
     return { status: 'correct', message: '정답이에요! 사전에 있는 낱말을 만들었어요.' };
-  }
-
-  const start = wordChainStarts[sourceNumber];
-  if (start) {
-    if (index > 0 && checks[index - 1]?.status !== 'correct')
-      return { status: 'waiting', message: '앞 카드를 먼저 확인해 주세요.' };
-    const previous = index === 0 ? start : cleanAnswer(answers[index - 1] ?? '');
-    const firstLetter = previous.at(-1);
-    if (!/^[가-힣]{2,}$/.test(answer) || answer[0] !== firstLetter)
-      return { status: 'incorrect', message: `오답이에요. ‘${firstLetter}’로 시작하는 두 글자 이상의 낱말을 적어보세요.` };
-    if (!isKnownKoreanWord(answer))
-      return { status: 'incorrect', message: '오답이에요. 앱 사전에서 찾지 못한 낱말이에요. 다른 낱말을 적어보세요.' };
-    if (answers.some((other, otherIndex) => otherIndex < index && cleanAnswer(other) === answer))
-      return { status: 'incorrect', message: '오답이에요. 앞에서 쓴 낱말과 다른 낱말을 적어보세요.' };
-    return { status: 'correct', message: '정답이에요! 사전에 있는 낱말이고 연결 규칙도 맞아요.' };
   }
 
   return { status: 'waiting', message: '이 카드는 자동으로 확인할 수 없어요.' };
@@ -205,7 +190,9 @@ function SourceSudoku({ worksheet, disabled, onResponseChange, task }: Props & {
   </View>;
 }
 
-export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange, taskOverride }: Props & { taskOverride?: SourceWorksheetTask }) {
+export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange, taskOverride, galleryOverride }: Props & {
+  taskOverride?: SourceWorksheetTask; galleryOverride?: WorksheetGallery;
+}) {
   const task = taskOverride ?? sourceWorksheetTasks[worksheet.sourceNumber];
   const art = worksheetArt[worksheet.sourceNumber as keyof typeof worksheetArt];
   const nativeDrawing = ['51', '76', '93'].includes(worksheet.sourceNumber);
@@ -222,7 +209,7 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
   const viewportWidth = fitActivityBoard(cardWidth, Math.min(tablet ? 680 : 440, boardLimit), 2);
   const gallerySize = fitActivityBoard(cardWidth * 0.48, tablet ? 198 : 160, 18);
   const answerColumns = cardWidth >= 650 && fontScale <= 1.25 &&
-    !['13', '14', '41', '60', '61', '87', '89', '98'].includes(worksheet.sourceNumber);
+    !['14', '87', '89', '98'].includes(worksheet.sourceNumber);
   const [zoomed, setZoomed] = useState(false);
   const [answers, setAnswers] = useState<string[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -246,7 +233,8 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
   if (!task) return null;
   if (task.sudoku) return <SourceSudoku worksheet={worksheet} disabled={disabled} onResponseChange={onResponseChange} task={task} />;
   const literature = worksheet.sourceNumber === '26';
-  const literatureSolved = literature && fieldFeedback[0]?.status === 'correct';
+  const country = worksheet.sourceNumber === '68';
+  const answerLocked = (literature || country) && fieldFeedback[0]?.status === 'correct';
   const immediateFeedback = worksheet.activityId === 'language' || instantFeedbackSources.has(worksheet.sourceNumber)
     || worksheet.sourceNumber === '44' || !!task.fields?.some(field => field.numeric);
 
@@ -262,18 +250,18 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
   }
 
   function changeAnswer(index: number, value: string, checkNow = false) {
-    if (disabled || literatureSolved) return;
+    if (disabled || answerLocked) return;
     const next = [...answers]; next[index] = value;
     const nextFeedback = [...fieldFeedback];
-    const clearAfter = !!wordChainStarts[worksheet.sourceNumber] || worksheet.sourceNumber === '14';
+    const clearAfter = worksheet.sourceNumber === '14';
     for (let card = index; card < (clearAfter ? nextFeedback.length : index + 1); card++) nextFeedback[card] = undefined;
     if (immediateFeedback && checkNow && value.trim() && canCheckField(task, worksheet.sourceNumber, index)) {
-      const checked = checkField(task, worksheet.sourceNumber, index, value, next, nextFeedback);
+      const checked = checkField(task, worksheet.sourceNumber, index, value, next);
       nextFeedback[index] = checked;
       if (clearAfter) {
         for (let card = index + 1; card < next.length; card++) {
           if (cleanAnswer(next[card] ?? '').length >= 2)
-            nextFeedback[card] = checkField(task, worksheet.sourceNumber, card, next[card], next, nextFeedback);
+            nextFeedback[card] = checkField(task, worksheet.sourceNumber, card, next[card], next);
         }
       }
       if (checked.status === 'correct' && fieldFeedback[index]?.status !== 'correct') {
@@ -286,7 +274,7 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
 
   function verifyField(index: number) {
     if (disabled || !answers[index]?.trim() || !canCheckField(task, worksheet.sourceNumber, index)) return;
-    const checked = checkField(task, worksheet.sourceNumber, index, answers[index], answers, fieldFeedback);
+    const checked = checkField(task, worksheet.sourceNumber, index, answers[index], answers);
     const nextFeedback = [...fieldFeedback]; nextFeedback[index] = checked;
     setFieldFeedback(nextFeedback); report(answers, picked, marked, nextFeedback, pickFeedback);
     if (checked.status === 'correct' && fieldFeedback[index]?.status !== 'correct') {
@@ -296,7 +284,7 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
   }
 
   function choose(row: number, option: string) {
-    if (disabled) return;
+    if (disabled || (worksheet.sourceNumber === '44' && pickFeedback[row]?.status === 'correct')) return;
     const next = [...picked]; next[row] = option;
     const nextFeedback = [...pickFeedback];
     const expected = task.picks?.[row]?.answer;
@@ -322,7 +310,12 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
     {immediateFeedback && !literature && !!(task.fields?.length || task.picks?.length) &&
       <Text style={styles.help}>{worksheet.sourceNumber === '44' ? '물고기 번호를 고르면 줄마다 바로 정답인지 알려드려요.' : task.fields?.some(field => field.numeric) ? '보기에서 숫자를 고르면 바로 정답인지 알려드려요.' : instantFeedbackSources.has(worksheet.sourceNumber) ? '답을 적으면 바로 정답인지 알려드려요.' : '답을 적거나 보기를 고르면 카드마다 정답인지 알려드려요.'}</Text>}
 
-    {!!task.gallery && (!!pieces || !!atlas) && <View style={styles.gallery}>
+    {galleryOverride ? <View style={styles.gallery}>
+      {galleryOverride.pictures.map(({ index, label }) => <View key={index} style={styles.galleryCard}>
+        <WorksheetAtlasPiece atlas={galleryOverride.atlas} index={index} label={label} size={gallerySize} />
+        <Text style={[styles.galleryCaption, koreanWordWrap]}>{label}</Text>
+      </View>)}
+    </View> : !!task.gallery && (!!pieces || !!atlas) && <View style={styles.gallery}>
       {Array.from({ length: atlas ? atlas.columns * atlas.rows : pieces?.length ?? 0 }, (_, index) => <View key={index} style={styles.galleryCard}>
         {worksheet.sourceNumber === '68' && index === 0 ? <KoreanFlag />
           : atlas ? <WorksheetAtlasPiece atlas={atlas} index={index} label={`${index + 1}번째 새 힌트 그림`} size={gallerySize} />
@@ -345,7 +338,7 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
       <Text style={styles.groupTitle}>{literature ? '보기' : '보기 글자'}</Text>
       {!literature && <Text style={styles.help}>답을 넣을 카드를 누른 뒤 보기에서 골라주세요.</Text>}
       <View style={styles.bankRow}>{task.bank.map((word, index) => <Pressable key={`${word}-${index}`} accessibilityRole="button"
-        accessibilityLabel={`${word} 입력`} disabled={disabled || literatureSolved} onPress={() => {
+        accessibilityLabel={`${word} 입력`} disabled={disabled || answerLocked} onPress={() => {
           const value = worksheet.sourceNumber === '14' ? `${answers[focused] ?? ''}${word}` : word;
           changeAnswer(focused, value, worksheet.sourceNumber !== '14' || cleanAnswer(value).length >= 2);
         }}
@@ -376,7 +369,9 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
           </> : <TextInput accessibilityLabel={`${index + 1}번째 답: ${field.prompt}`} value={answers[index] ?? ''}
             onFocus={() => setFocused(index)}
             onChangeText={value => changeAnswer(index, value, immediateFeedback && canCheckField(task, worksheet.sourceNumber, index)
-              && (worksheet.sourceNumber === '12' ? !!value.trim() : cleanAnswer(value).length >= (field.answer ? cleanAnswer(field.answer).length : 2)))}
+              && (worksheet.sourceNumber === '12' ? !!value.trim()
+                : cleanAnswer(value).length >= (field.answer ? cleanAnswer(field.answer).length : 2)
+                  || !!field.alternatives?.some(alias => cleanAnswer(alias) === cleanAnswer(value))))}
             onBlur={() => {
               if (immediateFeedback && canCheckField(task, worksheet.sourceNumber, index)
                 && answers[index]?.trim() && !fieldFeedback[index]) verifyField(index);
@@ -384,7 +379,7 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
             onSubmitEditing={() => {
               if (immediateFeedback && canCheckField(task, worksheet.sourceNumber, index)) verifyField(index);
             }}
-            editable={!disabled && !literatureSolved}
+            editable={!disabled && !answerLocked}
             keyboardType="default" maxLength={80}
             placeholder="답 입력" placeholderTextColor="#8F968C"
             style={styles.answerInput} />}
@@ -397,7 +392,7 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
       <Text style={styles.progress}>{immediateFeedback
         ? `${task.fields.filter((field, index) => canCheckField(task, worksheet.sourceNumber, index) ? fieldFeedback[index]?.status === 'correct' : !!answers[index]?.trim()).length} / ${task.fields.length}${instantFeedbackSources.has(worksheet.sourceNumber) ? '개 정답' : '개 카드 확인'}`
         : `${answers.filter(value => !!value?.trim()).length} / ${task.fields.length}칸 입력`}</Text>
-      {(!!wordChainStarts[worksheet.sourceNumber] || worksheet.sourceNumber === '14') &&
+      {(worksheet.sourceNumber === '14') &&
         <Text style={styles.lexiconCredit}>낱말 자료: 국립국어원 한국어기초사전 · CC BY-SA 2.0 KR</Text>}
     </View>}
 
@@ -421,7 +416,8 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
             : !!(pieces?.[index] || panels?.[index + (task.panelOffset ?? 0)]) && <Image source={pieces?.[index] || panels?.[index + (task.panelOffset ?? 0)]} style={styles.pieceImage} resizeMode="contain" accessibilityLabel={`${index + 1}번째 문제 그림`} />}
           <Text lineBreakStrategyIOS="hangul-word" style={[styles.answerPrompt, koreanWordWrap]}>{row.prompt}</Text>
           <View style={styles.optionRow}>{row.options.map(option => <Pressable key={option} accessibilityRole="button" accessibilityLabel={`${row.prompt} ${option}`}
-            accessibilityState={{ selected: picked[index] === option }} disabled={disabled} onPress={() => choose(index, option)}
+            accessibilityState={{ selected: picked[index] === option, disabled: disabled || (worksheet.sourceNumber === '44' && pickFeedback[index]?.status === 'correct') }}
+            disabled={disabled || (worksheet.sourceNumber === '44' && pickFeedback[index]?.status === 'correct')} onPress={() => choose(index, option)}
             style={[styles.option, picked[index] === option && styles.optionSelected,
               picked[index] === option && pickFeedback[index]?.status === 'correct' && styles.optionCorrect,
               picked[index] === option && pickFeedback[index]?.status === 'incorrect' && styles.optionIncorrect]}>
@@ -499,6 +495,7 @@ const baseStyles = StyleSheet.create({
   gallery: { marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
   galleryCard: { width: '48%', minHeight: 158, padding: 8, borderRadius: 16, borderWidth: 1, borderColor: '#E8E5DA', backgroundColor: '#FFFFFF' },
   galleryImage: { width: '100%', height: 140 },
+  galleryCaption: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 27, textAlign: 'center', color: colors.ink },
   referenceCard: { marginTop: 16, borderRadius: 20, backgroundColor: '#FFFFFF', overflow: 'hidden', borderWidth: 1, borderColor: '#E8E5DA' },
   referenceTop: { minHeight: 56, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingHorizontal: 14, paddingVertical: 6 },
   referenceTitle: { flex: 1, fontFamily: fonts.bold, fontSize: 23, color: colors.ink, includeFontPadding: false },

@@ -1,19 +1,21 @@
 import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-export function WorksheetPipePuzzle({ focus }: { focus: number }) {
-  const pipe = '#A8754E'; const edge = '#6F513A';
-  return <Svg width="100%" height={270} viewBox="0 0 340 270" accessible accessibilityLabel={`파이프 연결 그림, ${focus === 0 ? '위쪽' : '아래쪽'} 빈칸을 살펴보세요`}>
-    <Rect width={340} height={270} rx={16} fill="#F8F3E8" />
-    {[0, 1, 2].map(i => <Rect key={i} x={22 + i * 106} y={17} width={82} height={65} rx={10} fill="#FFE5D2" stroke="#C6A98B" strokeWidth={2} />)}
-    <Path d="M48 47 h30 M63 32 v30 M151 47 h30 M266 35 h25 v23" fill="none" stroke={pipe} strokeWidth={15} strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M48 47 h30 M63 32 v30 M151 47 h30 M266 35 h25 v23" fill="none" stroke={edge} strokeWidth={2} />
-    {[0, 1, 2].map(i => <SvgText key={i} x={63 + i * 106} y={76} textAnchor="middle" fontSize={16} fontWeight="700" fill="#5E4C3B">{['①', '②', '③'][i]}</SvgText>)}
-    <Path d="M30 154 h85 M169 154 h62 M289 154 h23 v68 h-50 M80 154 v80 h94 M174 234 h40" fill="none" stroke={edge} strokeWidth={19} strokeLinecap="round" strokeLinejoin="round" />
-    <Path d="M30 154 h85 M169 154 h62 M289 154 h23 v68 h-50 M80 154 v80 h94 M174 234 h40" fill="none" stroke={pipe} strokeWidth={12} strokeLinecap="round" strokeLinejoin="round" />
-    <Circle cx={80} cy={192} r={17} fill="#FFF9ED" stroke={edge} strokeWidth={5} />
-    <Rect x={115} y={127} width={55} height={55} rx={7} fill="#FFFDF7" stroke={focus === 0 ? '#D64E43' : '#BCAB91'} strokeWidth={focus === 0 ? 5 : 3} />
-    <Rect x={206} y={207} width={55} height={55} rx={7} fill="#FFFDF7" stroke={focus === 1 ? '#D64E43' : '#BCAB91'} strokeWidth={focus === 1 ? 5 : 3} />
-    <SvgText x={143} y={162} textAnchor="middle" fontSize={28} fontWeight="700" fill="#BFAE99">?</SvgText>
-    <SvgText x={233} y={242} textAnchor="middle" fontSize={28} fontWeight="700" fill="#BFAE99">?</SvgText>
+export function WorksheetPipePuzzle({ focus, width = '100%' }: { focus: number; width?: number | string }) {
+  const pipe = '#AF7851';
+  const edge = '#634732';
+  const route = 'M82 178H65Q41 178 41 153V67Q41 43 67 43H164 M192 71V92Q192 117 218 117H254Q278 117 278 92V76 M109 152V73 M136 178H223Q250 178 250 204V221Q250 243 224 243H132Q109 243 109 218V205';
+  return <Svg width={width} height={230} viewBox="0 0 312 270" accessible
+    accessibilityLabel={`파이프 연결 그림, ${focus === 0 ? '위쪽' : '아래쪽'} 빈칸을 살펴보세요`}>
+    <Rect width={312} height={270} rx={16} fill="#F8F3E8" />
+    <Path d={route} fill="none" stroke={edge} strokeWidth={21} strokeLinecap="butt" strokeLinejoin="round" />
+    <Path d={route} fill="none" stroke={pipe} strokeWidth={14} strokeLinecap="butt" strokeLinejoin="round" />
+    <Path d="M84 43H104M41 121V142M151 178H171M164 243H184M267 76H289M98 73H120"
+      fill="none" stroke="#CF986C" strokeWidth={5} strokeLinecap="round" />
+    <Circle cx={109} cy={111} r={16} fill="#FFF9ED" stroke={edge} strokeWidth={4} />
+    <Path d="M108 112L115 104" stroke={edge} strokeWidth={3} strokeLinecap="round" />
+    {[[164, 15], [82, 151]].map(([x, y], index) => <Rect key={index} x={x} y={y} width={56} height={56} rx={7}
+      fill="#FFFDF7" stroke={focus === index ? '#C64036' : '#9B8F80'} strokeWidth={focus === index ? 5 : 2} />)}
+    {[[192, 51], [110, 187]].map(([x, y], index) => <SvgText key={index} x={x} y={y} textAnchor="middle"
+      fontSize={26} fontWeight="700" fill={focus === index ? '#993728' : '#83725F'}>?</SvgText>)}
   </Svg>;
 }

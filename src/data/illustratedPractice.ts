@@ -34,8 +34,26 @@ export function dotPractice(seed: number, shuffle: Scramble): BoardPoint[][] {
     x: 77 + (index % 4) * 148,
     y: 77 + Math.floor(index / 4) * 148,
   }));
-  return Array.from({ length: 3 }, (_, panel) =>
-    shuffle(points, seed + panel * 197).slice(0, 7).map(point => ({ ...point })));
+  return Array.from({ length: 3 }, (_, panel) => {
+    const order = shuffle(points, seed + panel * 197);
+    const extend = (line: BoardPoint[]): BoardPoint[] | undefined => {
+      if (line.length === 7) return line;
+      const start = line.at(-1)!;
+      for (const end of shuffle(order, seed + panel * 197 + line.length * 17)) {
+        if (line.includes(end)) continue;
+        const dx = end.x - start.x, dy = end.y - start.y;
+        const clear = points.every(other => {
+          if (other === start || other === end) return true;
+          const t = Math.max(0, Math.min(1, ((other.x - start.x) * dx + (other.y - start.y) * dy) / (dx * dx + dy * dy)));
+          return Math.hypot(other.x - start.x - dx * t, other.y - start.y - dy * t) > 48;
+        });
+        if (!clear) continue;
+        const route = extend([...line, end]);
+        if (route) return route;
+      }
+    };
+    return extend([order[0]])!;
+  });
 }
 
 export function mazePractice(seed: number, shuffle: Scramble): WallMaze[] {
@@ -64,7 +82,7 @@ export function mazePractice(seed: number, shuffle: Scramble): WallMaze[] {
 }
 
 export function treePractice(seed: number, shuffle: Scramble): TreeRow[] {
-  const kinds = [0, 1, 2, 3, 4, 5];
+  const kinds = Array.from({ length: 12 }, (_, index) => index);
   return shuffle(kinds, seed).slice(0, 5).map((tree, index) => ({
     tree,
     shadows: shuffle([tree, ...shuffle(kinds.filter(kind => kind !== tree), seed + index * 37).slice(0, 3)], seed + index * 139),

@@ -138,13 +138,17 @@ class ApiIntegrationTests {
         assertThat(call("GET", path, null, owner.token).body.size()).isZero();
         assertThat(call("GET", path, null, null).status).isEqualTo(401);
         call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "rps-color-worksheet-5", "answer", "rock,paper,scissors"), owner.token);
+        call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "worksheet-language-13", "answer", "practice:2"), owner.token);
         call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "word-chain-apple-v1", "answer", "snack"), owner.token);
+        for (var retiredId : List.of("worksheet-language-41", "worksheet-language-61", "worksheet-language-72")) {
+            attempts.save(new ActivityAttempt(owner.id, UUID.randomUUID(), retiredId, "practice:2", true));
+        }
         call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", "picture-match-v1", "answer", "coral"), owner.token);
         var latest = call("GET", path, null, owner.token);
         assertThat(latest.status).isEqualTo(200);
         assertThat(latest.body.path("attention").path("exerciseId").asText()).isEqualTo("picture-match-v1");
         assertThat(latest.body.path("attention").has("answer")).isFalse();
-        assertThat(latest.body.path("language").path("title").asText()).isEqualTo("낱말 이어가기");
+        assertThat(latest.body.path("language").path("exerciseId").asText()).isEqualTo("worksheet-language-13");
         assertThat(latest.body.has("memory")).isFalse();
         assertThat(call("GET", path, null, other.token).body.size()).isZero();
     }
@@ -244,8 +248,11 @@ class ApiIntegrationTests {
     @Test void remainingActivitiesValidateAndGradeEachKindAndKeepReflectionsPrivate() throws Exception {
         var owner = signup(); var other = signup();
         var catalog = call("GET", "/api/v1/activities/exercises", null, null);
-        assertThat(catalog.status).isEqualTo(200); assertThat(catalog.body.size()).isEqualTo(13);
-        for (var question : catalog.body) { assertThat(question.has("answer")).isFalse(); }
+        assertThat(catalog.status).isEqualTo(200); assertThat(catalog.body.size()).isEqualTo(10);
+        for (var question : catalog.body) {
+            assertThat(question.has("answer")).isFalse();
+            assertThat(question.path("id").asText()).doesNotStartWith("word-chain-");
+        }
         for (var entry : Map.of("word-chain-apple-v1", "snack", "memory-bag-v1", "umbrella", "shape-triangle-v1", "triangle", "sequence-hands-v1", "wet,soap,rinse,dry").entrySet()) {
             var reply = call("POST", "/api/v1/activity-attempts", Map.of("requestId", UUID.randomUUID(), "exerciseId", entry.getKey(), "answer", entry.getValue()), owner.token);
             assertThat(reply.status).isEqualTo(201); assertThat(reply.body.path("correct").asBoolean()).isTrue(); assertThat(reply.body.path("scored").asBoolean()).isTrue();

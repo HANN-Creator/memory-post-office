@@ -4,77 +4,207 @@ export type ColorKey = { label: string; color: string };
 export type NumberCard = {
   tokens: (string | number | null)[];
   answer: number | string;
+  options?: string[];
   prompt: string;
 };
+export type NumberTrack = { colors?: readonly number[]; slots: { number: number; card?: number }[] };
 export type NumberWorksheet = {
   kind: 'number-worksheet';
   prompt: string;
-  illustration?: 'bulb' | 'pumpkin' | 'shape' | 'color';
+  illustration?: 'shape' | 'color' | 'bulb-code';
   legend?: readonly ColorKey[];
+  example?: NumberCard;
   cards: NumberCard[];
-  decodedWord?: { letters: string[]; options: string[]; answer: string };
+  trail?: { kind: 'bulbs' | 'pumpkins'; rows: NumberTrack[] };
+  decodedWord?: { codes: number[]; letters: string[]; options: string[]; answer: string };
 };
 
-const red = { label: '빨강', color: '#D84D47' };
-const blue = { label: '파랑', color: '#4382BE' };
-const lightBlue = { label: '하늘색', color: '#81CCE5' };
-const green = { label: '초록', color: '#4F965B' };
-const orange = { label: '주황', color: '#E48841' };
-const yellow = { label: '노랑', color: '#E9BD43' };
-const pink = { label: '분홍', color: '#D879A5' };
+const red = { label: '빨강', color: '#D34440' };
+const blue = { label: '파랑', color: '#3069B3' };
+const lightBlue = { label: '하늘색', color: '#29A8C4' };
+const green = { label: '초록', color: '#408347' };
+const orange = { label: '주황', color: '#D96C1D' };
+const yellow = { label: '노랑', color: '#F2CB36' };
+const pink = { label: '진분홍', color: '#D13C77' };
+const purple = { label: '보라', color: '#7D4AA1' };
+const shapeKey = [lightBlue, { label: '연두', color: '#8EB942' }, red, { label: '회색', color: '#677F8C' }, orange, yellow, pink, blue, green];
+const dotKey = [red, purple, blue, pink, orange, { label: '갈색', color: '#825C48' }, green];
+const bulbKey = [red, { ...lightBlue, color: '#71CAD9' }, green, orange, yellow];
+export const trailBulbPalette = [red, lightBlue, green, orange, purple, pink];
 const numberSources = ['30', '48', '52', '62', '63', '71', '73', '81', '83'] as const;
 type NumberSource = typeof numberSources[number];
 export function isNumberWorksheet(source: string): source is NumberSource {
   return (numberSources as readonly string[]).includes(source);
 }
 
-export function numberWorksheet(source: NumberSource, index: number, seed: number, shuffle: Scramble): NumberWorksheet {
-  if (source === '30' || source === '52' || source === '62' || source === '71') {
-    const step = source === '30' ? 10 : 1;
-    const count = source === '30' ? 5 : source === '62' ? 6 : 8;
-    const start = index + (source === '71' ? 87 : source === '62' ? 23 : source === '30' ? 11 : 16);
-    const illustration = source === '30' ? 'bulb' : source === '62' ? 'pumpkin' : undefined;
-    const instruction = step === 10 ? '10씩 커지는 수를 보고 빈칸을 채워보세요.' : '앞뒤 숫자를 보고 빈칸에 들어갈 수를 골라보세요.';
-    return { kind: 'number-worksheet', prompt: instruction, illustration, cards: Array.from({ length: count }, (_, row) => {
-      const answer = start + row * (step === 10 ? 10 : 3 + row % 3);
-      return { tokens: [String(answer - step), null, String(answer + step)], answer, prompt: `${answer - step}와 ${answer + step} 사이에 있는 수를 골라보세요.` };
-    }) };
-  }
-  if (source === '48' || source === '73' || source === '83') {
-    const legend = source === '48' ? [lightBlue, { label: '연두색', color: '#9EBD55' }, red, { label: '회색', color: '#7F8A92' }, orange, yellow, pink, blue, green]
-      : source === '73' ? [red, { label: '보라', color: '#8F65B5' }, blue, pink, orange, { label: '갈색', color: '#936446' }, green]
-      : [red, lightBlue, green, orange, yellow];
-    const prompt = source === '48' ? '색깔표를 보고 도형의 값을 계산해 보세요.' : '색깔표를 보고 왼쪽부터 알맞은 숫자를 골라보세요.';
-    const count = source === '48' ? 6 : source === '73' ? 8 : 2;
-    return { kind: 'number-worksheet', prompt, legend, illustration: source === '48' ? 'shape' : source === '83' ? 'bulb' : 'color',
-      cards: Array.from({ length: count }, (_, row) => {
-        const keys = shuffle(legend.map((_, code) => code), seed + row * 37);
-        if (source === '48') {
-          const [a, b, c] = keys;
-          const subtract = row % 3 === 2;
-          const [first, second] = subtract && a < b ? [b, a] : [a, b];
-          return { tokens: [first, subtract ? '−' : '+', second, '+', c, '=', null],
-            answer: first + 1 + (subtract ? -(second + 1) : second + 1) + c + 1, prompt };
-        }
-        const codes = source === '73' ? keys.slice(0, 4) : [...keys, ...shuffle(keys, seed + row * 131), ...(row ? keys.slice(0, 2) : [])];
-        return { tokens: [...codes, null], answer: codes.map(code => code + 1).join(''), prompt };
-      }) };
-  }
-  const subtraction = source === '81';
-  const codeBase = (subtraction ? 50 : 10) + 10 * Math.floor(index / 25);
-  const codes = [codeBase, codeBase + 10, codeBase + 20, codeBase + 30];
-  const words = ['채소가게', '초코파이', '종이인형', '사과나무', '노란우산', '우리동네', '손목시계', '바다여행', '우리학교', '겨울장갑'];
-  const answerWord = words[(index + (subtraction ? 1 : 0)) % words.length];
-  const prompt = '양쪽 식의 값이 같도록 빈칸을 채운 뒤 나온 글자를 읽어보세요.';
-  const cards = shuffle(codes, seed).map((answer, row) => {
-    const right = 10 + (index % 25) + row * 2;
-    const operand = subtraction ? 1 + index % 9 + row : 2 + index % 10 + row;
-    const left = answer + right + (subtraction ? operand : -operand);
-    return { tokens: [String(left), subtraction ? '−' : '+', String(operand), '=', null, '+', String(right)], answer, prompt };
+const missingPrompt = '앞뒤 수를 보고 빈칸에 들어갈 수를 골라보세요.';
+const bulbCodePrompt = '전구의 색에 맞는 숫자를 왼쪽부터 골라보세요.';
+const dotPrompt = '색깔표를 보고 점 네 개의 숫자 순서를 골라보세요.';
+const calculationPrompt = '색깔표에서 도형의 숫자를 찾아 계산하고 답을 골라보세요.';
+const equalPrompt = '양쪽 식의 값이 같도록 빈칸의 수를 보기에서 골라보세요.';
+const worksheet = (prompt: string, cards: NumberCard[], details?: Omit<NumberWorksheet, 'kind' | 'prompt' | 'cards'>): NumberWorksheet =>
+  ({ kind: 'number-worksheet', prompt, cards, ...details });
+
+function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+  const bulbs = source === '30';
+  const original = index < 0;
+  const step = bulbs ? 10 : 1;
+  const prompt = bulbs ? '전구 줄을 따라 10씩 커져요. 빈 전구의 숫자를 골라보세요.' : '호박의 숫자가 1씩 커져요. 빈 호박의 숫자를 골라보세요.';
+  const rows = bulbs ? [3, 4, 3] : [5, 5, 5];
+  const first = original ? 1 : 2 + (index * 37 + 11) % 99;
+  const starts = original ? [22, 30, 44] : [12, 42, 73].map((start, row) => start + (index * (21 + row * 2) + row * 13) % 29);
+  const originalBlanks = bulbs ? [[1], [1, 2], [0, 2]] : [[1, 3], [0, 3], [1, 4]];
+  const cards: NumberCard[] = [];
+  let seen = 0;
+  const tracks = rows.map((count, row) => {
+    const choices = Array.from({ length: count }, (_, n) => n).filter(n => n !== 0 || !bulbs || row !== 0);
+    const missing = original ? originalBlanks[row] : shuffle(choices, seed + row * 149).slice(0, bulbs && row === 0 ? 1 : 2);
+    const slots = Array.from({ length: count }, (_, position) => {
+      const number = bulbs ? first + (seen + position) * step : starts[row] + position;
+      if (!missing.includes(position)) return { number };
+      const card = cards.length;
+      cards.push({ tokens: [null], answer: number, prompt });
+      return { number, card };
+    });
+    seen += count;
+    const colors = bulbs ? slots.map((_, position) =>
+      (original ? [[1, 0, 3], [4, 5, 3, 0], [1, 4, 3]][row][position] : (position + row + Math.floor(index / 9)) % trailBulbPalette.length))
+      : undefined;
+    return { colors, slots };
   });
-  const letters = cards.map(card => [...answerWord][codes.indexOf(Number(card.answer))]);
-  return { kind: 'number-worksheet', prompt, cards, decodedWord: {
-    letters, answer: answerWord,
-    options: shuffle([answerWord, ...shuffle(words.filter(word => word !== answerWord), seed).slice(0, 3)], seed + 61),
-  } };
+  return worksheet(prompt, cards, { trail: { kind: bulbs ? 'bulbs' : 'pumpkins', rows: tracks } });
+}
+
+function betweenWorksheet(source: '52' | '71', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+  const originals = source === '52' ? [16, 24, 28, 33, 47, 60, 66, 72] : [88, 94, 98, 103, 107, 120, 126, 132];
+  const start = source === '52' ? 10 + (index * 13 + 7) % 50 : 82 + (index * 13 + 7) % 99;
+  const candidates = Array.from({ length: 40 }, (_, i) => start + i);
+  const numbers = index < 0 ? originals : shuffle(candidates, seed).slice(0, 8).sort((a, b) => a - b);
+  return worksheet(missingPrompt, numbers.map(answer => ({
+    tokens: [String(answer - 1), '와', String(answer + 1), '사이의 수는', null],
+    answer, prompt: `${answer - 1}와 ${answer + 1} 사이에 있는 수를 골라보세요.`,
+  })));
+}
+
+function coloredEquation(a: number, op: '+' | '−', b: number, c: number): NumberCard {
+  return {
+    tokens: [a - 1, op, b - 1, '+', c - 1, '=', null],
+    answer: a + (op === '−' ? -b : b) + c,
+    prompt: calculationPrompt,
+  };
+}
+
+const originalShapeExpressions = [
+  [8, '+', 9, 6], [8, '+', 5, 2], [8, '−', 1, 7],
+  [1, '+', 7, 6], [1, '+', 8, 8], [4, '+', 7, 8],
+] as const;
+function shapeWorksheet(index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+  const original = index < 0;
+  const pool = Array.from({ length: 9 }, (_, i) => i + 1);
+  const cards = original ? originalShapeExpressions.map(([a, op, b, c]) => coloredEquation(a, op, b, c))
+    : Array.from({ length: 6 }, (_, row) => {
+      const [a, b, c] = shuffle(pool, seed + row * 127);
+      const subtract = (row + index) % 3 === 0;
+      return subtract ? coloredEquation(Math.max(a, b), '−', Math.min(a, b), c) : coloredEquation(a, '+', b, c);
+    });
+  const [a, b, c] = shuffle(pool, seed + 333);
+  const example = original ? coloredEquation(5, '−', 2, 2) : coloredEquation(Math.max(a, b), '−', Math.min(a, b), c);
+  return worksheet(calculationPrompt, cards, { legend: shapeKey, illustration: 'shape', example });
+}
+
+const originalDots = ['5374', '7653', '3564', '4631', '1362', '3547', '5137', '1437', '2137'];
+function colorCard(code: string, prompt: string, paletteLength: number, seed: number, shuffle: Scramble): NumberCard {
+  const values = [...code].map(Number);
+  const replacements = shuffle(values.map((_, index) => index), seed).slice(0, 3);
+  const alternatives = replacements.map((position, i) => values.map((value, index) =>
+    index === position ? (value + i) % paletteLength + 1 : value).join(''));
+  return { tokens: [...values.map(value => value - 1), null], answer: code, prompt,
+    options: shuffle([code, ...alternatives], seed + 19) };
+}
+
+function colorWorksheet(source: '73' | '83', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+  if (source === '73') {
+    const original = index < 0;
+    const palettes = shuffle([1, 2, 3, 4, 5, 6, 7], 83);
+    const codeAt = (position: number) => {
+      let key = (position * 761 + 329) % 2401;
+      return Array.from({ length: 4 }, () => {
+        const digit = palettes[key % 7];
+        key = Math.floor(key / 7);
+        return digit;
+      }).join('');
+    };
+    const rows = original ? originalDots : originalDots.map((_, row) => codeAt(index * 9 + row));
+    const example = colorCard(original ? '1325' : codeAt(index + 911), dotPrompt, 7, seed + 997, shuffle);
+    return worksheet(dotPrompt, rows.map((row, i) => colorCard(row, dotPrompt, 7, seed + i * 79, shuffle)),
+      { legend: dotKey, illustration: 'color', example });
+  }
+
+  const rows = index < 0 ? ['4213542135', '123412123412'] : [10, 12].map((length, row) => {
+    const order = shuffle([1, 2, 3, 4, 5], seed + row * 127);
+    const rest = shuffle([1, 1, 2, 2, 3, 3, 4, 4, 5, 5], seed + row * 137 + 23);
+    return [...order, ...rest.slice(0, length - order.length)].join('');
+  });
+  const cards = rows.map(answer => ({ tokens: [...answer].map(digit => Number(digit) - 1), answer, prompt: bulbCodePrompt }));
+  return worksheet(bulbCodePrompt, cards, { legend: bulbKey, illustration: 'bulb-code' });
+}
+
+const words = [
+  '채소가게', '초코파이', '종이인형', '사과나무', '노란우산', '우리동네', '손목시계', '바다여행', '우리학교', '겨울장갑',
+  '봄꽃구경', '아침햇살', '동네잔치', '시장구경', '기차여행', '가을소풍', '겨울나무', '작은정원', '골목가게', '달빛산책',
+  '나무의자', '나무탁자', '종이기차', '종이접기', '구슬치기', '고무줄놀이', '짝꿍사이', '마을회관', '시골마을', '바닷마을',
+  '산골마을', '주말나들이', '국화화분', '연두색잎', '가을하늘', '매미소리', '참새소리', '피리소리', '장구소리', '전화소리',
+  '들꽃향기', '솔잎향기', '빨간장화', '하얀양말', '여름모자', '분홍장갑', '빨간리본', '초록치마', '겨울외투', '체육시간',
+  '동요시간', '옛날이야기', '짧은편지', '감사편지', '생일카드', '새해인사', '추석인사', '명절선물', '생일선물', '학교친구',
+  '오랜친구', '이웃친구', '새벽하늘', '은하수길', '하얀구름', '봄날햇살', '푸른바다', '등대불빛', '저녁노을', '단풍나무',
+  '은행나무', '벚꽃나무', '매실나무', '포도송이', '오곡밥상', '보리밥상', '아침밥상', '저녁밥상', '된장찌개', '김치찌개',
+  '소고기국', '콩나물국', '감자조림', '고등어찜', '달걀말이', '호박전병', '사과주스', '포도주스', '유자차잔', '딸기우유',
+  '구운감자', '햇감자전', '팥빙수컵', '오이김치', '파김치통', '설날떡국', '송편잔치', '호두과자', '약과접시', '빨간사과',
+  '노란참외', '검은콩밥', '고구마밭', '감나무집', '아버지댁', '할머니댁', '어머니댁', '고향친구', '우리마을', '과일가게',
+  '동네서점', '택시기사', '동네찻집', '놀이동산', '산책공원', '동물병원', '종이상자', '색종이별', '별빛하늘', '달맞이꽃',
+  '시계바늘', '빗방울길', '책상서랍', '책갈피끈', '저금통장', '고무장갑', '기차역길', '버스기사', '의자방석', '솜이불보',
+].filter(word => word.length === 4);
+
+const originalAddition = [[10, 30, 20], [20, 30, 40], [50, 20, 30], [10, 40, 20]] as const;
+// The last printed equation omits +20. The worksheet's code table
+// and the intended word both require the missing value to be 50.
+const originalSubtraction = [[97, 7, 10], [82, 2, 20], [93, 3, 20], [78, 8, 20]] as const;
+
+function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+  const subtraction = source === '81';
+  const original = index < 0;
+  const base = (subtraction ? 50 : 10) + (original ? 0 : (Math.floor(index / 20) % 4) * 10);
+  const codes = Array.from({ length: 4 }, (_, i) => base + 10 * i);
+  if (subtraction) codes.reverse();
+  const originalWord = subtraction ? '초코파이' : '채소가게';
+  const bank = words.filter(word => word !== originalWord);
+  const answerWord = original ? originalWord : bank[(index + (subtraction ? 29 : 0)) % bank.length];
+  const expressions = original ? subtraction ? originalSubtraction : originalAddition : shuffle(codes, seed).map((answer, row) => {
+    const right = 10 + ((index + row * 3) % 5) * 10;
+    const operand = subtraction ? 1 + (index + row * 2) % 9 : Math.min(answer + right - 10, 10 + ((index * 3 + row) % 4) * 10);
+    return [answer + right + (subtraction ? operand : -operand), operand, right];
+  });
+  const cards = expressions.map(([left, operand, right]) => ({
+    tokens: [String(left), subtraction ? '−' : '+', String(operand), '=', null, '+', String(right)],
+    answer: left + (subtraction ? -operand : operand) - right, prompt: equalPrompt,
+  }));
+  const letters = cards.map(card => answerWord[codes.indexOf(card.answer)]);
+  return worksheet(equalPrompt, cards, { decodedWord: {
+    codes, letters, answer: answerWord,
+    options: shuffle([answerWord, ...shuffle(bank.filter(word => word !== answerWord), seed).slice(0, 3)], seed + 61),
+  } });
+}
+
+export function numberWorksheet(source: NumberSource, index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+  switch (source) {
+    case '30':
+    case '62': return trailWorksheet(source, index, seed, shuffle);
+    case '52':
+    case '71': return betweenWorksheet(source, index, seed, shuffle);
+    case '48': return shapeWorksheet(index, seed, shuffle);
+    case '73':
+    case '83': return colorWorksheet(source, index, seed, shuffle);
+    case '63':
+    case '81': return equalWorksheet(source, index, seed, shuffle);
+  }
 }

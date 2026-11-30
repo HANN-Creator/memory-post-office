@@ -1,16 +1,66 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { PracticePart } from '../data/practiceRounds';
 import { playSound } from '../features/sound/sounds';
 import { useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
-import { useQuestionDetail } from './QuestionAudio';
+import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
 
 type BoardProps<K> = { part: Extract<PracticePart, { kind: K }>; disabled?: boolean; onCorrect: () => void };
 const wheelPositions = Array.from({ length: 8 }, (_, index) => ({
   x: 50 + 35 * Math.sin(index * Math.PI / 4),
   y: 50 - 35 * Math.cos(index * Math.PI / 4),
 }));
+
+function PaintWheelDot({ style, label, color, ready, correctColor, done, onWrong, onFill }: {
+  style: StyleProp<ViewStyle>; label: string; color: string; ready: boolean; correctColor: boolean;
+  done: boolean; onWrong: () => void; onFill: () => void;
+}) {
+  const touch = useDrawingScrollLock(ready && !done);
+  const size = useRef(1);
+  const previous = useRef<{ x: number; y: number } | null>(null);
+  const traveled = useRef(0);
+  const [ink, setInk] = useState('');
+  function resume(event: GestureResponderEvent) {
+    if (!correctColor) { onWrong(); return; }
+    const { locationX: x, locationY: y } = event.nativeEvent;
+    previous.current = { x, y };
+    traveled.current = 0;
+    setInk(`M ${x} ${y}`);
+  }
+  function paint(event: GestureResponderEvent) {
+    const from = previous.current;
+    if (!from || done) return;
+    const { locationX: x, locationY: y } = event.nativeEvent;
+    const radius = size.current / 2;
+    if (Math.hypot(x - radius, y - radius) > radius - 2) return;
+    traveled.current += Math.hypot(x - from.x, y - from.y);
+    previous.current = { x, y };
+    setInk(path => `${path} L ${x} ${y}`);
+    if (traveled.current >= size.current * .8) {
+      previous.current = null;
+      setInk('');
+      onFill();
+    }
+  }
+  function lift() { previous.current = null; setInk(''); }
+  return <View style={[style, { overflow: 'hidden' }]} onLayout={event => { size.current = event.nativeEvent.layout.width; }}>
+    <DrawingGestureSurface enabled={ready && !done}>
+      <View style={[StyleSheet.absoluteFill, { touchAction: ready && !done ? 'none' : 'auto' } as ViewStyle]}
+        {...touch} accessible accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled: !ready || done }}
+        accessibilityActions={ready && !done ? [{ name: 'activate' }] : []}
+        onAccessibilityAction={() => correctColor ? onFill() : onWrong()}
+        onStartShouldSetResponder={() => ready && !done} onResponderTerminationRequest={() => false}
+        onResponderGrant={resume} onResponderMove={paint} onResponderRelease={event => { paint(event); lift(); }}
+        onResponderTerminate={() => { lift(); touch.onTouchCancel(); }}>
+        {!!ink && <Svg width="100%" height="100%" pointerEvents="none" accessible={false}>
+          <Path d={ink} fill="none" stroke={color} strokeWidth={8} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>}
+      </View>
+    </DrawingGestureSurface>
+  </View>;
+}
 
 export function ColorWheelPractice({ part, disabled, onCorrect }: BoardProps<'color-wheel'>) {
   const styles = useResponsiveTextStyles(sheet);
@@ -37,8 +87,10 @@ export function ColorWheelPractice({ part, disabled, onCorrect }: BoardProps<'co
             const show = wheel === 0 || (wheel === 1 ? part.hints.includes(index) : filled.includes(index));
             const spot = [styles.wheelDot, { left: `${x - 10}%` as const, top: `${y - 10}%` as const, backgroundColor: show ? tone.color : '#FFFFFF' }];
             return wheel === 2
-              ? <Pressable key={index} accessibilityRole="button" accessibilityLabel={`${index + 1}번째 원${show ? ', ' + tone.text : ''}`}
-                disabled={disabled || done || filled.includes(index)} onPress={() => fill(index)} style={[spot, wrong === index && styles.wrong]} />
+              ? <PaintWheelDot key={index} label={`${index + 1}번째 원${show ? ', ' + tone.text : ''}`}
+                color={color === null ? '#FFFFFF' : part.palette[color].color!} ready={color !== null && !disabled && !done}
+                done={show} correctColor={color === part.codes[index]} onWrong={() => setWrong(index)}
+                onFill={() => fill(index)} style={[spot, wrong === index && styles.wrong]} />
               : <View key={index} accessible accessibilityLabel={`${index + 1}번째 원${show ? ', ' + tone.text : ''}`} style={spot} />;
           })}
         </View>
@@ -51,49 +103,8 @@ export function ColorWheelPractice({ part, disabled, onCorrect }: BoardProps<'co
     </Pressable>)}</View>
     <Text accessibilityLiveRegion="polite" style={[styles.label, wrong !== null && styles.error]}>
       {done ? '정답이에요! 원을 모두 칠했어요.' : wrong !== null ? '예시와 색이 달라요. 같은 위치를 다시 보세요.' :
-        color === null ? '먼저 사용할 색을 골라보세요.' : `${filled.length} / 8개 칠했어요`}
+        color === null ? '먼저 사용할 색을 골라보세요.' : `원을 문질러 색칠해 보세요. ${filled.length} / 8개`}
     </Text>
-  </View>;
-}
-
-const yutOptions = ['도', '개', '걸', '윷', '모'];
-const perimeter = [
-  ...Array.from({ length: 6 }, (_, offset) => [5 - offset, 5]),
-  ...Array.from({ length: 5 }, (_, offset) => [0, 4 - offset]),
-  ...Array.from({ length: 5 }, (_, offset) => [1 + offset, 0]),
-  ...Array.from({ length: 4 }, (_, offset) => [5, 1 + offset]),
-];
-
-export function YutBoardPractice({ part, disabled, onCorrect }: BoardProps<'yut-board'>) {
-  const styles = useResponsiveTextStyles(sheet);
-  const [guess, setGuess] = useState('');
-  const [target, setTarget] = useState<number | null>(null);
-  const solved = guess === part.result;
-  const destination = (part.start + part.spaces) % perimeter.length;
-  const done = target === destination;
-  useQuestionDetail(solved ? `${part.black ? '검은' : '흰'} 말을 ${part.spaces}칸 옮겨보세요.` : '윷 네 개를 보고 알맞은 이름을 골라보세요.', solved ? 1 : 0);
-  return <View style={styles.panel}>
-    <View style={styles.row}>{part.sticks.map((flat, index) => <View key={index} accessible accessibilityLabel={flat ? '평평한 쪽' : '둥근 쪽'}
-      style={[styles.stick, flat && styles.flat]}><Text style={styles.wood}>{flat ? '' : '×'}</Text></View>)}</View>
-    {!solved ? <View style={styles.row}>{yutOptions.map(label => <Pressable key={label} accessibilityRole="button" disabled={disabled}
-      onPress={() => { setGuess(label); if (label === part.result) void playSound('correct'); }} style={[styles.button, guess === label && styles.wrong]}>
-      <Text style={styles.label}>{label}</Text>
-    </Pressable>)}</View> : <Text style={styles.label}>{part.result} · {part.spaces}칸 이동</Text>}
-    <View style={styles.yutBoard}>
-      {perimeter.map(([x, y], index) => {
-        const horse = index === (done ? destination : part.start);
-        return <Pressable key={index} accessibilityRole="button" accessibilityLabel={horse ? `${index + 1}번 칸, 말` : `${index + 1}번 칸`}
-          disabled={disabled || !solved || done} onPress={() => { setTarget(index); if (index === destination) onCorrect(); }}
-          style={[styles.yutCell, { left: `${4 + x * 16}%` as const, top: `${4 + y * 16}%` as const },
-            horse && (part.black ? styles.blackHorse : styles.whiteHorse), target === index && !done && styles.wrong]}>
-          <Text style={[styles.yutNumber, horse && part.black && { color: '#FFFFFF' }]}>{index + 1}</Text>
-        </Pressable>;
-      })}
-      <Text pointerEvents="none" style={styles.yutDirection}>1 → 2 → 3 …</Text>
-    </View>
-    <Text accessibilityLiveRegion="polite" style={styles.label}>{done ? '정답이에요! 말을 옮겼어요.' :
-      solved ? (target === null ? `${part.start + 1}번 칸에서 숫자가 커지는 방향으로 ${part.spaces}칸 움직여 보세요.` : '이동한 칸 수를 다시 세어 보세요.') :
-        guess ? '윷의 평평한 쪽이 몇 개인지 다시 세어 보세요.' : '윷 네 개의 모양을 살펴보세요.'}</Text>
   </View>;
 }
 
@@ -103,21 +114,12 @@ const sheet = StyleSheet.create({
   label: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: colors.ink, textAlign: 'center' },
   error: { color: '#AC3D33' },
   wheelGroup: { flex: 1, minWidth: 115, maxWidth: 200, gap: 6 },
-  answerWheel: { minWidth: 195, maxWidth: 230 },
-  wheel: { width: '100%', aspectRatio: 1, position: 'relative', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#9BAB92', borderRadius: 100 },
+  answerWheel: { minWidth: 220, maxWidth: 260 },
+  wheel: { width: '100%', aspectRatio: 1, position: 'relative', backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#9BAB92', borderRadius: 999 },
   wheelDot: { position: 'absolute', width: '20%', height: '20%', borderRadius: 25, borderWidth: 2, borderColor: '#5C6A58' },
   button: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 12, padding: 9, minHeight: 50,
     minWidth: 52, justifyContent: 'center', borderColor: '#A4B59B', borderWidth: 2, backgroundColor: '#FFFFFF' },
   selected: { borderColor: '#926C23', backgroundColor: '#FFF0BB' },
   wrong: { borderColor: '#C64036', borderWidth: 3 },
   swatch: { width: 21, height: 21, borderRadius: 11 },
-  stick: { width: 33, height: 70, alignItems: 'center', justifyContent: 'center', backgroundColor: '#BE9462', borderWidth: 2, borderColor: '#805B36', borderRadius: 11 },
-  flat: { backgroundColor: '#F9DAB0' },
-  wood: { fontSize: 25, color: '#694423' },
-  yutBoard: { width: '100%', maxWidth: 390, aspectRatio: 1, position: 'relative', borderWidth: 2, borderColor: '#C1A781', borderRadius: 16, backgroundColor: '#FFF7E4' },
-  yutCell: { position: 'absolute', width: '13%', height: '13%', borderRadius: 30, borderWidth: 2, borderColor: '#8A9C73', backgroundColor: '#DCEACC', alignItems: 'center', justifyContent: 'center' },
-  whiteHorse: { backgroundColor: '#FFFFFF', borderColor: '#4D6543', borderWidth: 3 },
-  blackHorse: { backgroundColor: '#364238', borderColor: '#263129', borderWidth: 3 },
-  yutNumber: { fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
-  yutDirection: { position: 'absolute', alignSelf: 'center', top: '44%', fontFamily: fonts.bold, fontSize: 18, color: '#735D3F' },
 });

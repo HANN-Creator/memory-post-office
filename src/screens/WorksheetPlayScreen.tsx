@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { useAppLayout, useResponsiveTextStyles } from '../layout';
@@ -10,10 +11,11 @@ import { QuestionDetailContext } from '../components/QuestionAudio';
 import { WorksheetActivity, worksheetActivityLabel, worksheetDomainLabel } from '../components/WorksheetActivity';
 import { worksheetFor } from '../data/worksheetCatalog';
 import { worksheetStarterParts } from '../data/practiceRounds';
-import { questionProgress } from '../data/practiceSequence';
+import { executionWorksheetCounts, isContinuousWorksheet, nextPracticePartLabel, nextQuestionDelayMs, questionProgress, recallWorksheetCounts, spatialWorksheetCounts } from '../data/practiceSequence';
 import type { ActivityStackScreenProps } from '../navigation/types';
 import { authErrorMessage } from '../services/auth';
 import { dataService } from '../services/data';
+import { recordOriginal } from '../services/practiceProgress';
 import { useSession } from '../services/session';
 import { colors, fonts } from '../theme';
 
@@ -40,7 +42,8 @@ const outcomes: Record<string, { count?: number; summary: string; progressHint?:
 export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenProps<'WorksheetPlay'>) {
   const { tablet } = useAppLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
-  const foundWorksheet = worksheetFor(route.params.id);
+  const worksheet = worksheetFor(route.params.id);
+  const focused = useIsFocused();
   const session = useSession();
   const saving = useRef(false);
   const request = useRef<{ id: string; exerciseId: string; answer: string } | null>(null);
@@ -54,26 +57,37 @@ export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenPr
   const handleResponseChange = useCallback((value: string) => setResponse(value), []);
   const handlePageChange = useCallback(() => setPageChangeCount(count => count + 1), []);
   const handleStarterCorrect = useCallback(() => setStarterCorrect(true), []);
+  const nextStarterPart = useCallback(() => {
+    setStarterCorrect(false);
+    setStarterStep(step => step + 1);
+  }, []);
   const worksheetId = route.params.id;
   const handleQuestionDetail = useCallback((text: string, page?: number) => setQuestionDetail({ worksheetId, text, page }), [worksheetId]);
 
-  if (!foundWorksheet) return <DetailLayout title="활동을 찾을 수 없어요" onBack={() => navigation.goBack()}>
-    <PrimaryButton title="인지활동으로" onPress={() => navigation.popTo('Activities')} />
-  </DetailLayout>;
-  const worksheet = foundWorksheet;
-  const starterParts = worksheetStarterParts(worksheet.sourceNumber);
+  const continuous = !!worksheet && isContinuousWorksheet(worksheet.sourceNumber);
+  const source = worksheet?.sourceNumber;
+  const starterParts = useMemo(() => source ? worksheetStarterParts(source) : undefined, [source]);
   const lastStarterPart = !!starterParts && starterStep === starterParts.length - 1;
-  const detail = questionDetail?.worksheetId === worksheet.id ? questionDetail : undefined;
-  const audio = detail?.text || worksheet.instruction;
-  const answer = starterParts
-    ? lastStarterPart && starterCorrect ? JSON.stringify({ answers: starterParts.map(part => part.answer), picks: [], drawn: false }) : ''
-    : response.trim();
+  const detail = questionDetail?.worksheetId === worksheetId ? questionDetail : undefined;
+  let answer = response.trim();
+  if (starterParts && lastStarterPart && starterCorrect) {
+    const correct = source && (spatialWorksheetCounts[source] ?? executionWorksheetCounts[source] ?? recallWorksheetCounts[source]);
+    if (correct) {
+      answer = JSON.stringify({ correct });
+    } else {
+      const answers = starterParts.flatMap(part => part.kind === 'language-group'
+        ? part.questions.flatMap(question => question.kind === 'word-choices'
+          ? question.segments.flatMap(segment => typeof segment === 'string' ? [] : [segment.answer])
+          : [question.answer])
+        : 'answer' in part ? [part.answer] : []);
+      answer = JSON.stringify({ answers, picks: [], drawn: false });
+    }
+  }
   const ready = !!answer;
-  const interaction = worksheetActivityLabel(worksheet);
-  const outcome = outcomes[worksheet.id];
+  const outcome = outcomes[worksheetId];
 
-  async function finishActivity() {
-    if (!ready || saving.current) return;
+  const finishActivity = useCallback(async () => {
+    if (!worksheet || !answer || saving.current || !navigation.isFocused()) return;
     saving.current = true;
     Keyboard.dismiss();
     setBusy(true);
@@ -85,7 +99,12 @@ export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenPr
         }
         await dataService.submitExercise(request.current.id, worksheet.id, answer);
       }
-      if (navigation.isFocused()) navigation.replace('ActivityComplete', {
+      if (continuous) {
+        await recordOriginal(session?.user.id ?? 'local', worksheet.id, worksheet.activityId);
+        if (navigation.isFocused()) navigation.replace('DailyPractice', {
+          id: worksheet.id, checkpoint: 0, originalFinishedThisSession: true,
+        });
+      } else if (navigation.isFocused()) navigation.replace('ActivityComplete', {
         activityId: worksheet.activityId,
         count: outcome?.count ?? 0,
         correct: outcome?.count ?? 0,
@@ -101,19 +120,36 @@ export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenPr
       saving.current = false;
       setBusy(false);
     }
-  }
+  }, [answer, continuous, navigation, outcome, session, worksheet]);
+
+  useEffect(() => {
+    if (!continuous || !ready || !focused || notice) return;
+    const timer = setTimeout(() => void finishActivity(), nextQuestionDelayMs);
+    return () => clearTimeout(timer);
+  }, [continuous, finishActivity, focused, notice, ready]);
+  useEffect(() => {
+    if (source !== '79' || !focused || !starterCorrect || lastStarterPart) return;
+    const timer = setTimeout(nextStarterPart, 1400);
+    return () => clearTimeout(timer);
+  }, [focused, lastStarterPart, nextStarterPart, source, starterCorrect]);
+
+  if (!worksheet) return <DetailLayout title="활동을 찾을 수 없어요" onBack={() => navigation.goBack()}>
+    <PrimaryButton title="인지활동으로" onPress={() => navigation.popTo('Activities')} />
+  </DetailLayout>;
+  const audio = detail?.text || worksheet.instruction;
+  const interaction = worksheetActivityLabel(worksheet);
+  const showFinishAction = !continuous || (ready && (busy || !!notice));
+  const finishTitle = continuous ? '다음 문제 풀기' : '활동 마치기';
 
   if (starterParts) return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <PracticeQuestion track={{ id: worksheet.id, source: worksheet.sourceNumber, domain: worksheet.activityId, title: worksheet.title }}
-      part={starterParts[starterStep]} number={0} displayedNumber={1} step={starterStep} disabled={busy} onBack={navigation.goBack} onCorrect={handleStarterCorrect}>
+      part={starterParts[starterStep]} number={0} displayedNumber={1} step={starterStep} partCount={starterParts.length}
+      disabled={busy} onBack={navigation.goBack} onCorrect={handleStarterCorrect}>
       <View style={styles.starterActions}>
         <ServiceNotice message={notice} />
         {starterCorrect && (lastStarterPart
-          ? <PrimaryButton title="활동 마치기" busy={busy} onPress={() => void finishActivity()} />
-          : <PrimaryButton title="다음 칸 풀기" onPress={() => {
-            setStarterCorrect(false);
-            setStarterStep(step => step + 1);
-          }} />)}
+          ? showFinishAction && <PrimaryButton title={finishTitle} busy={busy} onPress={() => void finishActivity()} />
+          : source !== '79' && <PrimaryButton title={nextPracticePartLabel(worksheet.sourceNumber, worksheet.activityId)} onPress={nextStarterPart} />)}
       </View>
     </PracticeQuestion>
   </KeyboardAvoidingView>;
@@ -129,13 +165,13 @@ export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenPr
       <QuestionDetailContext.Provider value={handleQuestionDetail}>
         <WorksheetActivity worksheet={worksheet} disabled={busy} onResponseChange={handleResponseChange} onPageChange={handlePageChange} />
       </QuestionDetailContext.Provider>
-      <Text style={styles.recordNote}>{session ? '활동을 마치면 내 기록에 저장돼요.' : '지금은 미리보기예요. 로그인하면 활동 기록을 남길 수 있어요.'}</Text>
+      {!continuous && <Text style={styles.recordNote}>{session ? '활동을 마치면 내 기록에 저장돼요.' : '지금은 미리보기예요. 로그인하면 활동 기록을 남길 수 있어요.'}</Text>}
     </DetailLayout>
-    <View style={styles.footer}>
+    {showFinishAction && <View style={styles.footer}>
       <ServiceNotice message={notice} />
-      <PrimaryButton title={!ready && outcome?.progressHint ? outcome.progressHint : '활동 마치기'} disabled={!ready} busy={busy}
+      <PrimaryButton title={!ready && outcome?.progressHint ? outcome.progressHint : finishTitle} disabled={!ready} busy={busy}
         onPress={() => void finishActivity()} />
-    </View>
+    </View>}
   </KeyboardAvoidingView>;
 }
 

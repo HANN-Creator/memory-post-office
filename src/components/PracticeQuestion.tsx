@@ -1,23 +1,30 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import { activities } from '../data/activities';
 import type { PracticePart } from '../data/practiceRounds';
 import { questionProgress, type PracticeTrack } from '../data/practiceSequence';
+import { questionSpeech } from '../data/questionSpeech';
 import { DetailLayout } from './DetailLayout';
 import { PracticeBoard } from './PracticeBoard';
 import { QuestionDetailContext } from './QuestionAudio';
+import { useResponsiveTextStyles } from '../layout';
+import { colors, fonts } from '../theme';
+import { worksheetFor } from '../data/worksheetCatalog';
 
-export function PracticeQuestion({ track, part, number, displayedNumber, step, onBack, onCorrect, controls, children, disabled = false }: {
+export function PracticeQuestion({ track, part, number, displayedNumber, step, partCount = 1, onBack, onCorrect, controls, children, disabled = false }: {
   track: PracticeTrack;
   part: PracticePart;
   number: number;
   displayedNumber: number;
   step: number;
+  partCount?: number;
   onBack: () => void;
   onCorrect: () => void;
   disabled?: boolean;
   controls?: ReactNode;
   children?: ReactNode;
 }) {
+  const styles = useResponsiveTextStyles(sheet);
   const partKey = `${number}:${step}`;
   const pageKey = number * 1024 + step * 64;
   const [focusedQuestion, setFocusedQuestion] = useState<{ key: string; text: string } | null>(null);
@@ -30,19 +37,43 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, o
   const currentFocus = focusedQuestion?.key === partKey ? focusedQuestion.text : '';
   const domain = activities.find(item => item.id === track.domain)?.domain;
   const fraction = questionProgress(displayedNumber);
-  let audio = part.prompt;
+  const prompt = part.kind === 'spatial-original' ? worksheetFor(track.id)?.instruction ?? '' : part.prompt;
+  let audio = prompt;
   if (part.kind === 'weather-table') audio = currentFocus || part.questions[0].prompt;
+  if (part.kind === 'recall-choice') audio = part.spokenPrompt ?? prompt;
+  if (part.kind === 'yut-board') audio = '윷 네 개를 보고 알맞은 이름을 골라보세요.';
   if (part.kind === 'pick' && part.clues) {
     audio = [...part.clues.flat(), part.prompt.replace('읽고', '듣고')].join(' ');
   }
+  if (part.kind === 'pick' && part.syllables) {
+    audio = questionSpeech(part.prompt, ...part.syllables.map((letters, index) => `${index === 0 ? '첫 글자' : '둘째 글자'}는 ${letters}`));
+  }
+  if (part.kind === 'language-group') {
+    const details = part.questions.map((question, index) => {
+      const order = index === 0 ? '첫 번째' : '두 번째';
+      if (question.kind === 'word-choices') {
+        const sentence = question.segments.map(segment => typeof segment === 'string' ? segment : ' 빈칸 ').join('');
+        return `${order}, ${sentence}`;
+      }
+      if (question.syllables) return `${order}, 첫 글자 ${question.syllables[0]}, 둘째 글자 ${question.syllables[1]}`;
+      return question.caption ? `${order}, ${question.caption}` : undefined;
+    });
+    audio = questionSpeech(part.prompt, ...details);
+  }
 
   return <DetailLayout title={track.title} badge={domain ? `${domain} · ${fraction}` : fraction}
-    description={part.prompt} questionAudio={currentDetail?.text ?? audio} questionPage={pageKey + (currentDetail?.page ?? 0)}
-    questionResetKey={disabled ? 'saving' : null} onBack={onBack} scrollToTopKey={pageKey}>
+    description={prompt} questionAudio={currentDetail?.text ?? audio} questionPage={pageKey + (currentDetail?.page ?? 0)}
+    questionResetKey={disabled ? 'saving' : null} onBack={onBack} scrollToTopKey={pageKey + (track.domain === 'spatial' ? currentDetail?.page ?? 0 : 0)}>
     {controls}
+    {['spatial', 'sequence', 'reminiscence'].includes(track.domain) && partCount > 1 &&
+      <Text style={styles.progress} accessibilityLiveRegion="polite">이번 회차 · {partCount}개 중 {step + 1}번째</Text>}
     <QuestionDetailContext.Provider value={updateDetail}>
       <PracticeBoard key={partKey} part={part} source={track.source} seed={number} disabled={disabled} onQuestionChange={updateFocus} onCorrect={onCorrect} />
     </QuestionDetailContext.Provider>
     {children}
   </DetailLayout>;
 }
+
+const sheet = StyleSheet.create({
+  progress: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink, marginBottom: 12 },
+});

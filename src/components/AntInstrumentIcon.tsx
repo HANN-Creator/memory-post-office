@@ -28,5 +28,23 @@ export function AntInstrumentIcon({ kind, shadow = false, size = 92 }: { kind: n
       <Ellipse cx={69} cy={65} rx={26} ry={10} fill={shadow ? dark : '#F5E6C5'} stroke={dark} strokeWidth={3} />
       <Path d="M43 55 L84 44" stroke={dark} strokeWidth={4} />
     </>}
+    {kind === 4 && <>
+      <Path d="M57 76Q39 63 44 55Q51 47 59 54Q61 40 73 40Q84 41 84 52L97 34L104 39L84 66Q86 79 72 85Q62 87 57 76Z"
+        fill={metal} stroke={dark} strokeWidth={3} />
+      <Circle cx={69} cy={65} r={5} fill={dark} />
+    </>}
+    {kind === 5 && <>
+      <Path d="M40 60L91 39L96 46L45 70Z" fill={metal} stroke={dark} strokeWidth={3} />
+      {[0, 1, 2].map(i => <Circle key={i} cx={62 + i * 8} cy={59 - i * 3} r={2} fill={dark} />)}
+    </>}
+    {kind === 6 && <>
+      <Path d="M58 73L57 57L73 44L88 45L100 60L95 77L79 88Z" fill={metal} stroke={dark} strokeWidth={4} />
+      <Circle cx={79} cy={65} r={12} fill={body} stroke={dark} strokeWidth={3} />
+    </>}
+    {kind === 7 && <>
+      <Path d="M70 83V32L95 20V71M70 35L95 25M70 37L95 70M70 47L95 70"
+        fill="none" stroke={dark} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M69 84H100" stroke={metal} strokeWidth={8} strokeLinecap="round" />
+    </>}
   </Svg>;
 }

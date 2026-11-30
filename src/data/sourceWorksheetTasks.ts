@@ -25,46 +25,17 @@ export type SourceWorksheetTask = {
 const between = (pairs: readonly [number, number][]): WorksheetField[] =>
   pairs.map(([left, right]) => ({ prompt: `${left}와 ${right} 사이의 수`, answer: String(left + 1), numeric: true }));
 
-const wordChain = (start: string): SourceWorksheetTask => ({
-  intro: `${start}의 마지막 글자로 시작하는 낱말을 차례대로 다섯 개 이어 적어보세요.`,
-  fields: Array.from({ length: 5 }, (_, index) => ({ prompt: `${index + 1}번째 낱말` })),
-  showArt: false,
-});
-
 export const sourceWorksheetTasks: Record<string, SourceWorksheetTask> = {
   // 언어능력 — 원본의 그림, 보기, 빈칸 수를 그대로 문제 구조로 옮겼다.
-  '13': wordChain('김치'),
   '14': { intro: '아래 글자들만 이용해 두 글자 낱말을 다섯 개 만들어 보세요.', bank: ['실', '과', '의', '룰', '회', '무', '사', '장'], fields: Array.from({ length: 5 }, (_, index) => ({ prompt: `${index + 1}번째 낱말` })), showArt: false },
   '26': literatureQuestion(1),
-  '41': wordChain('비빔밥'),
   '46': { intro: '시작점의 ‘보’에서 출발해 문장이 되는 글자를 차례대로 선으로 이으세요.', drawing: true },
   '57': { intro: '음식 그림을 보고 빠진 한 글자를 채워보세요.', fields: [
     { prompt: '보 □', answer: '쌈' }, { prompt: '□ 두', answer: '만' },
     { prompt: '짜 장 □', answer: '면' },
   ] },
-  '60': { intro: '자음과 모음을 합쳐 글자를 만든 뒤 두 글자 낱말을 써보세요.', fields: [
-    { prompt: 'ㄱ + ㅡ, ㄴ + ㅔ', answer: '그네' }, { prompt: 'ㅈ + ㅏ, ㄷ + ㅜ', answer: '자두' },
-    { prompt: 'ㅇ + ㅜ, ㅈ + ㅜ', answer: '우주' }, { prompt: 'ㅈ + ㅗ, ㄱ + ㅐ', answer: '조개' },
-    { prompt: 'ㄹ + ㅗ, ㅂ + ㅗ + ㅅ', answer: '로봇' }, { prompt: 'ㄸ + ㅏ + ㄹ, ㄱ + ㅣ', answer: '딸기' },
-  ], showArt: false },
-  '61': wordChain('거북이'),
   '68': { intro: '그림 네 가지가 가리키는 나라를 적어보세요.', fields: [{ prompt: '연상되는 나라', answer: '한국', alternatives: ['대한민국', '남한'] }], gallery: true },
-  '72': { intro: '그림의 음식 이름에서 빠진 한 글자를 채워보세요.', fields: [
-    { prompt: '소 □', answer: '주' }, { prompt: '□ 밥', answer: '김' },
-    { prompt: '김 □', answer: '치' },
-  ] },
   '82': { intro: '그림에서 알맞은 이름까지 선으로 이어보세요.', showArt: false },
-  '90': { intro: '그림의 행동에 맞는 말을 보기에서 골라 적어보세요.', bank: ['색칠하기', '물레질', '뜨개질', '구슬꿰기', '붙이기'], fields: [
-    { prompt: '1. 물레로 그릇을 만드는 행동', answer: '물레질' },
-    { prompt: '2. 실에 구슬을 끼우는 행동', answer: '구슬꿰기' },
-  ] },
-  '92': { intro: '아홉 그림의 첫소리를 보고 그림 이름을 적어보세요.', fields: [
-    { prompt: '1. ㄱㅂㅇ', answer: '거북이' }, { prompt: '2. ㅇㄷ', answer: '앵두' },
-    { prompt: '3. ㅊㅇ', answer: '참외' }, { prompt: '4. ㄱㅅㄷㅊ', answer: '고슴도치' },
-    { prompt: '5. ㅇㅅㅇ', answer: '원숭이' }, { prompt: '6. ㅅㅇ', answer: '상어' },
-    { prompt: '7. ㅇㅁㅅ', answer: '앵무새' }, { prompt: '8. ㅂㅈ', answer: '박쥐' },
-    { prompt: '9. ㄱㄱㅇㅇ', answer: '고양이' },
-  ] },
 
   // 회상활동과 기억력
   '12': { fields: [

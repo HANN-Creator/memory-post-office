@@ -1,7 +1,16 @@
-import { actions, animals, countries, food, fruit, oldThings, singers, stories, type PictureWord } from './practiceVocabulary';
+import { animals, countries, food, fruit, oldThings, type PictureWord } from './practiceVocabulary';
+import { recallParts, type RecallChoice, type WeatherRound, type YutRound } from './recallPractice';
 import { kitchenRiddle, type KitchenClue } from './kitchenClues';
 import { literatureInstruction, literatureQuestion } from './literatureClues';
 import { foodWordRound, proverbRound, type WordChoiceRound } from './wordChoiceRounds';
+import { syllableWordInstruction, syllableWords } from './syllableWords';
+import { countryInstruction, countryRiddle } from './countryRiddles';
+import { ingredientMatchInstruction, ingredientPictures, originalIngredientMatch, type IngredientMatch } from './ingredientMatching';
+import { actionInstruction, actionSceneGroups } from './actionScenes';
+import { initialSoundInstruction, initialSoundOriginals, initialSoundExtras } from './initialSoundWords';
+import wordChoiceIconData from './wordChoiceIcons.json';
+import countryIconData from './countryHintIcons.json';
+import initialSoundIconData from './initialSoundIcons.json';
 import { attentionFruitLabels, type AttentionFruit } from './attentionFruit';
 import { originalAdditionProblems, type AdditionProblem } from './addition';
 import { gostopPracticeGroups } from './gostopScore';
@@ -12,7 +21,11 @@ import { colorWordGridRound, type ColorWordTile } from './colorWordGrid';
 import { dotPractice, mazePractice, scenePractice, shapeDifferencePractice, treePractice, wordMazePractice,
   type BoardPoint, type SceneVariant, type ShapePair, type TreeRow, type WallMaze, type WordMaze } from './illustratedPractice';
 import { isNumberWorksheet, numberWorksheet, type NumberWorksheet } from './numberPractice';
-import { practiceCount } from './practiceSequence';
+import { executionWorksheetCounts, isGroupedLanguageWorksheet, practiceCount, spatialWorksheetCounts } from './practiceSequence';
+import { executionFoodRound, type ExecutionFood } from './executionFood';
+import { flowerShadowQuestions } from './flowerShadow';
+import { extraSpatialFlags, generatedShapePuzzle, originalSpatialFlags, originalWheels, orthogonalTraces, spatialSigns, spatialTrace, wheelColors,
+  type GridPoint } from './spatialPractice';
 
 export { memoryPracticeId, practiceCount } from './practiceSequence';
 export const practiceLevel = (number: number) => number <= 50 ? 1 : number <= 75 ? 2 : 3;
@@ -23,12 +36,20 @@ type Illustration =
   | { kind: 'gostop'; cards: readonly number[] }
   | { kind: 'atlas'; source: string; index: number }
   | { kind: 'sign'; index: number }
+  | { kind: 'food-plate'; art: ExecutionFood['art'] }
+  | { kind: 'garden-picture'; index: number }
   | { kind: 'juice' };
-export type Tile = { text: string; symbol?: string; color?: string; count?: number; shape?: number[][]; illustration?: Illustration };
-export type Pick = { kind: 'pick' | 'memory' | 'difference' | 'colors'; prompt: string; caption?: string; display?: Tile[]; options: Tile[]; answer: string; alternatives?: readonly string[]; letterBank?: string[]; positions?: number[]; countingFruit?: AttentionFruit; clues?: readonly KitchenClue[] };
-export type Line = { kind: 'trace' | 'maze' | 'clock' | 'connect'; prompt: string; paths: Point[][]; targets?: Tile[][]; hour?: number; minute?: number };
+export type Tile = {
+  text: string; symbol?: string; color?: string; count?: number; shape?: number[][];
+  illustration?: Illustration; pipeGap?: Point; pipeWorksheetPanel?: number;
+};
+export type Pick = { kind: 'pick' | 'memory' | 'difference' | 'colors'; prompt: string; caption?: string; display?: Tile[]; options: Tile[]; answer: string; alternatives?: readonly string[]; letterBank?: string[]; positions?: number[]; countingFruit?: AttentionFruit; clues?: readonly KitchenClue[]; syllables?: readonly string[]; correctDetail?: string };
+export type Line = {
+  kind: 'trace' | 'maze' | 'clock' | 'connect'; prompt: string; paths: Point[][]; targets?: Tile[][];
+  hour?: number; minute?: number; dotGrid?: { columns: number; rows: number; showEnds?: boolean };
+};
 export type Match = { kind: 'match'; prompt: string; pairs: [Tile, Tile][] };
-export type Sudoku = { kind: 'sudoku'; prompt: string; symbols: Tile[]; result: number[]; blanks: number[] };
+export type Sudoku = { kind: 'sudoku'; prompt: string; symbols: Tile[]; result: number[]; blanks: number[]; boxes?: boolean };
 type Addition = { kind: 'addition'; prompt: string; problems: readonly AdditionProblem[] };
 export type FruitEquationMatch = {
   kind: 'fruit-equations';
@@ -42,12 +63,10 @@ export type FruitCountRound = {
   rows: AttentionFruit[][];
   answers: Record<AttentionFruit, number>;
 };
-export type WeatherRound = {
-  kind: 'weather-table'; prompt: string; month: number;
-  forecast: readonly { day: string; label: string; icon: 'partly' | 'sunny' | 'rainy' }[];
-  questions: readonly { prompt: string; answer: string }[];
-};
 type LiteratureRound = { kind: 'literature'; prompt: string; task: ReturnType<typeof literatureQuestion> };
+type CountryRound = { kind: 'country'; prompt: string; country: ReturnType<typeof countryRiddle>; original: boolean };
+type IngredientRound = { kind: 'ingredient-match'; prompt: string; round: IngredientMatch };
+export type LanguageGroup = { kind: 'language-group'; prompt: string; questions: readonly (Pick | WordChoiceRound)[] };
 export type FlowerRound = { kind: 'flower-shadow'; prompt: string; flowerKind: number; shadowKinds: readonly number[]; correctIndex: number; choiceColor: string };
 export type ShapeConnectRound = { kind: 'shape-connect'; prompt: string; puzzle: ShapePuzzle };
 export type NumberColorGridRound = { kind: 'number-color-grid'; prompt: string; grids: number[][] };
@@ -55,16 +74,17 @@ export type ColorWordGridRound = { kind: 'color-word-grid'; prompt: string; rows
 type IllustratedRound = { prompt: string } & (
   | { kind: 'wall-maze'; puzzles: WallMaze[] }
   | { kind: 'numbered-dots'; puzzles: BoardPoint[][] }
-  | { kind: 'ant-shadows'; ants: (0 | 1 | 2 | 3)[]; shadows: (0 | 1 | 2 | 3)[] }
+  | { kind: 'ant-shadows'; ants: number[]; shadows: number[] }
   | { kind: 'tree-shadows'; rows: TreeRow[] }
+  | { kind: 'dot-tracing'; routes: GridPoint[][] }
+  | { kind: 'spatial-original'; source: string }
   | { kind: 'word-maze'; puzzle: WordMaze }
   | { kind: 'shape-differences'; puzzles: ShapePair[] }
   | { kind: 'scene-differences'; variant: SceneVariant; detailIndices: number[] }
   | { kind: 'clock-reading'; clocks: { hour: number; minute: number }[] }
   | { kind: 'color-wheel'; codes: number[]; hints: number[]; palette: Tile[] }
-  | { kind: 'yut-board'; sticks: boolean[]; result: string; spaces: number; start: number; black: boolean }
 );
-export type PracticePart = Pick | Line | Match | Sudoku | Addition | FruitEquationMatch | FruitCountRound | WeatherRound | LiteratureRound | WordChoiceRound | FlowerRound | ShapeConnectRound | NumberColorGridRound | ColorWordGridRound | IllustratedRound | NumberWorksheet;
+export type PracticePart = Pick | Line | Match | Sudoku | Addition | FruitEquationMatch | FruitCountRound | RecallChoice | WeatherRound | YutRound | LiteratureRound | CountryRound | IngredientRound | WordChoiceRound | LanguageGroup | FlowerRound | ShapeConnectRound | NumberColorGridRound | ColorWordGridRound | IllustratedRound | NumberWorksheet;
 
 const blank = '□';
 const palette = ['#C4413A','#297C49','#235D9E','#8A44A1','#A56308','#137883','#A33566','#4A544B'];
@@ -72,9 +92,7 @@ const colorNames = ['빨강','초록','파랑','보라','주황','청록','분�
 const colorTile = (index: number): Tile => ({ text: colorNames[index], color: palette[index], symbol: '●' });
 const items = [...fruit, ...food, ...animals, ...oldThings];
 const clockTimes = ['정각','5분','10분','15분','20분','25분','30분','35분','40분','45분','50분','55분'];
-const signs = ['수영 금지', '촬영 금지', '흡연 금지', '주차 금지', '자전거 출입 금지'];
 const countingFruit = Object.keys(attentionFruitLabels) as AttentionFruit[];
-const yut = ['모','도','개','걸','윷'];
 const pieces = [
   [[0,0],[1,0],[0,1],[1,1]],
   [[0,0],[1,0],[2,0],[1,1]],
@@ -83,12 +101,6 @@ const pieces = [
   [[0,0],[1,0],[2,0],[3,0]],
   [[1,0],[2,0],[0,1],[1,1]],
   [[0,0],[1,0],[1,1],[2,1]],
-];
-const landmarks = [
-  ['북촌','전주','한옥'], ['성북','은평','한옥'], ['안동','순천','민속'],
-  ['통영 동피랑','부산 감천','벽화'], ['남해 독일','아산 지중해','마을'],
-  ['강릉','제주','바다'], ['경주','공주','옛 도읍'], ['양평','광주','경기도'],
-  ['춘천','원주','강원도'], ['전주','군산','전북'], ['목포','여수','전남'], ['경주','포항','경북'],
 ];
 
 export function scramble<T>(items: readonly T[], seed: number): T[] {
@@ -113,17 +125,13 @@ function uniqueSequence<T>(bank: readonly T[], index: number, length: number): T
   }
   return chosen;
 }
-function pairAt<T>(bank: readonly T[], index: number): [T, T] {
-  const first = index % bank.length;
-  const second = (first + 1 + Math.floor(index / bank.length)) % bank.length;
-  return [bank[first], bank[second]];
-}
 function fruitPicture(fruit: AttentionFruit): Tile {
   return { text: attentionFruitLabels[fruit], illustration: { kind: 'fruit', fruit } };
 }
 
 function picture([text, symbol]: PictureWord): Tile {
   const atlas: Record<string, readonly string[]> = {
+    '92': initialSoundOriginals,
     '7': ['포도', '바나나', '산딸기', '오렌지'],
     '7-extra': extraFruitIllustrations,
     '20': ['주전자'],
@@ -132,8 +140,6 @@ function picture([text, symbol]: PictureWord): Tile {
     '57': ['보쌈', '만두', '짜장면'],
     '59': ['연', '제기'],
     '72': ['소주', '김밥', '김치'],
-    '90': ['물레질', '구슬 꿰기'],
-    '92': ['거북이', '앵두', '참외', '고슴도치', '원숭이', '상어', '앵무새', '박쥐', '고양이'],
   };
   for (const [source, names] of Object.entries(atlas)) {
     const index = names.indexOf(text);
@@ -143,12 +149,13 @@ function picture([text, symbol]: PictureWord): Tile {
   return illustratedFruit ? { ...fruitPicture(illustratedFruit), symbol } : { text, symbol };
 }
 
-function illustratedMatch(prompt: string, pairs: [Tile, Tile][], seed: number): Line {
-  const order = scramble(pairs.map((_, index) => index), seed);
-  const y = (index: number) => .10 + .80 * index / (pairs.length - 1);
+function illustratedMatch(prompt: string, pairs: [Tile, Tile][], seed: number, fixedOrder?: readonly number[], inset = .10): Line {
+  const order = fixedOrder ?? scramble(pairs.map((_, index) => index), seed);
+  const targets = !fixedOrder && order.every((item, index) => item === index) ? [...order.slice(1), order[0]] : order;
+  const y = (index: number) => inset + (1 - inset * 2) * index / (pairs.length - 1);
   return { kind: 'connect', prompt,
-    targets: [pairs.map(([left]) => left), order.map(index => pairs[index][1])],
-    paths: pairs.map((_, index) => [[.20, y(index)], [.80, y(order.indexOf(index))]]),
+    targets: [pairs.map(([left]) => left), targets.map(index => pairs[index][1])],
+    paths: pairs.map((_, index) => [[.35, y(index)], [.65, y(targets.indexOf(index))]]),
   };
 }
 function label(text: string): Tile { return { text }; }
@@ -234,31 +241,93 @@ export function fruitWordParts(displayedNumber: number): Pick[] {
   return fruitWordRounds[displayedNumber - 1];
 }
 
-function hangulParts(word: string, onlyInitial = false) {
-  const initials = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
-  const vowels = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
-  const tails = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
-  return [...word].map(letter => {
-    const code = letter.charCodeAt(0) - 0xac00;
-    if (code < 0 || code >= 11172) return letter;
-    const head = initials[Math.floor(code / 588)];
-    if (onlyInitial) return head;
-    return [head, vowels[Math.floor((code % 588) / 28)], tails[code % 28]].filter(Boolean).join(' + ');
-  }).join(onlyInitial ? '' : ' · ');
+const initials = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'];
+const vowels = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'];
+const tails = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+
+function hangulParts(letter: string) {
+  const code = letter.charCodeAt(0) - 0xac00;
+  if (code < 0 || code >= 11172) return [letter];
+  return [initials[Math.floor(code / 588)], vowels[Math.floor((code % 588) / 28)], tails[code % 28]].filter(Boolean);
 }
 
+function syllableWordPart(number: number, seed: number): Pick {
+  const answer = syllableWords[(number - 1) % syllableWords.length];
+  const similar = syllableWords.filter(word => word !== answer && (word[0] === answer[0] || word[1] === answer[1]));
+  const other = syllableWords.filter(word => word !== answer && !similar.includes(word));
+  const distractors = [...scramble(similar, seed), ...scramble(other, seed + 1)].slice(0, 3);
+  return {
+    ...pick(syllableWordInstruction, answer, distractors, seed),
+    syllables: Array.from(answer, letter => hangulParts(letter).join(' + ')),
+  };
+}
+
+const actionWords = actionSceneGroups.flatMap(group => group.map(([answer]) => ({
+  answer, candidates: group.map(([word]) => word),
+})));
+
+function actionPart(number: number, seed: number): Pick {
+  const position = (number - 1) % actionWords.length;
+  const { answer, candidates } = actionWords[position];
+  const original = position < 2;
+  const scene: Tile = {
+    text: '제시 그림',
+    illustration: { kind: 'atlas', source: original ? '90' : '90-scenes', index: original ? position : position - 2 },
+  };
+  return pick(actionInstruction, answer, candidates, seed, [scene]);
+}
+
+const initialSoundWords = [...initialSoundOriginals, ...initialSoundExtras.map(([word]) => word)];
+const initialWordIcons: Record<string, number> = wordChoiceIconData.glyphs;
+const initialCountryIcons: Record<string, number> = countryIconData.glyphs;
+const initialSoundIcons: Record<string, number> = initialSoundIconData.glyphs;
+
+function initialSoundPart(position: number): Pick {
+  const word = initialSoundWords[position];
+  const extra = initialSoundExtras[position - initialSoundOriginals.length];
+  const symbol = extra?.[1];
+  let picture: Tile = { text: '제시 그림', illustration: { kind: 'atlas', source: '92', index: position } };
+  if (symbol) {
+    const source = symbol in initialWordIcons ? 'word-icons' : symbol in initialCountryIcons ? 'country-hints' : '92-word-icons';
+    const index = initialWordIcons[symbol] ?? initialCountryIcons[symbol] ?? initialSoundIcons[symbol];
+    picture = { text: '제시 그림', illustration: { kind: 'atlas', source, index } };
+  }
+  const letters = Array.from(word, letter => hangulParts(letter)[0]).join(' ');
+  return { kind: 'pick', prompt: initialSoundInstruction, answer: word, options: [], display: [picture], caption: letters };
+}
+
+function languageGroup(source: string, number: number): LanguageGroup {
+  const seed = number * 181 + Number(source) * 1821;
+  // Pair different entries from the existing banks. The two passes through the
+  // 50 proverbs use different offsets so no pair of sayings is repeated.
+  const offset = source === '31' ? (number <= 50 ? 17 : 23) : 37;
+  const paired = (number - 1 + offset) % practiceCount + 1;
+  let questions: LanguageGroup['questions'];
+  switch (source) {
+    case '31': questions = [proverbRound(number), proverbRound(paired)]; break;
+    case '35': questions = [foodWordRound(number), foodWordRound(paired)]; break;
+    case '60': questions = [syllableWordPart(number, seed), syllableWordPart(paired, seed + 17)]; break;
+    case '90': questions = [actionPart(number, seed), actionPart(paired, seed + 17)]; break;
+    case '92': questions = [initialSoundPart(number - 1), initialSoundPart(practiceCount + ((number - 1) * 37 + 23) % practiceCount)]; break;
+    default: throw new Error(`Unsupported language group: ${source}`);
+  }
+  return { kind: 'language-group', prompt: questions[0].prompt, questions };
+}
+
+const kimchiChain = ['김치', '치마', '마차', '차표', '표지', '지갑'];
 const wordChains = [
-  ['김치','치마','마차','차표','표지','지갑'], ['비빔밥','밥상','상자','자동차','차도','도장'], ['거북이','이불','불꽃','꽃병','병원','원숭이'],
+  ['책상', '상자', '자전거', '거울', '울타리', '리본'],
   ['우산','산책','책상','상어','어항','항아리'], ['나무','무지개','개구리','리본','본보기','기차'], ['연필','필통','통나무','무지개','개구리','리본'],
   ['기차','차표','표범','범인','인사','사과'], ['바다','다리','리본','본보기','기차','차도'], ['도토리','리본','본전','전구','구두','두부'],
   ['포도','도장','장갑','갑옷','옷걸이','이불'], ['가방','방울','울타리','리어카','카드','드라마'], ['주전자','자전거','거울','울음','음악','악기'],
 ];
+const wordChainChoices = [...kimchiChain, ...wordChains.flat()];
 
 function wordChainParts(chain: readonly string[], seed: number): Pick[] {
   return chain.slice(1).map((answer, position) => {
     const word = chain[position];
     const initial = word.at(-1);
-    const alternatives = [...wordChains.flat(), ...chain].filter(option => option[0] !== initial);
+    const alternatives = wordChainChoices.filter(option => option[0] !== initial);
     const sequence = chain.slice(0, position + 1).join(' → ');
     return pick(`‘${word}’의 마지막 글자로 시작하는 낱말을 골라보세요.`, answer, alternatives, seed + position, undefined, `${sequence} → □`);
   });
@@ -279,7 +348,7 @@ const openingWordPictures: readonly PictureWord[] = [
   ['사과', '🍎', '아삭한 과일'], ['만두', '🥟', '피에 속을 넣은 음식'],
   ['토끼', '🐇', '귀가 긴 동물'], ['버섯', '🍄', '갓과 자루가 있는 그림'], ['제기', '🪶', '발로 차는 전래 놀잇감'],
 ];
-const openingKimchiChain = wordChainParts(wordChains[0], 130);
+const openingKimchiChain = wordChainParts(kimchiChain, 130);
 const openingPictureWords = openingWordPictures.map((entry, index) => pictureLetterPart(entry, openingWordPictures, 140 + index));
 
 function kitchenPart(displayedNumber: number, seed: number): Pick {
@@ -287,93 +356,64 @@ function kitchenPart(displayedNumber: number, seed: number): Pick {
   return { ...pick('질문과 답을 읽고 알맞은 주방 도구를 보기에서 골라보세요.', name, candidates, seed), clues };
 }
 
-export function worksheetStarterParts(source: string): Pick[] | undefined {
+export function worksheetStarterParts(source: string): PracticePart[] | undefined {
+  const recall = recallParts(source, -1, Number(source) * 1821, scramble);
+  if (recall) return recall;
+  if (isNumberWorksheet(source)) return [numberWorksheet(source, -1, Number(source) * 1821, scramble)];
+  if (source === '42') return foodParts(-1, 42);
+  if (source === '67') return [gardenSudoku(-1, 67)];
   if (source === '7') return fruitWordParts(1);
   if (source === '13') return openingKimchiChain;
   if (source === '14') return openingPictureWords;
   if (source === '20') return [kitchenPart(1, 200)];
+  if (isGroupedLanguageWorksheet(source)) return [languageGroup(source, 1)];
+  return spatialStarterParts(source);
+}
+
+function foodParts(index: number, seed: number): [Line, Pick] {
+  const { foods, answer, rightOrder } = executionFoodRound(index, seed, scramble);
+  const artwork = (food: ExecutionFood, showName: boolean): Tile => ({
+    text: showName ? food.name : '제시 음식',
+    illustration: food.originalIndex === undefined
+      ? { kind: 'food-plate', art: food.art } : { kind: 'atlas', source: '42', index: food.originalIndex },
+  });
+  const other = foods.find(food => food !== answer)!;
+  return [
+    illustratedMatch('왼쪽 음식 그림을 보고 오른쪽 이름까지 선을 그어 이어보세요.',
+      foods.map(food => [artwork(food, false), label(food.name)]), seed + 53, rightOrder, .15),
+    { kind: 'pick', prompt: '세 음식 중 나머지 두 음식과 주재료가 다른 것을 골라보세요.', answer: answer.name,
+      options: foods.map(food => artwork(food, true)),
+      correctDetail: `정답이에요! ${answer.name}의 주재료는 ${answer.main}, 나머지 두 음식의 주재료는 ${other.main}이에요.` },
+  ];
 }
 
 function vocabularyRounds(source: string, index: number, seed: number, level: number): PracticePart[] | undefined {
-  if (['57','72','92','60','14'].includes(source)) {
+  if (source === '57' || source === '14') {
     const mealBank: PictureWord[] = [
       ['꼬치', '🍢', '꼬챙이에 재료를 끼웠어요'], ['쌀밥', '🍚', '쌀로 지었어요'], ['만두', '🥟', '피에 속을 넣어요'],
       ['보쌈', '🥬', '돼지고기를 채소와 싸 먹어요'], ['짜장면', '🍜', '춘장으로 만든 소스를 면에 비벼요'],
       ['김치', '🥬', '배추를 양념해 익혀요'],
     ];
-    const bank = source === '92' ? [...animals, ...fruit] :
-      source === '60' || source === '14' ? items.filter(entry => entry[0].length === 2) : food;
-    const examples = ['57', '72'].includes(source) ? [...mealBank, ...bank] : bank;
-    const count = source === '92' ? 9 : source === '60' ? 6 : source === '14' ? 5 : 3;
+    const bank = source === '14' ? items.filter(entry => entry[0].length === 2) : food;
+    const examples = source === '57' ? [...mealBank, ...bank] : bank;
+    const count = source === '14' ? 5 : 3;
     return uniqueSequence(examples, index, count).map((entry, part) => {
       const [word] = entry;
       const drawing = { ...picture(entry), text: '제시 그림' };
-      if (source === '92') return pick(`‘${hangulParts(word, true)}’으로 시작하는 그림 이름은 무엇일까요?`, word, examples.map(row => row[0]), seed + part, [drawing]);
       if (source === '14') return pictureLetterPart(entry, bank, seed + part);
-      if (source === '60') {
-        return pick('자음과 모음을 합치면 어떤 낱말이 될까요?', word, bank.map(row => row[0]), seed + part, undefined, hangulParts(word));
-      }
       const slot = level === 1 ? word.length - 1 : (index + part) % word.length;
       const answer = word[slot];
       return pick('그림의 이름을 완성하려면 어느 글자가 들어갈까요?', answer, examples.flatMap(row => [...row[0]]), seed + part, [drawing], word.slice(0, slot) + blank + word.slice(slot + 1));
     });
   }
-  if (['13','41','61'].includes(source)) {
-    const first = source === '13' ? 0 : source === '41' ? 1 : 2;
-    const chain = source === '13' && index === 0
-      ? ['책상', '상자', '자전거', '거울', '울타리', '리본']
-      : wordChains[(first + index) % wordChains.length];
-    return wordChainParts(chain, seed);
-  }
-  if (source === '59' || source === '90') {
-    const bank = source === '59' ? oldThings : actions;
-    return pairAt(bank, index).map(([word, symbol, clue], part) => pick(
-      `${clue}. 무엇일까요?`, word, bank.map(item => item[0]), seed + part,
-      [{ text: '제시 그림', symbol }],
-    ));
-  }
-  if (source === '43') return pairAt(stories, index).map(([caption, prompt, answer], part) => {
-    const art: Tile[] | undefined = caption === '흥부전' ? [{ text: '제시 그림', illustration: { kind: 'atlas', source: '43', index: 0 } }] : undefined;
-    return pick(prompt, answer, stories.map(row => row[2]), seed + part, art, caption);
-  });
-  if (source === '34') return uniqueSequence(singers, index, 5).map(([hint, answer], part) =>
-    pick('이 노래를 부른 가수는 누구일까요?', answer, singers.map(row => row[1]), seed + part, undefined, hint));
-  if (source === '68') return pairAt(countries, index).map(([name, symbol, hint], part) => ({
-    ...pick(`${hint}를 떠올리면 어느 나라일까요?`, name, countries.map(row => row[0]), seed + part, [{ text: '제시 국기', symbol }]),
-    alternatives: name === '대한민국' ? ['한국', '남한'] : undefined,
-  }));
-  if (source === '85') return pairAt(landmarks, index).map(([a,b,answer], part) =>
-    pick('두 장소에 공통으로 어울리는 말을 골라보세요.', answer, landmarks.map(row => row[2]), seed + part, undefined, `${a} · ${b}`));
-  if (source === '82') {
-    const ingredients = uniqueSequence([...food.slice(8), ...fruit], index, 4);
-    return [illustratedMatch('재료 그림에서 알맞은 이름까지 선을 그어보세요.',
-      ingredients.map(entry => [picture(entry), label(entry[0])]), seed)];
-  }
+  if (source === '13') return wordChainParts(wordChains[index % wordChains.length], seed);
   if (source === '46') {
     return [{ kind: 'word-maze', prompt: '이어진 딸기를 차례로 눌러 속담을 만들어 보세요.', puzzle: wordMazePractice(index + 1, seed, scramble) }];
   }
   return undefined;
 }
 
-const trackX = (x: number) => (x + 1) / 8;
-const trackY = (y: number) => (y + 1) / 6;
-const point = (x: number, y: number): Point => [trackX(x), trackY(y)];
-function trace(index: number, level: number, seed: number, ordinal = 0): Line {
-  const anchorX = index % 5;
-  const anchorY = Math.floor(index / 5) % 2;
-  const shape = (Math.floor(index / 10) + ordinal) % 5;
-  const dx = 2;
-  const dy = 1 + Math.floor(index / 10) % 2;
-  const a = point(anchorX,anchorY), b = point(anchorX+dx,anchorY), c = point(anchorX+dx,anchorY+dy), d = point(anchorX,anchorY+dy);
-  const patterns = [[a,b],[a,d],[d,point(anchorX+1,anchorY),c,d],[a,b,c,d,a],[a,c]];
-  const simple = patterns[shape];
-  const complex = uniqueSequence([a,b,c,d,point(anchorX+1,anchorY+1)],Math.floor(index/10)+seed%13,level+1);
-  return { kind: 'trace', prompt: '위의 모양을 보고 아래 점판에 같은 선을 그어보세요.', paths: [level === 1 ? simple : [...complex, ...(level === 3 ? [complex[0]] : [])]] };
-}
-function clock(index: number): Line {
-  const hour = index % 12 + 1;
-  const minuteUnit = Math.floor(index / 12);
-  const minute = (minuteUnit % 12) * 5;
+function clock(hour: number, minute: number): Line {
   const center: Point = [.5,.5];
   const hand = (position: number, length: number): Point =>
     [.5 + Math.sin(position * Math.PI * 2) * length, .5 - Math.cos(position * Math.PI * 2) * length];
@@ -389,10 +429,12 @@ function turnShape(shape: number[][], times: number) {
 }
 function shapeKey(shape: number[][]) { return shape.map(p=>p.join(':')).sort().join('|'); }
 
-function blockRound(source: string, index: number, level: number, seed: number): Pick {
-  const pieceId=index%pieces.length;
-  const original=pieces[pieceId];
-  const angle=Math.floor(index / pieces.length)%4;
+function blockRound(source: string, index: number, panel: number, seed: number): Pick {
+  const originalWorksheet = index < 0;
+  const variant = originalWorksheet ? panel : index + panel * 53;
+  const pieceId = originalWorksheet ? [1, 5][panel] : variant % pieces.length;
+  const original = pieces[pieceId];
+  const angle = originalWorksheet ? [0, 1][panel] : Math.floor(variant / pieces.length) % 4;
   const target=turnShape(original,angle);
   const rotated=source==='98';
   const alternatives=rotated ? [
@@ -404,43 +446,127 @@ function blockRound(source: string, index: number, level: number, seed: number):
   for(const candidate of alternatives) {
     const key=shapeKey(candidate);
     if(!seen.has(key)){seen.add(key);shapes.push(candidate);}
-    if(shapes.length===Math.min(5,level+2)) break;
+    if(shapes.length===5) break;
   }
-  const color=palette[(Math.floor(index/28)+pieceId)%palette.length];
-  const options=shapes.map((shape,i)=>({text:`조각 ${i+1}`,symbol:'piece',shape,color}));
-  const cavity: Tile = { text: '블록의 빈자리', symbol: 'cavity', shape: target.map(([x, y]) => [x + index % 2, y + Math.floor(index / 7) % 2]), color };
+  const color = palette[(Math.floor(variant / 7) + pieceId) % palette.length];
+  const colors = scramble(['#4185C5', '#E46157', '#F4A64F', '#75B767', '#EAB448'], seed + 51);
+  const options = scramble(shapes, seed + 3).map((shape, i) => ({
+    text: `조각 ${i + 1}`, symbol: 'piece', shape, color: colors[i],
+  }));
+  const cavity: Tile = { text: '블록의 빈자리', symbol: 'cavity',
+    shape: target.map(([x, y]) => [x + variant % 2, y + Math.floor(variant / 7) % 2]), color };
   const display: Tile[] = rotated
     ? [{ text: '돌리기 전', symbol: 'piece', shape: turnShape(original, 0), color }, cavity]
     : [cavity];
   const turns=['돌리지 않았을 때','오른쪽으로 한 번 돌렸을 때','반 바퀴 돌렸을 때','왼쪽으로 한 번 돌렸을 때'];
   const prompt = rotated ? `조각을 돌려 빈자리에 꼭 맞게 채워보세요. ${turns[angle]}의 모양을 골라주세요.` : '빈자리를 꼭 맞게 채우는 조각은 어느 것일까요?';
-  return {kind:'pick',prompt,answer:options[0].text,options:scramble(options,seed+3),display};
+  return { kind: 'pick', prompt, answer: options.find(option => shapeKey(option.shape) === shapeKey(target))!.text, options, display };
 }
 
-const pipeKinds=['━','┃','┏','┓','┗','┛'];
-const pipeDirections: Record<string,number[]> = { '━':[1,3], '┃':[0,2], '┏':[1,2], '┓':[2,3], '┗':[0,1], '┛':[0,3] };
-function pipeRound(index: number, level: number, seed: number): Pick {
-  const target=pipeKinds[index%6];
-  const cells=[[2,1],[3,2],[2,3],[1,2]];
+const pipeKinds = ['━', '┃', '┏', '┓', '┗', '┛', '╋', '┳', '┻', '┣', '┫'];
+const pipeDirections: Record<string, number[]> = {
+  '━': [1, 3], '┃': [0, 2], '┏': [1, 2], '┓': [2, 3], '┗': [0, 1], '┛': [0, 3],
+  '╋': [0, 1, 2, 3], '┳': [1, 2, 3], '┻': [0, 1, 3], '┣': [0, 1, 2], '┫': [0, 2, 3],
+};
+const pipeNames: Record<string, string> = {
+  '━': '가로 직선', '┃': '세로 직선', '┏': '오른쪽과 아래', '┓': '왼쪽과 아래', '┗': '위와 오른쪽',
+  '┛': '위와 왼쪽', '╋': '네 방향 십자', '┳': '왼쪽과 오른쪽과 아래', '┻': '왼쪽과 오른쪽과 위',
+  '┣': '위와 아래와 오른쪽', '┫': '위와 아래와 왼쪽',
+};
+function pipeRound(index: number, panel: number, seed: number): Pick {
+  const variant = Math.max(0, index) + panel * 41;
+  const target = index < 0 ? ['┓', '╋'][panel] : pipeKinds[variant % pipeKinds.length];
+  const centers: Point[] = [[2, 2], [1, 2], [3, 2], [2, 1], [2, 3], [1, 1], [3, 3], [1, 3], [3, 1]];
+  const [cx, cy] = index < 0 ? centers[0] : centers[Math.floor(variant / pipeKinds.length) % centers.length];
+  const offsets = [[0, -1], [1, 0], [0, 1], [-1, 0]];
   const exits=pipeDirections[target];
-  const board: number[][] = exits.flatMap(direction=>{
-    const [x,y]=cells[direction];
-    const [farX,farY]=[2+(x-2)*2,2+(y-2)*2];
-    return [[x,y,direction%2+1],[farX,farY,3]];
+  const board = exits.flatMap(direction => {
+    const [dx, dy] = offsets[direction];
+    const capX = cx + dx * 2, capY = cy + dy * 2;
+    return [[cx + dx, cy + dy, direction % 2 + 1],
+      ...(capX >= 0 && capX < 5 && capY >= 0 && capY < 5 ? [[capX, capY, 3]] : [])];
   });
-  const noise=Math.floor(index/6);
-  const [x,y]=[[0,0],[0,4],[4,0],[4,4],[0,1]][Math.floor(noise/4)%5];
-  if(noise>0) board.push([x,y,noise%2+1]);
-  return {kind:'pick',prompt:'두 파이프가 이어지도록 가운데 빈칸에 맞는 조각을 골라보세요.',
-    answer:target,display:[{text:'파이프 길',symbol:'pipe-board',shape:board}],
-    options:scramble([target,...scramble(pipeKinds.filter(x=>x!==target),seed).slice(0,level+2)],seed+33).map(symbol=>({text:symbol,symbol,color:'#235D72'}))};
+  if (index >= 0 && variant >= 99 && (cx !== 2 || cy !== 2)) {
+    const opposite = [4 - cx, 4 - cy];
+    if (!board.some(([x, y]) => x === opposite[0] && y === opposite[1])) board.push([...opposite, 3]);
+  }
+  const options = index < 0 ? ['╋', '┃', '┓']
+    : scramble([target, ...scramble(pipeKinds.filter(kind => kind !== target), seed).slice(0, 2)], seed + 33);
+  return { kind: 'pick', prompt: '비어 있는 칸에 들어갈 파이프 조각을 골라보세요.',
+    answer: pipeNames[target], display: [{ text: '파이프 길', symbol: 'pipe-board', shape: board, pipeGap: [cx, cy],
+      pipeWorksheetPanel: index < 0 ? panel : undefined }],
+    options: options.map(symbol => ({ text: pipeNames[symbol], symbol })) };
 }
 
-function sudokuBlanks(result: number[], count: number, seed: number) {
+function spatialFlag([text, symbol]: readonly [string, string, ...string[]]): Tile {
+  const code = Array.from(symbol, letter => String.fromCharCode(letter.codePointAt(0)! - 127397)).join('');
+  const index = initialCountryIcons[code];
+  return index === undefined ? { text, symbol } : { text, symbol, illustration: { kind: 'atlas', source: 'country-hints', index } };
+}
+
+function flagPractice(index: number, seed: number) {
+  const flags = index < 0 ? originalSpatialFlags : uniqueSequence([...countries, ...extraSpatialFlags], index, 6);
+  return illustratedMatch('같은 국기를 찾아 손가락으로 선을 그어 이어보세요.',
+    flags.map(flag => [spatialFlag(flag), spatialFlag(flag)]), seed, index < 0 ? [2, 5, 0, 3, 1, 4] : undefined);
+}
+
+function juicePractice(index: number, seed: number) {
+  const groups = [
+    ['보라색', '#84579C', [2]], ['분홍색', '#D65975', [3, 7]], ['노란색', '#F1C527', [5, 9, 10]],
+    ['주황색', '#EF912E', [6]], ['초록색', '#73A943', [8, 1]], ['빨간색', '#C83E58', [11, 0, 4]],
+  ] as const;
+  const entries = index < 0 ? [groups[3], groups[5], groups[4]] : uniqueSequence(groups, index, 3);
+  return illustratedMatch('주스와 같은 색의 과일을 찾아 손가락으로 선을 그어 이어보세요.',
+    entries.map(([text, color, choices], position) => {
+      const item = index < 0 ? choices[0] : choices[(Math.floor(index / 6) + position) % choices.length];
+      return [{ text, color, illustration: { kind: 'juice' } }, picture(fruit[item])];
+    }), seed, index < 0 ? [2, 0, 1] : undefined);
+}
+
+function signPractice(index: number, seed: number) {
+  const entries = index < 0 ? spatialSigns.slice(0, 5) : uniqueSequence(spatialSigns, index, 5);
+  return illustratedMatch('표지판과 알맞은 뜻 사이에 손가락으로 선을 그어보세요.',
+    entries.map(text => [{ text: '제시 표지판', illustration: { kind: 'sign', index: spatialSigns.indexOf(text) } }, label(text)]),
+    seed, index < 0 ? [1, 2, 4, 0, 3] : undefined);
+}
+
+const colorWheelPalette = wheelColors.map(([text, color]): Tile => ({ text, color }));
+const wheelPrompt = '예시를 보고 동그라미를 같은 위치에 같은 색으로 칠해보세요.';
+function wheelPractice(index: number, seed: number): PracticePart[] {
+  const wheels = index < 0 ? originalWheels : Array.from({ length: spatialWorksheetCounts['64'] }, (_, panel) => ({
+    codes: scramble(colorWheelPalette.map((_, code) => code), seed + panel * 419),
+    hints: scramble([0, 1, 2, 3, 4, 5, 6, 7], seed + panel * 419 + 371).slice(0, 3),
+  }));
+  return wheels.map(wheel => ({ kind: 'color-wheel', prompt: wheelPrompt, ...wheel, palette: colorWheelPalette }));
+}
+
+function spatialStarterParts(source: string): PracticePart[] | undefined {
+  const outlinePrompt = '꽃의 모양을 살펴보고 같은 그림자를 골라보세요.';
+  const shapesPrompt = '다른 도형을 피해 같은 모양끼리 손가락으로 선을 그어 이어보세요.';
+  switch (source) {
+    case '3': return shapePuzzles.slice(1).map(puzzle => ({ kind: 'shape-connect', prompt: shapesPrompt, puzzle }));
+    case '4': return flowerShadowQuestions.slice(1).map(question => ({ ...question, kind: 'flower-shadow', prompt: outlinePrompt }));
+    case '51': return [flagPractice(-1, 0)];
+    case '64': return wheelPractice(-1, 0);
+    case '75':
+    case '80': return Array.from({ length: spatialWorksheetCounts[source] }, (_, panel) => spatialTrace(source, -1, panel, scramble));
+    case '76': return [juicePractice(-1, 0)];
+    case '79': return [[1, 35], [12, 15], [7, 55], [10, 0]].map(([hour, minute]) => clock(hour, minute));
+    case '87': return [pipeRound(-1, 0, 0), pipeRound(-1, 1, 0)];
+    case '89':
+    case '98': return [blockRound(source, -1, 0, 237), blockRound(source, -1, 1, 401)];
+    case '97': return [signPractice(-1, 0)];
+    default:
+      if (Object.hasOwn(spatialWorksheetCounts, source)) return [{ kind: 'spatial-original', prompt: '', source }];
+  }
+}
+
+function sudokuBlanks(result: number[], count: number, seed: number, boxes = true) {
   const cells = [...result];
   const candidates = scramble(result.map((_, index) => index), seed);
   const blanks: number[] = [];
-  const house = (index: number) => [Math.floor(index / 4), index % 4, Math.floor(index / 8) * 2 + Math.floor(index % 4 / 2)];
+  const house = (index: number) => [Math.floor(index / 4), index % 4,
+    ...(boxes ? [Math.floor(index / 8) * 2 + Math.floor(index % 4 / 2)] : [])];
   const peers = cells.map((_, index) => cells.map((_, other) => other).filter(other =>
     other !== index && house(index).some((value, group) => value === house(other)[group])));
   function solutions(board: number[]): number {
@@ -465,19 +591,75 @@ function sudokuBlanks(result: number[], count: number, seed: number) {
   return blanks.sort((a, b) => a - b);
 }
 
+const gardenPictures: Tile[] = ['꽃', '꿀벌', '애벌레', '나비'].map((text, index) =>
+  ({ text, illustration: { kind: 'garden-picture', index } }));
+const gardenSolution = [0, 1, 2, 3, 1, 3, 0, 2, 3, 2, 1, 0, 2, 0, 3, 1];
+
+const gardenThemes = [
+  [['사과', '🍎'], ['배', '🍐'], ['포도', '🍇'], ['바나나', '🍌']],
+  [['다람쥐', '🐿️'], ['토끼', '🐇'], ['개구리', '🐸'], ['오리', '🦆']],
+  [['소나무', '🌲'], ['선인장', '🌵'], ['튤립', '🌷'], ['단풍잎', '🍁']],
+  [['당근', '🥕'], ['옥수수', '🌽'], ['가지', '🍆'], ['피망', '🫑']],
+  [['달팽이', '🐌'], ['무당벌레', '🐞'], ['개미', '🐜'], ['메뚜기', '🦗']],
+  [['양동이', '🪣'], ['우산', '☂️'], ['장갑', '🧤'], ['모자', '🧢']],
+  [['공작', '🦚'], ['까마귀', '🐦‍⬛'], ['백조', '🦢'], ['부엉이', '🦉']],
+];
+
+function bundledPicture([text, symbol]: string[]): Tile {
+  const source = symbol in initialWordIcons ? 'word-icons' : symbol in initialCountryIcons ? 'country-hints' : '92-word-icons';
+  const index = initialWordIcons[symbol] ?? initialCountryIcons[symbol] ?? initialSoundIcons[symbol];
+  return { text, illustration: { kind: 'atlas', source, index } };
+}
+
+function orderedSudoku(seed: number): number[] {
+  const order = scramble([0, 1, 2, 3], seed);
+  const groups = (variation: number) => scramble([[0, 1], [2, 3]], variation)
+    .flatMap((group, i) => scramble(group, variation + (i + 1) * 29));
+  const columns = groups(seed + 11);
+  return groups(seed + 7).flatMap(row => columns.map(column => order[(column + [0, 2, 1, 3][row]) % 4]));
+}
+
+function gardenSudoku(index: number, seed: number): Sudoku {
+  // The source answer sheet is a Latin square: only rows and columns are constrained.
+  const prompt = '빈칸에 들어갈 그림을 골라보세요. 가로줄과 세로줄에 같은 그림이 겹치면 안 돼요.';
+  if (index < 0) return { kind: 'sudoku', prompt, symbols: gardenPictures, boxes: false,
+    result: gardenSolution, blanks: [0, 1, 5, 7, 10, 11, 12, 14] };
+  const values = [0, 1, 2, 3];
+  const rows = scramble(values, seed + 29);
+  const columns = scramble(values, seed + 53);
+  const order = scramble(values, seed + 97);
+  const result = rows.flatMap(row => columns.map(column => order[gardenSolution[row * 4 + column]]));
+  const theme = index % (gardenThemes.length + 1);
+  const symbols = theme === 0 ? gardenPictures : gardenThemes[theme - 1].map(bundledPicture);
+  return { kind: 'sudoku', prompt, symbols, result, boxes: false, blanks: sudokuBlanks(result, 8, seed + 17, false) };
+}
+
 export function practiceParts(source: string, number: number, displayedNumber = number): PracticePart[] {
+  if (number === 0 && Object.hasOwn(spatialWorksheetCounts, source)) return spatialStarterParts(source)!;
+  if (number === 0 && Object.hasOwn(executionWorksheetCounts, source)) return worksheetStarterParts(source)!;
   if (source === '7') return fruitWordParts(displayedNumber);
   const index = number - 1;
   const level = practiceLevel(displayedNumber);
   const seed = number * 181 + (Number(source) || 113) * 1821;
+  const recall = recallParts(source, index, seed, scramble);
+  if (recall) return recall;
   if (source === '20') return [kitchenPart(number + 1, seed)];
-  if (source === '31') return [proverbRound(number + 1)];
-  if (source === '35') return [foodWordRound(number + 1)];
+  if (isGroupedLanguageWorksheet(source)) return [languageGroup(source, number + 1)];
+  if (source === '68') return [{ kind: 'country', prompt: countryInstruction, country: countryRiddle(number + 1), original: number === 0 }];
+  if (source === '82') {
+    if (number === 0) return [{ kind: 'ingredient-match', prompt: ingredientMatchInstruction, round: originalIngredientMatch }];
+    const pictures = scramble(ingredientPictures, seed).slice(0, 4);
+    const names = scramble(pictures.map(picture => picture.name), seed + 311);
+    if (names.every((name, i) => name === pictures[i].name)) names.push(names.shift()!);
+    return [{ kind: 'ingredient-match', prompt: ingredientMatchInstruction, round: { pictures, names } }];
+  }
   if (source === '26') {
     const task = literatureQuestion(number + 1);
     return [{ kind: 'literature', prompt: literatureInstruction, task: { ...task, bank: scramble(task.bank, seed) } }];
   }
   if (isNumberWorksheet(source)) return [numberWorksheet(source, index, seed, scramble)];
+  if (source === '42') return foodParts(index, seed);
+  if (source === '67') return [gardenSudoku(index, seed)];
   const words = vocabularyRounds(source, index, seed, level);
   if (words) return words;
   if (source === 'memory') {
@@ -559,14 +741,7 @@ export function practiceParts(source: string, number: number, displayedNumber = 
     prompt: '색깔표와 예시를 보고 숫자에 맞는 색으로 여덟 개의 표를 칠해 보세요.',
     grids: numberColorGridRound(number),
   }];
-  if (source === '64') {
-    return Array.from({ length: 5 }, (_, panel) => ({
-      kind: 'color-wheel', prompt: '예시와 같은 위치에 같은 색을 칠해보세요.',
-      codes: uniqueSequence([0, 1, 2, 3, 4, 5, 6, 7], index + panel * 389, 8),
-      hints: [panel % 3, panel % 3 + 3, panel % 3 + 5],
-      palette: palette.map((_, code) => colorTile(code)),
-    }));
-  }
+  if (source === '64') return wheelPractice(index, seed);
   if (source === '74') return [{
     kind: 'color-word-grid',
     prompt: '글자의 뜻과 실제 글자색이 다른 칸을 모두 찾아 눌러 보세요.',
@@ -582,43 +757,33 @@ export function practiceParts(source: string, number: number, displayedNumber = 
       const offset = (index + panel * 37) % 144;
       return { hour: offset % 12 + 1, minute: Math.floor(offset / 12) * 5 };
     }) }];
-  if (source === '79') return Array.from({ length: 4 }, (_, panel) => clock((index + panel * 37) % 144));
-  if (source === '33' || source === '75' || source === '80') {
-    return Array.from({ length: source === '75' ? 2 : 3 }, (_, panel) =>
-      trace((index + panel * 17) % 100, level, seed + panel * 71, panel + Number(source)));
+  if (source === '79') return Array.from({ length: 4 }, (_, panel) => {
+    const time = (index * 7 + panel * 37) % 144;
+    return clock(time % 12 + 1, Math.floor(time / 12) * 5);
+  });
+  if (source === '33') return [{ kind: 'dot-tracing', prompt: '위 그림을 보고 아래 점판에 같은 선을 직접 그려보세요.', routes: orthogonalTraces(index, scramble) }];
+  if (source === '75' || source === '80') {
+    return Array.from({ length: spatialWorksheetCounts[source] }, (_, panel) => spatialTrace(source, index, panel, scramble));
   }
   if (source === '18') return [{ kind: 'wall-maze', prompt: '출발에서 도착까지 벽을 피해 길을 그려보세요.', puzzles: mazePractice(seed, scramble) }];
   if (source === '25') return [{ kind: 'numbered-dots', prompt: '1번부터 7번까지 숫자 순서대로 점을 이어 주세요.', puzzles: dotPractice(seed, scramble) }];
   if (source === '3') {
-    const base = shapePuzzles[1 + index % (shapePuzzles.length - 1)];
-    const rotation = Math.floor(index / 3) % 4;
-    const mirror = Math.floor(index / 12) % 2 === 1;
-    const shapeOrder: ShapeKind[] = ['circle', 'triangle', 'square', 'diamond'];
-    const shift = Math.floor(index / 24) % 4;
-    const swap = Math.floor(index / 96) % 2 === 1;
-    const transform = ({ row, col }: { row: number; col: number }) => {
-      let x = mirror ? 4 - col : col;
-      let y = row;
-      for (let turn = 0; turn < rotation; turn++) [x, y] = [4 - y, x];
-      return { row: y, col: x };
-    };
-    return [{ kind: 'shape-connect', prompt: '다른 도형을 피해 같은 모양끼리 손가락으로 선을 그어 이어 주세요.',
-      puzzle: { number: displayedNumber, pairs: base.pairs.map(pair => ({
-        kind: shapeOrder[(shift + (swap ? 4 - shapeOrder.indexOf(pair.kind) : shapeOrder.indexOf(pair.kind))) % 4],
-        first: transform(pair.first), second: transform(pair.second),
-      })) } }];
+    return Array.from({ length: spatialWorksheetCounts['3'] }, (_, panel) => ({
+      kind: 'shape-connect', prompt: '다른 도형을 피해 같은 모양끼리 손가락으로 선을 그어 이어보세요.',
+      puzzle: generatedShapePuzzle(number, panel, scramble),
+    }));
   }
   if (source === '15') {
-    const kinds = [0, 1, 2, 3] as const;
-    const ants = uniqueSequence(kinds, index % 24, 4);
-    const orders = Array.from({ length: 24 }, (_, i) => uniqueSequence(kinds, i, 4))
+    const kinds = [0, 1, 2, 3, 4, 5, 6, 7];
+    const ants = uniqueSequence(kinds, (index * 17 + 253) % 1680, 4);
+    const orders = Array.from({ length: 24 }, (_, i) => uniqueSequence(ants, i, 4))
       .filter(order => order.filter((kind, position) => kind === ants[position]).length <= 1);
     return [{ kind: 'ant-shadows', prompt: '같은 악기를 연주하는 개미와 그림자를 직선으로 이어보세요.',
-      ants, shadows: orders[(Math.floor(index / 24) + index % 24) % orders.length] }];
+      ants, shadows: orders[index % orders.length] }];
   }
   if (source === '4') {
-    const kinds = [0, 1, 2, 3, 4, 5];
-    return uniqueSequence(kinds, index, 5).map((flowerKind, panel) => {
+    const kinds = Array.from({ length: 12 }, (_, kind) => kind);
+    return uniqueSequence(kinds, (index * 311 + 731) % 95040, 5).map((flowerKind, panel) => {
       const shadowKinds = scramble([flowerKind, ...scramble(kinds.filter(kind => kind !== flowerKind), seed + panel).slice(0, 3)], seed + panel * 13 + 9);
       return { kind: 'flower-shadow', prompt: '꽃의 모양을 살펴보고 같은 그림자를 골라 보세요.',
       flowerKind, shadowKinds, correctIndex: shadowKinds.indexOf(flowerKind),
@@ -633,81 +798,31 @@ export function practiceParts(source: string, number: number, displayedNumber = 
       text: `${i + 1}번 물고기`,
       symbol: (i === indexOfDifferent ? 1 - commonDirection : commonDirection) === 0 ? 'fish-left' : 'fish-right',
       color: palette[(Math.floor(index / 8) + row) % palette.length],
-      shape: [[row % 2]],
+      shape: [[(Math.floor(index / 10) + row) % 6]],
     }));
-    return pick('다른 방향으로 헤엄치는 물고기는 몇 번째일까요?', String(indexOfDifferent + 1), display.map((_, i) => String(i + 1)), seed + row, display);
+    return { kind: 'pick', prompt: '다른 방향으로 헤엄치는 물고기를 보기에서 골라보세요.',
+      answer: display[indexOfDifferent].text, options: display };
   });
-  if (source === '51') {
-    const set = uniqueSequence(countries, index, 6);
-    return [illustratedMatch('좌우에서 같은 국기를 찾아 손가락으로 이어보세요.',
-      set.map(([text, symbol]) => [{ text, symbol }, { text, symbol }]), seed)];
-  }
-  if (source === '76') {
-    const drinks = [
-      [fruit[2], '보라색', '#84579C'], [fruit[3], '분홍색', '#DA6E8A'], [fruit[5], '노란색', '#E7B845'],
-      [fruit[6], '주황색', '#E68739'], [fruit[8], '초록색', '#71A856'], [fruit[0], '붉은색', '#C15445'],
-    ] as const;
-    const orders = uniqueSequence(drinks, index, 3);
-    return [illustratedMatch('주스와 같은 색의 과일을 찾아 선으로 이어보세요.',
-      orders.map(([entry, text, color]) => [{ text, color, illustration: { kind: 'juice' } }, picture(entry)]), seed)];
-  }
-  if (source === '8' || source === '67') {
-    const order = scramble([0,1,2,3],seed);
-    const result = Array.from({length:16},(_,i)=>order[(i%4 + [0,2,1,3][Math.floor(i/4)])%4]);
-    const blanks = sudokuBlanks(result, 6 + level + (source === '8' ? 1 : 0), seed + 17);
-    const images = source === '8' ? [['물고기','🐠'], ['꽃게','🦀'], ['해파리','🪼'], ['불가사리','⭐']]
-      : [['애벌레','🐛'], ['나비','🦋'], ['벌','🐝'], ['꽃','🌼']];
-    const symbols = images.map(([text, symbol]) => ({ text, symbol }));
+  if (source === '51') return [flagPractice(index, seed)];
+  if (source === '76') return [juicePractice(index, seed)];
+  if (source === '8') {
+    const result = orderedSudoku(seed);
+    const blanks = sudokuBlanks(result, 5 + level, seed + 17);
+    const themes = [
+      [['물고기','🐠'], ['꽃게','🦀'], ['새우','🦐'], ['불가사리','⭐']],
+      [['사과','🍎'], ['배','🍐'], ['포도','🍇'], ['바나나','🍌']],
+      [['나비','🦋'], ['꿀벌','🐝'], ['달팽이','🐌'], ['무당벌레','🐞']],
+      [['코끼리','🐘'], ['기린','🦒'], ['사자','🦁'], ['얼룩말','🦓']],
+      [['버스','🚌'], ['기차','🚄'], ['자전거','🚲'], ['자동차','🚗']],
+      [['당근','🥕'], ['피망','🫑'], ['옥수수','🌽'], ['가지','🍆']],
+      [['노란 꽃','🌷'], ['소나무','🌲'], ['선인장','🌵'], ['단풍잎','🍁']],
+      [['책','📖'], ['열쇠','🔑'], ['우산','☂️'], ['시계','⌚']],
+    ];
+    const symbols = themes[index % themes.length].map(bundledPicture);
     return [{kind:'sudoku',prompt:'빈칸을 누르고 가로줄, 세로줄, 작은 네모 안에 같은 그림이 겹치지 않게 채워보세요.',result,blanks,symbols}];
   }
-  if (source === '87') return [pipeRound(index, level, seed), pipeRound((index + 31) % 100, level, seed + 7)];
-  if (source === '89' || source === '98') return [blockRound(source, index, level, seed), blockRound(source, (index + 31) % 100, level, seed + 7)];
-  if (source === '97') {
-    return [illustratedMatch('표지판의 그림을 보고 알맞은 뜻까지 선으로 이어보세요.',
-      uniqueSequence(signs, index, 5).map(text => [{ text: '제시 표지판', illustration: { kind: 'sign', index: signs.indexOf(text) } }, label(text)]), seed)];
-  }
-  if (source === '93') {
-    return [0, 1].map(panel => {
-      const count = (index + panel * 2) % 5;
-      return { kind: 'yut-board', prompt: '윷의 이름을 고르고 나온 칸 수만큼 말을 옮겨보세요.',
-        sticks: scramble([0, 1, 2, 3].map(value => value < count), seed + panel),
-        result: yut[count], spaces: count || 5, start: (Math.floor(index / 5) + panel * 7) % 20, black: panel === 1 };
-    });
-  }
-  if (source === '12') {
-    const start = index % 25 + 1;
-    const weather = scramble(['partly', 'sunny', 'rainy', 'sunny'] as const, seed);
-    const forecast = weather.map((icon, position) => ({
-      day: `${start + position}일`, icon,
-      label: icon === 'partly' ? '구름 낀 맑음' : icon === 'rainy' ? '비' : '맑음',
-    }));
-    return [{
-      kind: 'weather-table', prompt: '날씨 표를 보고 질문에 알맞은 날짜를 보기에서 골라보세요.', month: 1 + Math.floor(index / 25), forecast,
-      questions: [
-        { prompt: '구름이 낀 날은 며칠일까요?', answer: forecast.find(item => item.icon === 'partly')!.day },
-        { prompt: '비가 예보된 날은 며칠일까요?', answer: forecast.find(item => item.icon === 'rainy')!.day },
-        { prompt: '구름이 없는 맑은 날은 며칠, 며칠일까요?', answer: forecast.filter(item => item.icon === 'sunny').map(item => item.day).join(', ') },
-      ],
-    }];
-  }
-  if (source === '42') {
-    const cooked: { category: string; items: PictureWord[] }[] = [
-      { category: '콩', items: [['청국장', '🥣', '콩을 발효해 끓여요'], ['된장찌개', '🍲', '콩으로 만든 된장을 넣어요'], ['두부', '🧊', '콩물을 굳혀 만들어요'], ['두유', '🥛', '콩을 갈아 마시는 음료예요']] },
-      { category: '쌀', items: [['쌀밥', '🍚', '쌀을 물에 지어요'], ['김밥', '🍙', '밥과 재료를 김에 말아요'], ['가래떡', '🍡', '멥쌀로 길게 뽑아요'], ['누룽지', '🍘', '밥을 지을 때 솥바닥에 눌어붙어요']] },
-      { category: '소고기', items: [['소고기무국', '🥣', '소고기와 무로 끓여요'], ['소불고기', '🥩', '얇게 썬 소고기를 양념해 구워요'], ['육포', '🥓', '소고기를 양념해 말려요'], ['소갈비찜', '🍖', '소갈비를 양념해 푹 익혀요']] },
-    ];
-    const group = cooked[index % cooked.length];
-    const ingredients = uniqueSequence(group.items, Math.floor(index / 3) % 12, 2);
-    const other = cooked[(index + 1 + (Math.floor(index / 36) % 2)) % cooked.length];
-    const different = other.items[Math.floor(index / 12) % other.items.length];
-    const order = scramble([...ingredients, different], seed);
-    const all = cooked.flatMap(category => category.items.map(([word]) => word));
-    return [
-      ...order.map((entry, row) => pick('그림과 설명에 알맞은 음식은 무엇일까요?', entry[0], all, seed + row,
-        [{ ...picture(entry), text: '제시 그림' }], entry[2])),
-      { ...pick(`세 음식 중 ${group.category}(이)가 주재료가 아닌 음식은 무엇일까요?`, different[0], ingredients.map(([word]) => word), seed),
-        options: order.map(picture) },
-    ];
-  }
+  if (source === '87') return [pipeRound(index, 0, seed), pipeRound(index, 1, seed + 7)];
+  if (source === '89' || source === '98') return [blockRound(source, index, 0, seed), blockRound(source, index, 1, seed + 7)];
+  if (source === '97') return [signPractice(index, seed)];
   return [numberPick('앞뒤 숫자 사이에 들어갈 수를 골라보세요.', number + 10, seed, [{ text: `${number + 9} · □ · ${number + 11}` }])];
 }

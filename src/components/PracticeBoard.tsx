@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, G, Line as SvgLine, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 import { fitActivityBoard, koreanWordWrap, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { fonts } from '../theme';
 import { attentionFruitLabels } from '../data/attentionFruit';
 import { drawingFeedback } from '../data/practiceDrawing';
 import { worksheetFor } from '../data/worksheetCatalog';
-import { scramble, type Line, type Match, type Pick, type Point, type PracticePart, type Sudoku, type Tile } from '../data/practiceRounds';
+import { scramble, type LanguageGroup, type Line, type Match, type Pick, type Point, type PracticePart, type Sudoku, type Tile } from '../data/practiceRounds';
 import { playSound } from '../features/sound/sounds';
 import { AttentionFruitIcon } from './Attention39FruitCount';
 import { AdditionWorksheet } from './AdditionWorksheet';
@@ -18,16 +18,19 @@ import { Attention74ColorWords } from './Attention74ColorWords';
 import { Attention78ShapeDifferences } from './Attention78ShapeDifferences';
 import { AttentionSceneDifferences } from './AttentionSceneDifferences';
 import { Language46Maze } from './Language46Maze';
+import { Language82Matching } from './Language82Matching';
 import { Spatial15Matching } from './Spatial15Matching';
 import { Spatial18Maze } from './Spatial18Maze';
 import { Spatial25Sequential } from './Spatial25Sequential';
 import { Spatial27TreeShadow } from './Spatial27TreeShadow';
 import { Spatial32ClockReading } from './Spatial32ClockReading';
+import { Spatial33DotTracing } from './Spatial33DotTracing';
 import { NumberWorksheetPractice } from './NumberWorksheetPractice';
-import { ColorWheelPractice, YutBoardPractice } from './PracticePictureBoards';
+import { ColorWheelPractice } from './PracticePictureBoards';
+import { RecallChoiceBoard, RecallYutBoard } from './RecallPracticeBoard';
 import { WorksheetNoSign } from './WorksheetNoSign';
 import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
-import { worksheetAtlases } from '../data/worksheetAtlases';
+import { countryHintGlyphs, worksheetAtlases } from '../data/worksheetAtlases';
 import { WeatherPracticeBoard } from './WeatherPracticeBoard';
 import { FlowerShadowPracticeBoard } from './FlowerShadowPracticeBoard';
 import { ShapeConnectPracticeBoard } from './ShapeConnectPracticeBoard';
@@ -35,15 +38,23 @@ import { RpsHandImage } from './RpsHandImage';
 import { WorksheetDrawingBoard } from './WorksheetDrawingBoard';
 import { SourceWorksheetActivity } from './SourceWorksheetActivity';
 import { WordChoiceBoard } from './WordChoiceBoard';
+import { QuestionDetailContext } from './QuestionAudio';
+import { WorksheetActivity } from './WorksheetActivity';
+import { traceDots } from '../data/spatialPractice';
+import { WorksheetPipePuzzle } from './WorksheetPipePuzzle';
+import { FoodPlate, GardenPicture } from './ExecutionWorksheetArt';
 
-type BoardProps = { part: PracticePart; source?: string; onCorrect: () => void; onQuestionChange?: (question: string) => void; disabled?: boolean; seed: number };
+type BoardProps = {
+  part: PracticePart; source?: string; onCorrect: () => void; onQuestionChange?: (question: string) => void;
+  disabled?: boolean; seed: number; cardWidth?: number; inputLabel?: string;
+};
 
 const hwatuAtlas = require('../../assets/images/attention-gostop/hwatu-atlas.png');
 const hwatuSource = 'https://commons.wikimedia.org/wiki/File:Hwatu_overview.svg';
 
 function PhoneFlag({ symbol }: { symbol: string }) {
   const flag = [...symbol].map(letter => String.fromCharCode((letter.codePointAt(0) ?? 0)-127397)).join('');
-  const horizontal: Record<string,string[]> = { IN:['#EF812A','#FFF','#228C46'] };
+  const horizontal: Record<string,string[]> = { IN:['#EF812A','#FFF','#228C46'], NL:['#AE2430','#FFF','#20488A'] };
   const vertical: Record<string,string[]> = { FR:['#153D85','#FFF','#CC3045'], IT:['#278859','#FFF','#C93545'] };
   const strips = vertical[flag] ?? horizontal[flag];
   return <Svg width={52} height={35} viewBox="0 0 60 40" aria-hidden>
@@ -66,6 +77,23 @@ function PhoneFlag({ symbol }: { symbol: string }) {
       <Path d="M30 0v40M0 20h60" stroke="white" strokeWidth={11}/><Path d="M30 0v40M0 20h60" stroke="#C32F45" strokeWidth={6}/>
     </G>}
     {flag==='AU' && <SvgText x={38} y={30} fill="white" fontSize={14}>✦</SvgText>}
+    {flag === 'LR' && <>
+      {Array.from({ length: 11 }, (_, i) => <Rect key={i} y={i * 40 / 11} width={60} height={40 / 11} fill={i % 2 ? '#FFF' : '#BF2944'} />)}
+      <Rect width={18} height={200 / 11} fill="#24457F" />
+      <SvgText x={9} y={13} fill="#FFF" textAnchor="middle" fontSize={12}>★</SvgText>
+    </>}
+    {flag === 'JM' && <>
+      <Rect width={60} height={40} fill="#1B8D4C" />
+      <Path d="M0 0L30 20L0 40ZM60 0L30 20L60 40Z" fill="#242725" />
+      <Path d="M0 0L60 40M60 0L0 40" stroke="#F6CF40" strokeWidth={6} />
+    </>}
+    {flag === 'NA' && <>
+      <Rect width={60} height={40} fill="#237F4C" />
+      <Path d="M0 0H60L0 40Z" fill="#234F95" />
+      <Path d="M0 40L60 0" stroke="#FFF" strokeWidth={13} />
+      <Path d="M0 40L60 0" stroke="#C73B4B" strokeWidth={9} />
+      <SvgText x={13} y={16} fill="#F9D966" textAnchor="middle" fontSize={16}>☀</SvgText>
+    </>}
     <Rect x={.5} y={.5} width={59} height={39} rx={1} stroke="#152E34" strokeWidth={1} fill="none" />
   </Svg>;
 }
@@ -87,16 +115,18 @@ function Blocks({ tile }: { tile: Tile }) {
   const points=tile.shape ?? [];
   const holes=new Set(points.map(([x,y])=>`${x},${y}`));
   const cells=cavity?Array.from({length:25},(_,i)=>[i%5,Math.floor(i/5)]):points;
+  const colors = ['#8DB793', '#E8AA70', '#83ABCD', '#E2C367', '#BD9DBB'];
   return <Svg width={cavity?180:94} height={cavity?180:94} viewBox={cavity?'0 0 155 155':'0 0 124 124'} aria-hidden>
     {cells.map(([x,y])=><Rect key={`${x}-${y}`} x={x*31+1} y={y*31+1} width={29} height={29} rx={3}
-      fill={cavity&&holes.has(`${x},${y}`)?'#FFFFFF':tile.color??'#43765B'}
+      fill={cavity ? holes.has(`${x},${y}`) ? '#FFFFFF' : colors[(x + Math.floor(y / 2) * 2) % colors.length] : tile.color ?? '#43765B'}
       stroke={cavity&&holes.has(`${x},${y}`)?'#536558':'#254D44'} strokeWidth={1.5}/>)}
   </Svg>;
 }
 function PipeArtwork({ tile }: { tile: Tile }) {
+  const [gapX, gapY] = tile.pipeGap ?? [2, 2];
   return <Svg width={224} height={224} viewBox="0 0 200 200" aria-hidden>
     <Rect width={200} height={200} rx={16} fill="#ECF3EC"/>
-    <Rect x={80} y={80} width={40} height={40} rx={7} fill="#fff" stroke="#627C69" strokeDasharray="5 4" strokeWidth={2.5}/>
+    <Rect x={gapX * 40} y={gapY * 40} width={40} height={40} rx={7} fill="#fff" stroke="#627C69" strokeDasharray="5 4" strokeWidth={2.5}/>
     {tile.shape?.map(([x,y,kind],i)=>{
       const cx=x*40+20,cy=y*40+20;
       if(kind===3) return <Circle key={i} cx={cx} cy={cy} r={10} fill="#C76424"/>;
@@ -110,6 +140,8 @@ function PipePiece({ symbol }: { symbol: string }) {
     '━': 'M8 34H64', '┃': 'M36 6V62', '┏': 'M36 62V35Q36 34 37 34H64',
     '┓': 'M8 34H35Q36 34 36 35V62', '┗': 'M36 6V33Q36 34 37 34H64',
     '┛': 'M8 34H35Q36 34 36 33V6',
+    '╋': 'M8 34H64 M36 6V62', '┳': 'M8 34H64 M36 34V62', '┻': 'M8 34H64 M36 34V6',
+    '┣': 'M36 6V62 M36 34H64', '┫': 'M36 6V62 M36 34H8',
   };
   return <Svg width={62} height={62} viewBox="0 0 72 68" accessible={false}>
     <Path d={paths[symbol]} fill="none" stroke="#214B48" strokeWidth={17} strokeLinecap="round" strokeLinejoin="round" />
@@ -121,14 +153,25 @@ function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, f
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   if(tile.symbol==='piece'||tile.symbol==='cavity') return <Blocks tile={tile}/>;
-  if(tile.symbol==='pipe-board') return <PipeArtwork tile={tile}/>;
-  if (tile.symbol && '━┃┏┓┗┛'.includes(tile.symbol)) return <PipePiece symbol={tile.symbol} />;
-  if(tile.symbol==='fish-left'||tile.symbol==='fish-right') return <Svg width={44} height={39} viewBox="0 0 60 50" aria-hidden>
-    <G transform={tile.symbol==='fish-right'?'translate(60 0) scale(-1 1)':undefined}>
-      <Path d={tile.shape?.[0]?.[0]?'M5 25Q25 4 43 20L56 12V38L43 29Q25 46 5 25Z':'M5 25Q22 8 43 20L56 14V36L43 30Q22 42 5 25Z'} fill={tile.color} />
-      <Circle cx={14} cy={23} r={2.4} fill="white" />
-    </G>
-  </Svg>;
+  if (tile.symbol === 'pipe-board') return tile.pipeWorksheetPanel === undefined
+    ? <PipeArtwork tile={tile} /> : <WorksheetPipePuzzle focus={tile.pipeWorksheetPanel} width={248} />;
+  if (tile.symbol && '━┃┏┓┗┛╋┳┻┣┫'.includes(tile.symbol)) return <PipePiece symbol={tile.symbol} />;
+  if (tile.symbol === 'fish-left' || tile.symbol === 'fish-right') {
+    const profile = tile.shape?.[0]?.[0] ?? 0;
+    const height = [12, 18, 23, 13, 20, 17][profile];
+    return <View style={styles.tokens}>
+      <Svg width={73} height={56} viewBox="0 0 60 50" aria-hidden>
+        <G transform={tile.symbol === 'fish-right' ? 'translate(60 0) scale(-1 1)' : undefined}>
+          <Path d={`M5 25 Q21 ${25 - height} 43 20 L56 12 Q${49 + profile} 25 56 38 L43 30 Q21 ${25 + height} 5 25Z`}
+            fill={tile.color} stroke="#2B4545" strokeWidth={1.5} />
+          {profile % 2 === 0 && <Path d="M31 16Q26 9 22 11L24 18M27 28l5 5l4-6" fill="none" stroke="#FAF1D6" strokeWidth={2} />}
+          <Circle cx={14} cy={24} r={2.5} fill="white" />
+          <Circle cx={13.5} cy={24} r={1.1} fill="#21362B" />
+        </G>
+      </Svg>
+      {showText && <Text style={styles.tileText}>{tile.text}</Text>}
+    </View>;
+  }
   if (tile.text === 'clock' && tile.shape) {
     const points = tile.shape as unknown as Point[];
     return <ClockFace paths={[points.slice(0,2),points.slice(2,4)]} />;
@@ -138,6 +181,8 @@ function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, f
   return <View style={styles.tokens}>
     {art?.kind === 'hand' && <View aria-hidden><RpsHandImage hand={art.hand} size={handSize} tintColor={showHandColor ? tile.color : undefined} /></View>}
     {art?.kind === 'atlas' && <WorksheetAtlasPiece atlas={worksheetAtlases[art.source]} index={art.index} label={showText ? tile.text : '제시 그림'} size={handSize} />}
+    {art?.kind === 'garden-picture' && <GardenPicture index={art.index} size={handSize} />}
+    {art?.kind === 'food-plate' && <FoodPlate art={art.art} size={handSize} />}
     {art?.kind === 'sign' && <WorksheetNoSign kind={art.index} size={handSize} />}
     {art?.kind === 'juice' && <Svg width={handSize} height={handSize} viewBox="0 0 80 80" accessible={false}>
       <Path d="M17 18H65L59 67Q41 74 23 67Z" fill="#FFFFFF" stroke="#54665F" strokeWidth={3} />
@@ -154,22 +199,29 @@ function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, f
   </View>;
 }
 
+function isFoodTile(tile: Tile) {
+  return tile.illustration?.kind === 'food-plate' || tile.illustration?.kind === 'atlas' && tile.illustration.source === '42';
+}
+
 function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel, hint, paired }: {
   tile: Tile; selected?: boolean; correct?: boolean; wrong?: boolean; disabled?: boolean; onPress: () => void; hiddenLabel?: boolean; hint?: string; paired?: boolean;
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
+  const food = isFoodTile(tile);
   return <Pressable accessibilityRole="button" accessibilityLabel={hint ?? tile.text}
     accessibilityState={{ selected: !!selected, disabled }} disabled={disabled} onPress={onPress}
-    style={({pressed})=>[styles.action,paired && styles.pairedChoice,selected && styles.selected,correct && styles.correct,wrong && styles.badChoice,pressed && styles.pressed]}>
-    <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} />
+    style={({pressed})=>[styles.action,paired && styles.pairedChoice,food && styles.foodChoice,selected && styles.selected,correct && styles.correct,wrong && styles.badChoice,pressed && styles.pressed]}>
+    <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} handSize={food ? 115 : 64} />
   </Pressable>;
 }
 
-function Result({ status, draw = false, wrongMessage }: { status: 'correct' | 'wrong' | 'partial' | null; draw?: boolean; wrongMessage?: string }) {
+function Result({ status, draw = false, wrongMessage, correctMessage }: {
+  status: 'correct' | 'wrong' | 'partial' | null; draw?: boolean; wrongMessage?: string; correctMessage?: string;
+}) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   if (!status) return null;
   return <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.notice,status==='wrong' && styles.wrong]}>
-    {status==='correct'?'정답입니다! 🎉':status==='partial'?'좋아요. 나머지 선도 그어보세요.':wrongMessage ?? (draw?'선을 다시 살펴보고 그려보세요.':'다시 한 번 살펴보고 골라보세요.')}
+    {status==='correct'?(correctMessage ?? '정답입니다! 🎉'):status==='partial'?'좋아요. 나머지 선도 그어보세요.':wrongMessage ?? (draw?'선을 다시 살펴보고 그려보세요.':'다시 한 번 살펴보고 골라보세요.')}
   </Text>;
 }
 
@@ -195,7 +247,7 @@ function HwatuPracticeGroup({ title, cards }: { title: string; cards: readonly n
   </View>;
 }
 
-function Picking({ part, onCorrect, disabled }: { part: Pick; onCorrect: () => void; disabled?: boolean }) {
+function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorrect: () => void; disabled?: boolean; cardWidth?: number }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   const [hidden,setHidden]=useState(false);
   const [status,setStatus]=useState<'correct'|'wrong'|null>(null);
@@ -230,12 +282,23 @@ function Picking({ part, onCorrect, disabled }: { part: Pick; onCorrect: () => v
   const targetFruit = part.countingFruit;
   const referenceHand = part.display?.[0]?.illustration?.kind === 'hand';
   const hwatu = part.display?.[0]?.illustration?.kind === 'gostop';
+  const { contentWidth, tablet: largeScreen } = useActivityLayout();
+  const firstArt = part.display?.[0]?.illustration;
+  const actionScene = firstArt?.kind === 'atlas' && (firstArt.source === '90' || firstArt.source === '90-scenes');
+  const fishChoices = part.options[0]?.symbol?.startsWith('fish-');
+  const pairedChoices = !!part.clues || !!part.syllables || actionScene || fishChoices;
   return <View style={styles.stack}>
     {part.clues?.map(([question, reply]) => <View key={question} style={[styles.panel, styles.clueCard]}>
       <Text style={[styles.clueQuestion, koreanWordWrap]}>{question}</Text>
       <Text style={[styles.clueReply, koreanWordWrap]}>{reply}</Text>
     </View>)}
     {!!part.caption && !coloring && <Text style={[styles.caption,koreanWordWrap]}>{part.caption}</Text>}
+    {part.syllables && <View style={styles.syllableRow}>
+      {part.syllables.map((syllable, index) => <View key={index} style={styles.syllableCard}>
+        <Text style={styles.syllableLabel}>{index === 0 ? '첫 글자' : '둘째 글자'}</Text>
+        <Text style={styles.syllableLetters}>{syllable}</Text>
+      </View>)}
+    </View>}
     {targetFruit && <View style={[styles.panel, styles.fruitPanel]}>
       <Text style={styles.label}>{attentionFruitLabels[targetFruit]} 그림을 눌러가며 세어 보세요.</Text>
       <View style={styles.tiles}>
@@ -261,7 +324,7 @@ function Picking({ part, onCorrect, disabled }: { part: Pick; onCorrect: () => v
       <View style={styles.tiles}>
         {part.display.map((tile,i)=><View key={i} style={[styles.displayTile, tile.count !== undefined && styles.countTile]}>
           <Tokens tile={tile} showText={!difference && !coloring && !memory && tile.text!=='제시 그림' && tile.text!=='제시 국기'}
-            showHandColor={referenceHand} handSize={122} />
+            showHandColor={referenceHand} handSize={actionScene ? fitActivityBoard(cardWidth ?? contentWidth, largeScreen ? 300 : 240, 44) : 122} />
           {tile.count!==undefined && !tile.text.endsWith('점') && <Text style={styles.label}>{tile.count}</Text>}
         </View>)}
       </View>
@@ -274,46 +337,55 @@ function Picking({ part, onCorrect, disabled }: { part: Pick; onCorrect: () => v
         <View style={styles.options}>{part.display?.map((tile,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={`${i+1}번째 칸`}
           onPress={()=>choose(i)} style={[styles.paintCell,marked.includes(i) && {backgroundColor:tile.color},wrongIndex===i && styles.badCell]}>
           </Pressable>)}</View>
-      </> : <View accessibilityLabel={part.clues ? '정답 보기' : undefined} style={styles.options}>{part.options.map((tile,i)=><Choice key={i} tile={tile} paired={!!part.clues} hiddenLabel={difference||memory||!!tile.shape||!!tile.symbol&&/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(tile.symbol)}
+      </> : <View accessibilityLabel={pairedChoices ? '정답 보기' : undefined} style={styles.options}>{part.options.map((tile,i)=><Choice key={i} tile={tile} paired={pairedChoices} hiddenLabel={difference||memory||!fishChoices&&!!tile.shape||!!tile.symbol&&/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(tile.symbol)}
         hint={memory ? `${i+1}번 그림` : undefined} selected={answerIndex === i || marked.includes(i)}
         correct={marked.includes(i) || (done && answerIndex === i)} wrong={(status === 'wrong' && answerIndex === i) || wrongIndex === i}
         disabled={disabled || done || marked.includes(i)}
         onPress={()=>choose(i)} />)}</View>}
-    <Result status={status} wrongMessage={part.clues ? '오답이에요. 단서를 다시 읽고 골라보세요.' : undefined}/>
+    <Result status={status} correctMessage={part.correctDetail} wrongMessage={actionScene ? '오답이에요. 그림의 행동을 다시 살펴보세요.'
+      : part.syllables ? '오답이에요. 자음과 모음을 다시 살펴보세요.'
+      : part.clues ? '오답이에요. 단서를 다시 읽고 골라보세요.' : undefined}/>
     {hwatu && <Text accessibilityRole="link" onPress={() => { void Linking.openURL(hwatuSource).catch(() => {}); }}
       style={styles.hwatuCredit}>화투패 그림 · Marcus Richert, Louie Mantia Jr. · CC BY-SA 4.0</Text>}
   </View>;
 }
 
-const writingSources = new Set(['7', '14', '34', '43', '57', '59', '60', '68', '72', '85', '90', '92']);
-const plainAnswer = (value: string) => value.replace(/[\s.,!?·‘’'"()/]/g, '').toLowerCase();
+const writingSources = new Set(['7', '14', '57', '92']);
+const plainAnswer = (value: string) => value.normalize('NFC').replace(/[\s.,!?·‘’'"()/]/g, '').toLowerCase();
 
-function WrittenAnswer({ part, disabled, onCorrect, fruitCard = false }: {
-  part: Pick; disabled?: boolean; onCorrect: () => void; fruitCard?: boolean;
+function WrittenAnswer({ part, disabled, onCorrect, fruitCard = false, initialSound = false, cardWidth, inputLabel = '정답 입력' }: {
+  part: Pick; disabled?: boolean; onCorrect: () => void; fruitCard?: boolean; initialSound?: boolean; cardWidth?: number; inputLabel?: string;
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
+  const { contentWidth, tablet: largeScreen } = useActivityLayout();
   const [value, setValue] = useState('');
   const [done, setDone] = useState(false);
   const [checked, setChecked] = useState(false);
   const [usedLetters, setUsedLetters] = useState<number[]>([]);
   const answers = [part.answer, ...(part.alternatives ?? [])].map(plainAnswer);
   const normalized = plainAnswer(value);
-  const composingLetter = fruitCard && !checked && /^[ㄱ-ㅎㅏ-ㅣ\u1100-\u11ff]$/u.test(normalized.at(-1) ?? '');
+  const composingLetter = (fruitCard || initialSound) && !checked && /^[ㄱ-ㅎㅏ-ㅣ\u1100-\u11ff]$/u.test(normalized.at(-1) ?? '');
   const wrong = !!normalized && !done && !composingLetter && (part.letterBank ? usedLetters.length === 2 : checked || !answers.some(answer => answer.startsWith(normalized)));
   function update(text: string) {
     setValue(text);
     setChecked(false);
-    if (!done && answers.includes(plainAnswer(text))) { setDone(true); onCorrect(); }
+    if (!done && answers.includes(plainAnswer(text))) {
+      setDone(true);
+      if (initialSound) Keyboard.dismiss();
+      onCorrect();
+    }
   }
-  const caption = !!part.caption && <Text style={[styles.caption, koreanWordWrap]}>{part.caption}</Text>;
+  const caption = !!part.caption && <Text style={[styles.caption, koreanWordWrap, initialSound && styles.initialSoundCaption]}>{part.caption}</Text>;
+  const pictureFirst = fruitCard || initialSound;
   return <View style={styles.stack}>
-    {!fruitCard && caption}
+    {!pictureFirst && caption}
     {!!part.display?.length && <View style={styles.panel}>
       <View style={styles.tiles}>{part.display.map((tile, index) => <View key={index} style={styles.displayTile}>
-        <Tokens tile={tile} showText={tile.text !== '제시 그림' && tile.text !== '제시 국기'} handSize={140} fruitSize={fruitCard ? 140 : undefined} />
+        <Tokens tile={tile} showText={tile.text !== '제시 그림' && tile.text !== '제시 국기'}
+          handSize={initialSound ? fitActivityBoard(cardWidth ?? contentWidth, largeScreen ? 230 : 174, 44) : 140} fruitSize={fruitCard ? 140 : undefined} />
       </View>)}</View>
     </View>}
-    {fruitCard && caption}
+    {pictureFirst && caption}
     {part.letterBank ? <>
       <Text accessibilityLiveRegion="polite" style={[styles.caption, done && styles.writeCorrect]}>{value || '□  □'}</Text>
       <View style={styles.options}>{part.letterBank.map((letter, index) => <Choice key={index} tile={{ text: letter }}
@@ -324,7 +396,7 @@ function WrittenAnswer({ part, disabled, onCorrect, fruitCard = false }: {
           update((restart ? '' : value) + letter);
         }} />)}</View>
       {!!usedLetters.length && !done && <Choice tile={{ text: '고른 글자 지우기' }} disabled={disabled} onPress={() => { setUsedLetters([]); update(''); }} />}
-    </> : <TextInput accessibilityLabel="정답 입력" value={value} onChangeText={update} onBlur={() => setChecked(true)} onSubmitEditing={() => setChecked(true)}
+    </> : <TextInput accessibilityLabel={inputLabel} value={value} onChangeText={update} onBlur={() => setChecked(true)} onSubmitEditing={() => setChecked(true)}
       editable={!disabled && !done} autoCorrect={false} placeholder="여기에 답을 적어보세요" placeholderTextColor="#8A9285"
       style={[styles.writeInput, done && styles.writeCorrect, wrong && styles.badChoice]} />}
     {(done || wrong) && <Text accessibilityLiveRegion="polite" style={[styles.notice, wrong && styles.wrong]}>
@@ -359,9 +431,12 @@ function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect:
 
 function SudokuBoard({ part, onCorrect, disabled }: { part: Sudoku; onCorrect: () => void; disabled?: boolean }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
+  const showBoxes = part.boxes !== false;
   const [filled,setFilled]=useState<number[]>([]);
   const [selected,setSelected]=useState<number|null>(part.blanks[0]);
   const [status,setStatus]=useState<'correct'|'wrong'|null>(null);
+  const isEmpty = (index: number) => part.blanks.includes(index) && !filled.includes(index);
+  const namesIn = (indexes: number[]) => indexes.filter(i => !isEmpty(i)).map(i => part.symbols[part.result[i]].text).join(' · ') || '없어요';
   function put(value:number) {
     if (disabled || selected === null || filled.includes(selected)) return;
     if (part.result[selected]!==value) {setStatus('wrong');return;}
@@ -375,12 +450,16 @@ function SudokuBoard({ part, onCorrect, disabled }: { part: Sudoku; onCorrect: (
   return <View style={styles.stack}>
     <Text style={styles.label}>{filled.length} / {part.blanks.length}칸 완성</Text>
     <View style={styles.sudoku}>{part.result.map((value,i)=>{
-      const empty=part.blanks.includes(i)&&!filled.includes(i);
+      const empty=isEmpty(i);
       return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${Math.floor(i/4)+1}줄 ${i%4+1}칸 ${empty ? '빈칸' : part.symbols[value].text}`}
-        disabled={!empty || disabled} onPress={()=>{setSelected(i);setStatus(null);}} style={[styles.square,i%4===1&&styles.dividerRight,Math.floor(i/4)===1&&styles.dividerBottom,filled.includes(i) && styles.correct,selected===i&&styles.selected,selected===i && status==='wrong' && styles.badChoice]}>
-        <Tokens tile={empty?{text:'빈칸',symbol:'□'}:part.symbols[value]} showText={false}/>
+        disabled={!empty || disabled} onPress={()=>{setSelected(i);setStatus(null);}} style={[styles.square,showBoxes&&i%4===1&&styles.dividerRight,showBoxes&&Math.floor(i/4)===1&&styles.dividerBottom,filled.includes(i) && styles.correct,selected===i&&styles.selected,selected===i && status==='wrong' && styles.badChoice]}>
+        <Tokens tile={empty?{text:'빈칸',symbol:'□'}:part.symbols[value]} showText={false} handSize={42}/>
       </Pressable>;
     })}</View>
+    {selected !== null && <View style={styles.sudokuHelp}>
+      <Text style={styles.targetLabel}>가로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => Math.floor(selected / 4) * 4 + i))}</Text>
+      <Text style={styles.targetLabel}>세로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => selected % 4 + i * 4))}</Text>
+    </View>}
     <View style={styles.options}>{part.symbols.map((item,i)=><Choice key={i} tile={item} disabled={disabled || selected === null} onPress={()=>put(i)} />)}</View>
     <Result status={status}/>
   </View>;
@@ -389,57 +468,133 @@ function SudokuBoard({ part, onCorrect, disabled }: { part: Sudoku; onCorrect: (
 const coordinates = (points: Point[], width: number, height: number) => points.map(([x,y])=>`${x*width},${y*height}`).join(' ');
 function LineBoard({ part, onCorrect, disabled }: { part: Line; onCorrect: () => void; disabled?: boolean }) {
   const styles=useResponsiveTextStyles(sheet,tablet);
-  const {contentWidth,tablet:large}=useActivityLayout();
-  const width=fitActivityBoard(contentWidth,part.kind==='clock'?390:large?610:450);
-  const height = part.kind === 'clock' ? width : part.targets ? part.targets[0].length * (large ? 111 : 82) : Math.round(width * .64);
-  const targetSize = large ? 65 : 49;
+  const {contentWidth,tablet:large,fontScale}=useActivityLayout();
+  const trace = part.kind === 'trace';
+  const sideBySide = trace && contentWidth >= 660 && fontScale <= 1.3;
+  const width = fitActivityBoard(sideBySide ? (contentWidth - 20) / 2 : contentWidth,
+    trace ? 390 : part.kind === 'clock' ? 390 : large ? 610 : 450);
+  const food = part.targets?.[0].some(isFoodTile);
+  const height = part.kind === 'clock' ? width : part.targets ? Math.max(food ? (large ? 425 : 330) : (large ? 410 : 350), part.targets[0].length * (large ? 108 : 82))
+    : Math.round(width * (trace && part.dotGrid?.rows === 6 ? 1.08 : .85));
+  const targetSize = fitActivityBoard(width * .28, food ? (large ? 103 : 78) : (large ? 66 : 54), 8);
   const [status,setStatus]=useState<'correct'|'wrong'|'partial'|null>(null);
   const lock=disabled||status==='correct';
-  const trace=part.kind==='trace', maze=part.kind==='maze', connect=part.kind==='connect';
+  const maze=part.kind==='maze', connect=part.kind==='connect';
+  const targetRows = part.targets?.map((_, side) => part.paths.map(path => path[side][1]).sort((a, b) => a - b));
+  const dots = part.dotGrid ? traceDots(part.dotGrid.columns, part.dotGrid.rows) : [];
+  function acceptStroke(stroke: readonly { x: number; y: number }[], previous: readonly (readonly { x: number; y: number }[])[]) {
+    const outcome = drawingFeedback(part, [...previous, stroke]);
+    if (outcome === 'wrong') {
+      setStatus('wrong');
+      return false;
+    }
+    return outcome !== 'empty';
+  }
   function strokeChange(strokes: readonly (readonly {x:number;y:number}[])[]) {
     if(lock) return;
     const outcome = drawingFeedback(part, strokes);
     setStatus(outcome==='empty'?null:outcome);
     if (outcome==='correct') onCorrect();
   }
-  function guide(show:boolean) {
+  function guide(show:boolean, boardWidth = width, boardHeight = height) {
     if(part.kind==='clock') return <ClockFace size={width} paths={show?part.paths:[]} />;
-    return <View pointerEvents="none" style={{ width, height }}>
-    <Svg width={width} height={height} aria-hidden>
-      {trace && Array.from({length:35},(_,i)=><Circle key={i} cx={(i%7+1)/8*width} cy={(Math.floor(i/7)+1)/6*height} r={4.5} fill="#778978"/>)}
+    return <View pointerEvents="none" style={{ width: boardWidth, height: boardHeight }}>
+    <Svg width={boardWidth} height={boardHeight} aria-hidden>
+      {dots.map(([x, y], i) => <Circle key={i} cx={x * boardWidth} cy={y * boardHeight} r={boardWidth < 220 ? 3.5 : 5} fill="#596F62" />)}
+      {part.dotGrid?.showEnds && [part.paths[0][0], part.paths[0].at(-1)!].map(([x, y], i) =>
+        <Circle key={i} cx={x * boardWidth} cy={y * boardHeight} r={boardWidth < 220 ? 7 : 10}
+          fill={i ? '#DD9D32' : '#4A8A67'} stroke="#23463C" strokeWidth={1.5} />)}
+      {part.targets?.map((column, side) => column.map((_, row) => <Circle key={`${side}-${row}`}
+        cx={width * (side ? .65 : .35)} cy={height * targetRows![side][row]} r={7}
+        fill="#DDE9D3" stroke="#355D4A" strokeWidth={2} />))}
       {maze && part.paths.map((path,i)=><Polyline key={i} points={coordinates(path,width,height)} stroke="#D3E3CE" strokeWidth={width*.12} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}
       {maze && [part.paths[0][0],part.paths[0].at(-1)!].map(([x,y],i)=><Circle key={i} cx={x*width} cy={y*height} r={width*.025} fill={i?'#C46532':'#258352'} />)}
       {connect && !part.targets && part.paths[0].map(([x,y],i)=><G key={i}>
         <Circle cx={x*width} cy={y*height} r={16} fill="#FCF3D1" stroke="#35583F" strokeWidth={2} />
         <SvgText x={x*width} y={y*height+5} textAnchor="middle" fontSize={16} fill="#25543C">{i+1}</SvgText>
       </G>)}
-      {show && part.paths.slice(0,maze?1:part.paths.length).map((path,i)=><Polyline key={i} points={coordinates(path,width,height)} stroke="#236146" strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}
+      {show && part.paths.slice(0,maze?1:part.paths.length).map((path,i)=><Polyline key={i} points={coordinates(path,boardWidth,boardHeight)} stroke="#245B78" strokeWidth={5} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}
     </Svg>
     {part.targets?.map((column, side) => column.map((tile, index) => {
-      const y = (.10 + .80 * index / (column.length - 1)) * height;
-      const cardHeight = large ? 76 : 60;
+      const y = targetRows![side][index] * height;
+      const cardHeight = food ? (large ? 104 : 88) : (large ? 76 : 64);
       return <View key={`${side}-${index}`} style={[styles.lineTarget, {
         left: width * (side ? .66 : .06), top: y - cardHeight / 2, width: width * .28, height: cardHeight,
       }]}>
-        <Tokens tile={tile} showText={!tile.illustration && !tile.symbol} handSize={targetSize} />
+        {tile.illustration || tile.symbol
+          ? <Tokens tile={tile} showText={false} handSize={targetSize} fruitSize={targetSize} />
+          : <Text style={[styles.targetLabel, koreanWordWrap]}>{tile.text}</Text>}
       </View>;
     }))}
     </View>;
   }
-  return <View style={styles.stack}>
-    {trace && <View style={styles.reference}><Text style={styles.label}>보기</Text>{guide(true)}</View>}
+  const referenceWidth = sideBySide ? width : fitActivityBoard(width, 246);
+  const drawing = <View style={styles.stack}>
     {trace && <Text style={styles.label}>따라 그리기</Text>}
     <WorksheetDrawingBoard width={width} height={height} guide={guide(status==='correct' && part.kind==='clock')}
-      accessibilityLabel={part.prompt} disabled={lock} onStrokesChange={strokeChange} />
+      accessibilityLabel={part.prompt} disabled={lock} onStrokesChange={strokeChange}
+      acceptStroke={trace || part.kind === 'clock' || !!part.targets ? acceptStroke : undefined} />
+  </View>;
+  return <View style={styles.stack}>
+    {trace ? <View style={[styles.stack, sideBySide && styles.tracePair]}>
+      <View style={styles.reference}><Text style={styles.label}>보기</Text>
+        {guide(true, referenceWidth, Math.round(referenceWidth * height / width))}
+      </View>
+      {drawing}
+    </View> : drawing}
     <Result status={status} draw />
   </View>;
 }
 
-export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disabled, seed }: BoardProps) {
+function LanguageGroupBoard({ part, onCorrect, disabled, seed, source }: Omit<BoardProps, 'part'> & { part: LanguageGroup }) {
+  const styles = useResponsiveTextStyles(sheet, tablet);
+  const { contentWidth, fontScale } = useActivityLayout();
+  const wide = contentWidth >= 730 && fontScale <= 1.3;
+  const cardGap = 14;
+  const cardWidth = (wide ? (contentWidth - cardGap) / 2 : contentWidth) - 26;
+  const [solved, setSolved] = useState<number[]>([]);
+  const markCorrect = useCallback((index: number) => {
+    setSolved(current => current.includes(index) ? current : [...current, index]);
+  }, []);
+  useEffect(() => {
+    if (solved.length === part.questions.length) onCorrect();
+  }, [onCorrect, part.questions.length, solved.length]);
+
+  return <QuestionDetailContext.Provider value={null}>
+    <View style={styles.stack}>
+      <Text style={styles.groupProgress} accessibilityLiveRegion="polite">
+        두 문제 모두 풀어보세요. {solved.length}/{part.questions.length}
+      </Text>
+      <View style={{ gap: cardGap, flexDirection: wide ? 'row' : 'column' }}>
+        {part.questions.map((question, index) => <LanguageGroupCard key={index} part={question} index={index} source={source}
+          seed={seed + index} disabled={disabled} cardWidth={cardWidth} onSolve={markCorrect} />)}
+      </View>
+    </View>
+  </QuestionDetailContext.Provider>;
+}
+
+function LanguageGroupCard({ part, index, onSolve, ...props }: Omit<BoardProps, 'onCorrect'> & {
+  index: number; onSolve: (index: number) => void;
+}) {
+  const styles = useResponsiveTextStyles(sheet, tablet);
+  const title = index === 0 ? '첫 번째 문제' : '두 번째 문제';
+  const onCorrect = useCallback(() => onSolve(index), [index, onSolve]);
+  return <View style={styles.languageCard}>
+    <Text accessibilityRole="header" style={styles.groupProgress}>{title}</Text>
+    <PracticeBoard {...props} part={part} onCorrect={onCorrect} inputLabel={`${title} 정답 입력`} />
+  </View>;
+}
+
+export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disabled, seed, cardWidth, inputLabel }: BoardProps) {
   const [passed,setPassed]=useState(false);
   useEffect(()=>{if(passed) {void playSound('correct');onCorrect();}},[passed,onCorrect]);
   const onPass=()=>setPassed(true);
   const handleResponse = useCallback((answer: string) => { if (answer) setPassed(true); }, []);
+  const handleNativeResponse = useCallback((answer: string) => { if (answer) onCorrect(); }, [onCorrect]);
+  if (part.kind === 'spatial-original') return <WorksheetActivity worksheet={worksheetFor(`worksheet-spatial-${part.source}`)!}
+    disabled={disabled} onResponseChange={handleNativeResponse} />;
+  if (part.kind === 'dot-tracing') return <Spatial33DotTracing routes={part.routes} disabled={disabled} onResponseChange={handleNativeResponse} />;
+  if (part.kind === 'language-group') return <LanguageGroupBoard part={part} source={source} seed={seed} disabled={disabled} onCorrect={onCorrect} />;
   if (part.kind === 'wall-maze') return <Spatial18Maze puzzles={part.puzzles} disabled={disabled} onResponseChange={handleResponse} />;
   if (part.kind === 'numbered-dots') return <Spatial25Sequential puzzles={part.puzzles} disabled={disabled} onResponseChange={handleResponse} />;
   if (part.kind === 'ant-shadows') return <Spatial15Matching ants={part.ants} shadows={part.shadows} disabled={disabled} onResponseChange={handleResponse} />;
@@ -450,7 +605,8 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
   if (part.kind === 'clock-reading') return <Spatial32ClockReading clocks={part.clocks} disabled={disabled} onResponseChange={handleResponse} />;
   if (part.kind === 'number-worksheet') return <NumberWorksheetPractice round={part} seed={seed} disabled={disabled} onCorrect={onPass} />;
   if (part.kind === 'color-wheel') return <ColorWheelPractice part={part} disabled={disabled} onCorrect={onPass} />;
-  if (part.kind === 'yut-board') return <YutBoardPractice part={part} disabled={disabled} onCorrect={onPass} />;
+  if (part.kind === 'yut-board') return <RecallYutBoard part={part} disabled={disabled} onCorrect={onPass} />;
+  if (part.kind === 'recall-choice') return <RecallChoiceBoard part={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind==='fruit-equations') {
     return part.variant === '24'
       ? <Attention24Matching round={part} disabled={disabled} onResponseChange={handleResponse} />
@@ -467,27 +623,49 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
   if (part.kind==='flower-shadow') return <FlowerShadowPracticeBoard round={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind==='shape-connect') return <ShapeConnectPracticeBoard round={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind === 'literature') return <SourceWorksheetActivity worksheet={worksheetFor('worksheet-language-26')!}
-    taskOverride={part.task} disabled={!!disabled} onResponseChange={answer => { if (answer) onCorrect(); }} />;
-  if (part.kind === 'word-choices') return <WordChoiceBoard round={part} disabled={disabled} onResponseChange={answer => { if (answer) onCorrect(); }} />;
-  if (part.kind==='pick' && source && writingSources.has(source)) return <WrittenAnswer part={part} disabled={disabled} onCorrect={onPass} fruitCard={source === '7'} />;
+    taskOverride={part.task} disabled={!!disabled} onResponseChange={handleNativeResponse} />;
+  if (part.kind === 'country') {
+    const { flag, hints, task } = part.country;
+    const flagHint = [flag, '국기'] as const;
+    return <SourceWorksheetActivity worksheet={worksheetFor('worksheet-language-68')!}
+      taskOverride={part.original ? undefined : task} galleryOverride={part.original ? undefined : {
+        atlas: worksheetAtlases['country-hints'],
+        pictures: [flagHint, ...hints].map(([symbol, label]) => ({ index: countryHintGlyphs[symbol], label })),
+      }} disabled={!!disabled} onResponseChange={handleNativeResponse} />;
+  }
+  if (part.kind === 'ingredient-match') return <Language82Matching round={part.round} disabled={disabled} onResponseChange={handleNativeResponse} />;
+  if (part.kind === 'word-choices') return <WordChoiceBoard round={part} disabled={disabled} cardWidth={cardWidth} onResponseChange={handleNativeResponse} />;
+  if (part.kind==='pick' && source && writingSources.has(source)) return <WrittenAnswer part={part} disabled={disabled} onCorrect={onPass}
+    fruitCard={source === '7'} initialSound={source === '92'} cardWidth={cardWidth} inputLabel={inputLabel} />;
   if (part.kind==='addition') return <AdditionWorksheet problems={part.problems} disabled={disabled} lockCompleted
     onResultChange={answers => { if (answers) onCorrect(); }} />;
   if (part.kind==='match') return <Matching part={part} onCorrect={onPass} disabled={disabled} seed={seed} />;
   if (part.kind==='sudoku') return <SudokuBoard part={part} onCorrect={onPass} disabled={disabled} />;
   if ('paths' in part) return <LineBoard part={part} onCorrect={onPass} disabled={disabled} />;
-  return <Picking part={part} onCorrect={onPass} disabled={disabled} />;
+  return <Picking part={part} onCorrect={onPass} disabled={disabled} cardWidth={cardWidth} />;
 }
 
 const sheet=StyleSheet.create({
   stack:{gap:12},
+  groupProgress: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: '#28583A' },
+  languageCard: { flex: 1, minWidth: 0, gap: 10, padding: 12, borderWidth: 1, borderColor: '#D7E0CE',
+    borderRadius: 19, backgroundColor: '#FFFFFF' },
   lineTarget: { position: 'absolute', borderRadius: 12, borderWidth: 1, borderColor: '#BFCDB9',
     backgroundColor: '#F8FBF4', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  targetLabel: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 20, textAlign: 'center', color: '#273B31' },
+  tracePair: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', gap: 20 },
   writeInput:{minHeight:68,borderRadius:16,borderWidth:2,borderColor:'#B8CCB7',backgroundColor:'#FFFFFF',paddingHorizontal:18,fontFamily:fonts.bold,fontSize:25,color:'#273B31'},
   writeCorrect:{borderColor:'#4E8D5B',backgroundColor:'#EAF5E7'},
   panel:{backgroundColor:'#F4F7ED',borderColor:'#D7E0CE',borderWidth:1,borderRadius:19,padding:12,gap:8},
   clueCard: { paddingHorizontal: 16, paddingVertical: 13 },
   clueQuestion: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 31, color: '#25442C' },
   clueReply: { fontFamily: fonts.regular, fontSize: 20, lineHeight: 31, color: '#273B31' },
+  syllableRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  syllableCard: { flexGrow: 1, flexBasis: '46%', minWidth: 125, minHeight: 96, padding: 12,
+    alignItems: 'center', justifyContent: 'center', gap: 4, backgroundColor: '#FFF3D1',
+    borderWidth: 1, borderColor: '#E1CD93', borderRadius: 17 },
+  syllableLabel: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 27, color: '#675526' },
+  syllableLetters: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 43, color: '#273B31', textAlign: 'center' },
   tiles:{flexDirection:'row', flexWrap:'wrap',alignItems:'center',justifyContent:'center',gap:8},
   displayTile:{minWidth:43,minHeight:46,alignItems:'center',justifyContent:'center',padding:3},
   countTile:{flexShrink:1,maxWidth:'43%'},
@@ -509,9 +687,12 @@ const sheet=StyleSheet.create({
   tileText:{fontFamily:fonts.bold,fontSize:22,lineHeight:32,color:'#273B31',textAlign:'center'},
   label:{fontFamily:fonts.bold,fontSize:21,lineHeight:30,color:'#2B4E39',textAlign:'center'},
   caption:{fontFamily:fonts.medium,fontSize:23,lineHeight:35,color:'#304D37',textAlign:'center'},
+  initialSoundCaption: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 48, letterSpacing: 3,
+    backgroundColor: '#FFF3D1', borderRadius: 14, paddingVertical: 6 },
   options:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8},
   action:{flexGrow:1,minWidth:70,minHeight:57,justifyContent:'center',alignItems:'center',paddingVertical:7,paddingHorizontal:10,borderWidth:2,borderRadius:14,borderColor:'#B4CAB3',backgroundColor:'#FFFDF7'},
   pairedChoice: { flexBasis: '46%', minHeight: 66 },
+  foodChoice: { flexBasis: '31%', minWidth: 142, minHeight: 146 },
   columns:{flexDirection:'row',gap:12},
   column:{flex:1,gap:7,minWidth:0},
   selected:{borderColor:'#9D6023',backgroundColor:'#FFF0C8'},
@@ -523,6 +704,7 @@ const sheet=StyleSheet.create({
   paintCell:{width:58,height:58,borderRadius:29,borderWidth:3,borderColor:'#81947D',backgroundColor:'#FFF',alignItems:'center',justifyContent:'center'},
   badCell:{borderColor:'#BD3F30'},
   sudoku:{alignSelf:'center',width:'100%',maxWidth:420,flexDirection:'row',flexWrap:'wrap',borderWidth:2,borderColor:'#395D46'},
+  sudokuHelp: { gap: 5, padding: 10, borderRadius: 12, backgroundColor: '#F4F7ED' },
   square:{width:'25%',minHeight:58,borderWidth:1,borderColor:'#9EAEA0',backgroundColor:'#FFFDF8',alignItems:'center',justifyContent:'center'},
   dividerRight:{borderRightWidth:3,borderRightColor:'#395D46'},
   dividerBottom:{borderBottomWidth:3,borderBottomColor:'#395D46'},

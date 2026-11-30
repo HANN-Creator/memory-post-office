@@ -1,7 +1,9 @@
-import { memoryPracticeId, practiceCount, practiceOffset, type PracticeTrack } from './practiceSequence';
+import { isContinuousWorksheet, memoryPracticeId, practiceCount, practiceOffset, type PracticeTrack } from './practiceSequence';
 import { worksheets } from './worksheetCatalog';
 
 export const practiceTestFirstQuestion = 2;
+export const practiceTestMinimum = (source: string) =>
+  isContinuousWorksheet(source) || ['13', '68', '82'].includes(source) ? 1 : practiceTestFirstQuestion;
 export const practiceTracks: readonly PracticeTrack[] = [
   ...worksheets.map(({ id, sourceNumber, activityId, title }) => ({
     id, source: sourceNumber, domain: activityId, title,
@@ -14,7 +16,7 @@ export function practiceTestRound(id: string, input: string) {
   const value = input.trim();
   if (!track || !/^\d{1,3}$/.test(value)) return null;
   const displayedNumber = Number(value);
-  if (displayedNumber < practiceTestFirstQuestion || displayedNumber > practiceCount) return null;
+  if (displayedNumber < practiceTestMinimum(track.source) || displayedNumber > practiceCount) return null;
   return { track, displayedNumber, number: displayedNumber - practiceOffset(id) };
 }
 

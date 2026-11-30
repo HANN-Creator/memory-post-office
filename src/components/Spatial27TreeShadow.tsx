@@ -76,7 +76,7 @@ export function Spatial27TreeShadow({ practiceRows, disabled = false, onResponse
           accessibilityLabel={`${index + 1}번 그림자${isRight ? ', 정답' : isWrong ? ', 오답' : ''}`}
           accessibilityState={{ selected: isRight || isSelected, disabled: disabled || example || feedback === 'correct' }}
           disabled={disabled || example || feedback === 'correct'} onPress={() => choose(index)}
-          style={({ pressed }) => [styles.tile, { backgroundColor: tileColors[tree] }, isRight && styles.rightTile, isWrong && styles.wrongTile, pressed && styles.pressed]}>
+          style={({ pressed }) => [styles.tile, { backgroundColor: tileColors[tree % tileColors.length] }, isRight && styles.rightTile, isWrong && styles.wrongTile, pressed && styles.pressed]}>
           <View style={styles.numberBadge}><Text style={styles.numberText}>{index + 1}</Text></View>
           <TreeShape kind={shadowKind} shadow size={110} />
           {isRight && <View style={styles.resultBadge}><Text style={styles.resultBadgeText}>정답 ✓</Text></View>}

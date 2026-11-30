@@ -12,11 +12,17 @@ require.extensions['.ts'] = (mod, filename) => {
 };
 
 const { worksheets } = require('../src/data/worksheetCatalog.ts');
+const { lessonFor } = require('../src/data/exercises.ts');
 const { drawingFeedback } = require('../src/data/practiceDrawing.ts');
 const { sourceWorksheetTasks } = require('../src/data/sourceWorksheetTasks.ts');
 const { foodWordRound, proverbRound } = require('../src/data/wordChoiceRounds.ts');
 const wordChoiceIcons = require('../src/data/wordChoiceIcons.json');
-const { fruitWordParts, practiceCount, practiceLevel, practiceParts, worksheetStarterParts } = require('../src/data/practiceRounds.ts');
+const countryHintIcons = require('../src/data/countryHintIcons.json');
+const initialSoundIcons = require('../src/data/initialSoundIcons.json');
+const { fruitWordParts, practiceCount, practiceLevel, practiceParts, scramble, worksheetStarterParts } = require('../src/data/practiceRounds.ts');
+const { executionWorksheetCounts, isContinuousWorksheet, recallWorksheetCounts, spatialWorksheetCounts } = require('../src/data/practiceSequence.ts');
+const { yutCells, yutNames, yutRoutes } = require('../src/data/recallPractice.ts');
+const { executionFoodRound } = require('../src/data/executionFood.ts');
 const { activityHistory } = require('../src/data/activityHistory.ts');
 const { selectTodayActivity } = require('../src/data/todayActivity.ts');
 const { openWorksheet, worksheetDestination } = require('../src/navigation/openWorksheet.ts');
@@ -30,9 +36,17 @@ test('preview covers every area and maps the visible additional question to the 
   for (const track of practiceTracks) {
     assert.equal(practiceTestRound(track.id, '2').number, track.id === 'daily-memory' ? 2 : 1);
     assert.equal(practiceTestRound(track.id, '100').number, practiceLimit(track.id));
-    for (const input of ['1', '101', '', '2.5', '2e1']) assert.equal(practiceTestRound(track.id, input), null);
+    const first = practiceTestRound(track.id, '1');
+    if (isContinuousWorksheet(track.source) || ['13', '68', '82'].includes(track.source)) assert.equal(first?.number, 0);
+    else assert.equal(first, null);
+    for (const input of ['101', '', '2.5', '2e1']) assert.equal(practiceTestRound(track.id, input), null);
   }
   assert.equal(practiceTestRound('not-a-worksheet', '2'), null);
+  for (const id of ['worksheet-language-41', 'worksheet-language-61']) assert.equal(practiceTestRound(id, '2'), null);
+  assert.equal(practiceTestRound('worksheet-language-72', '2'), null);
+  assert.ok(practiceTestRound('worksheet-language-35', '2'));
+  assert.deepEqual(worksheets.filter(worksheet => worksheet.title.startsWith('끝말잇기')).map(worksheet => worksheet.id), ['worksheet-language-13']);
+  assert.ok(!lessonFor('language').some(exercise => exercise.id.startsWith('word-chain-')));
 });
 
 test('the browser preview opens only when requested on a loopback host', () => {
@@ -94,17 +108,22 @@ test('fruit spelling keeps the first worksheet and mixes forty distinct illustra
 });
 
 test('the first language worksheets use the same choice activities as their additional questions', () => {
-  const chain = worksheetStarterParts('13');
-  let previous = '김치';
-  assert.equal(chain.length, 5);
-  for (const part of chain) {
-    assert.equal(part.kind, 'pick');
-    assert.ok(part.caption.endsWith(`${previous} → □`));
-    assert.equal(part.answer[0], previous.at(-1));
-    assert.deepEqual(part.options.filter(({ text }) => text[0] === previous.at(-1)).map(({ text }) => text), [part.answer]);
-    previous = part.answer;
+  const starter = worksheetStarterParts('13');
+  const additional = practiceParts('13', 1, 2);
+  assert.ok(starter[0].caption.startsWith('김치'));
+  assert.notEqual(additional[0].caption, starter[0].caption);
+  for (const chain of [starter, additional]) {
+    assert.equal(chain.length, 5);
+    let previous = chain[0].caption.split(' → ')[0];
+    for (const part of chain) {
+      assert.equal(part.kind, 'pick');
+      assert.ok(part.caption.endsWith(`${previous} → □`));
+      assert.equal(part.options.length, 4);
+      assert.equal(part.answer[0], previous.at(-1));
+      assert.deepEqual(part.options.filter(({ text }) => text[0] === previous.at(-1)).map(({ text }) => text), [part.answer]);
+      previous = part.answer;
+    }
   }
-  assert.notEqual(practiceParts('13', 1, 2)[0].caption, chain[0].caption);
 
   const pictureWords = worksheetStarterParts('14');
   assert.equal(pictureWords.length, 5);
@@ -309,17 +328,90 @@ test('additional arithmetic connections retain the five illustrated pairs from e
 });
 
 test('weather practice keeps the full forecast and each answer comes from the visible table', () => {
-  for (const number of [1, 2, 25, 26, 50, 76, 99]) {
+  const weather = new Set();
+  for (let number = 0; number < practiceCount; number++) {
     const [round] = practiceParts('12', number);
     assert.equal(round.kind, 'weather-table');
     assert.equal(round.forecast.length, 4);
     assert.equal(round.questions.length, 3);
-    assert.equal(round.questions[0].answer, round.forecast.find(item => item.icon === 'partly').day);
-    assert.equal(round.questions[1].answer, round.forecast.find(item => item.icon === 'rainy').day);
-    assert.equal(round.questions[2].answer, round.forecast.filter(item => item.icon === 'sunny').map(item => item.day).join(', '));
+    const dates = round.forecast.map(item => item.day);
+    for (const item of round.forecast) {
+      weather.add(item.icon);
+      if (item.icon === 'snowy') assert.ok([12, 1, 2].includes(round.month));
+    }
+    for (const question of round.questions) {
+      assert.equal(question.answer, round.forecast.filter(item => item.icon === question.weather).map(item => item.day).join(', '));
+      assert.equal(new Set(question.options).size, 4);
+      assert.ok(question.options.includes(question.answer));
+      assert.ok(question.options.every(option => option.split(', ').every(date => dates.includes(date))));
+    }
   }
+  assert.equal(weather.size, 6);
 });
 
+test('reminiscence rounds preserve workbook tasks, original clues, and one hundred distinct rounds per activity', () => {
+  const sources = Object.entries(recallWorksheetCounts);
+  assert.deepEqual(worksheets.filter(item => item.activityId === 'reminiscence').map(item => item.sourceNumber), sources.map(([source]) => source));
+  assert.deepEqual(worksheetStarterParts('12')[0].questions.map(part => part.answer), ['5일', '7일', '6일, 8일']);
+  assert.deepEqual(worksheetStarterParts('34').map(part => part.answer), ['나훈아', '이미자', '남진', '설운도', '태진아']);
+  assert.equal(worksheetStarterParts('43')[0].answer, '제비');
+  assert.deepEqual(worksheetStarterParts('59').map(part => [part.answer, part.art.index]), [['연', 0], ['제기', 1]]);
+  assert.equal(worksheetStarterParts('85')[0].answer, '한옥');
+  assert.deepEqual(worksheetStarterParts('93')[0].moves, [[7, 8], [25, 26]]);
+  assert.equal(yutCells.length, 31);
+
+  const illustratedWorks = new Set(), oldItems = new Set(), singerNames = new Set(), placeTypes = new Set();
+  for (const [source, count] of sources) {
+    const expected = worksheetStarterParts(source);
+    const rounds = new Set();
+    assert.deepEqual(practiceParts(source, 0), expected);
+    for (let number = 0; number < practiceCount; number++) {
+      const parts = practiceParts(source, number);
+      const first = parts[0];
+      assert.equal(first.kind, expected[0].kind);
+      if (first.kind === 'weather-table') {
+        assert.equal(parts.length, 1);
+        assert.equal(first.questions.length, count);
+        rounds.add(JSON.stringify([first.month, first.forecast]));
+      } else if (first.kind === 'yut-board') {
+        assert.equal(parts.length, 1);
+        assert.equal(first.moves.length + 1, count);
+        assert.equal(first.sticks.length, 4);
+        assert.equal(first.sticks.filter(Boolean).length, first.spaces % 5);
+        assert.equal(first.result, yutNames[first.spaces - 1]);
+        assert.notEqual(first.moves[0][0], first.moves[1][0]);
+        for (const [index, path] of first.moves.entries()) {
+          assert.equal(path.length, first.spaces + 1);
+          assert.deepEqual(path, first.lanes[index].slice(0, path.length));
+          assert.ok(yutRoutes.some(route => path.every((cell, offset) => route[route.indexOf(path[0]) + offset] === cell)));
+        }
+        rounds.add(JSON.stringify(first.moves));
+      } else {
+        assert.equal(parts.length, count);
+        assert.equal(new Set(parts.map(part => part.answer)).size, count);
+        for (const part of parts) {
+          assert.equal(new Set(part.options).size, 4);
+          assert.ok(part.options.includes(part.answer));
+          if (source === '34') {
+            assert.ok(part.initials && part.song);
+            singerNames.add(part.answer);
+          } else {
+            assert.ok(part.art);
+          }
+          if (source === '43') illustratedWorks.add(part.heading.replace('고전 소설 · ', ''));
+          if (source === '59') oldItems.add(part.answer);
+          if (source === '85') placeTypes.add(part.answer);
+        }
+        rounds.add(JSON.stringify(parts.map(part => part.places ?? (part.heading ? [part.heading, part.prompt] : part.answer)).sort()));
+      }
+    }
+    assert.equal(rounds.size, practiceCount, `worksheet ${source} reuses a round`);
+  }
+  assert.equal(illustratedWorks.size, 20);
+  assert.equal(oldItems.size, 21);
+  assert.equal(singerNames.size, 26);
+  assert.equal(placeTypes.size, 8);
+});
 test('flower shadow practice uses the original flower illustration family', () => {
   for (const number of [1, 2, 50, 75, 99]) {
     const [round] = practiceParts('4', number, number + 1);
@@ -327,7 +419,7 @@ test('flower shadow practice uses the original flower illustration family', () =
     assert.equal(round.shadowKinds.length, 4);
     assert.equal(new Set(round.shadowKinds).size, 4);
     assert.equal(round.shadowKinds[round.correctIndex], round.flowerKind);
-    assert.ok(round.shadowKinds.every(kind => kind >= 0 && kind < 6));
+    assert.ok(round.shadowKinds.every(kind => kind >= 0 && kind < 12));
   }
 });
 
@@ -382,7 +474,9 @@ test('every visible activity has 100 distinct and answerable rounds', () => {
   for (const source of [...worksheets.map(item => item.sourceNumber), 'memory']) {
     const rounds = new Set();
     for (let number = 1; number <= practiceCount; number++) {
-      const parts = practiceParts(source, number);
+      const parts = isContinuousWorksheet(source)
+        ? number === 1 ? worksheetStarterParts(source) : practiceParts(source, number - 1, number)
+        : practiceParts(source, number);
       rounds.add(JSON.stringify(parts));
       assert.ok(parts.length, `${source}/${number} has no parts`);
       for (const part of parts) {
@@ -433,26 +527,43 @@ test('language literature uses the original passage and three choices, with a di
   assert.equal(positions.size, 3);
 });
 
-test('proverbs and foods present one illustrated choice problem per screen', () => {
+function languageGroupAt(source, displayed) {
+  const parts = displayed === 1 ? worksheetStarterParts(source) : practiceParts(source, displayed - 1, displayed);
+  assert.equal(parts.length, 1);
+  const [group] = parts;
+  assert.equal(group.kind, 'language-group');
+  assert.equal(group.questions.length, 2);
+  return group.questions;
+}
+
+test('proverbs and foods present two distinct illustrated choice problems per counted round', () => {
   const blanks = round => round.segments.filter(segment => typeof segment !== 'string');
   const proverbs = [];
   const foods = [];
+  const pairs = { '31': new Set(), '35': new Set() };
   for (let displayed = 1; displayed <= practiceCount; displayed++) {
     for (const [source, factory, collection] of [['31', proverbRound, proverbs], ['35', foodWordRound, foods]]) {
       const round = factory(displayed);
-      if (displayed > 1) assert.deepEqual(practiceParts(source, displayed - 1, displayed), [round]);
-      assert.equal(round.kind, 'word-choices');
-      assert.equal(round.segments.map(segment => typeof segment === 'string' ? segment : segment.answer).join(''), round.sentence);
-      for (const { answer, options } of blanks(round)) {
-        assert.equal(new Set(options).size, 3, round.sentence);
-        assert.equal(options.filter(option => option === answer).length, 1, round.sentence);
-      }
-      if (round.pictures.kind === 'symbols') {
-        for (const symbol of round.pictures.symbols) assert.ok(Number.isInteger(wordChoiceIcons.glyphs[symbol]), round.sentence);
+      const questions = languageGroupAt(source, displayed);
+      assert.deepEqual(questions[0], round);
+      assert.notEqual(questions[0].sentence, questions[1].sentence);
+      pairs[source].add(questions.map(question => question.sentence).sort().join('|'));
+      for (const question of questions) {
+        assert.equal(question.kind, 'word-choices');
+        assert.equal(question.segments.map(segment => typeof segment === 'string' ? segment : segment.answer).join(''), question.sentence);
+        for (const { answer, options } of blanks(question)) {
+          assert.equal(new Set(options).size, 3, question.sentence);
+          assert.equal(options.filter(option => option === answer).length, 1, question.sentence);
+        }
+        if (question.pictures.kind === 'symbols') {
+          for (const symbol of question.pictures.symbols) assert.ok(Number.isInteger(wordChoiceIcons.glyphs[symbol]), question.sentence);
+        }
       }
       collection.push(round);
     }
   }
+  assert.equal(pairs['31'].size, practiceCount);
+  assert.equal(pairs['35'].size, practiceCount);
   assert.equal(proverbs[0].sentence, '소 잃고 외양간 고친다.');
   assert.equal(proverbs[1].sentence, '가재는 게 편이라.');
   assert.deepEqual(proverbs.slice(0, 2).map(round => blanks(round).length), [2, 2]);
@@ -467,6 +578,103 @@ test('proverbs and foods present one illustrated choice problem per screen', () 
     assert.equal(blanks(round).length, 1, round.sentence);
     assert.ok(blanks(round)[0].options.every(option => /^[가-힣]$/.test(option)), round.sentence);
   }
+});
+
+test('each syllable round has two different words with two clues and four choices apiece', () => {
+  const rounds = Array.from({ length: practiceCount }, (_, i) => languageGroupAt('60', i + 1));
+  const questions = rounds.flat();
+  assert.deepEqual(rounds.slice(0, 6).map(([part]) => part.answer), ['그네', '자두', '우주', '조개', '로봇', '딸기']);
+  assert.deepEqual(questions[0].syllables, ['ㄱ + ㅡ', 'ㄴ + ㅔ']);
+  assert.deepEqual(rounds[4][0].syllables, ['ㄹ + ㅗ', 'ㅂ + ㅗ + ㅅ']);
+  assert.equal(new Set(questions.map(part => part.answer)).size, practiceCount);
+  assert.equal(new Set(rounds.map(parts => parts.map(part => part.answer).sort().join('|'))).size, practiceCount);
+  assert.ok(rounds.every(([first, second]) => first.answer !== second.answer));
+  for (const part of questions) {
+    assert.equal(part.kind, 'pick');
+    assert.equal(part.syllables.length, 2);
+    assert.equal(new Set(part.options.map(option => option.text)).size, 4);
+    assert.ok(part.options.some(option => option.text === part.answer));
+  }
+});
+
+test('country riddles show a flag and three distinct, changing illustrations for each of 30 countries', () => {
+  const previousHints = new Map();
+  for (let displayed = 1; displayed <= practiceCount; displayed++) {
+    const [part] = practiceParts('68', displayed - 1, displayed);
+    assert.equal(part.kind, 'country');
+    assert.equal(part.original, displayed === 1);
+    const { flag, name, hints, task } = part.country;
+    assert.equal(task.fields[0].answer, name);
+    if (name === '대한민국') assert.deepEqual(task.fields[0].alternatives, ['한국', '남한']);
+    assert.equal(hints.length, 3);
+    assert.equal(new Set(hints.map(([symbol]) => symbol)).size, 3);
+    for (const symbol of [flag, ...hints.map(([glyph]) => glyph)]) assert.ok(Number.isInteger(countryHintIcons.glyphs[symbol]), name);
+    const fingerprint = hints.map(([glyph]) => glyph).sort().join(' ');
+    const seen = previousHints.get(name) ?? new Set();
+    assert.ok(!seen.has(fingerprint), name);
+    seen.add(fingerprint);
+    previousHints.set(name, seen);
+  }
+  assert.equal(previousHints.size, 30);
+});
+
+test('ingredient matching retains the starter layout and rotates 48 illustrated ingredients', () => {
+  const seen = new Set();
+  for (let displayed = 1; displayed <= practiceCount; displayed++) {
+    const [part] = practiceParts('82', displayed - 1, displayed);
+    assert.equal(part.kind, 'ingredient-match');
+    const { pictures, names } = part.round;
+    assert.equal(new Set(names).size, 4);
+    assert.equal(pictures.length, 4);
+    assert.deepEqual(pictures.map(({ name }) => name).sort(), [...names].sort());
+    assert.ok(pictures.some(({ name }, index) => names[index] !== name));
+    for (const { name, symbol } of pictures) {
+      seen.add(name);
+      if (displayed > 1) assert.ok(Number.isInteger(wordChoiceIcons.glyphs[symbol]), name);
+    }
+    if (displayed === 1) assert.deepEqual(pictures.map(({ name }) => name), ['오이', '완두콩', '양파', '당근']);
+  }
+  assert.equal(seen.size, 48);
+});
+
+test('each action round uses two distinct scenes and four choices for each scene', () => {
+  const rounds = Array.from({ length: practiceCount }, (_, i) => languageGroupAt('90', i + 1));
+  const questions = rounds.flat();
+  assert.deepEqual(rounds.slice(0, 2).map(([part]) => part.answer), ['물레질', '구슬 꿰기']);
+  assert.equal(new Set(questions.map(part => part.answer)).size, practiceCount);
+  assert.equal(new Set(rounds.map(parts => parts.map(part => part.answer).sort().join('|'))).size, practiceCount);
+  assert.ok(rounds.every(([first, second]) => first.answer !== second.answer));
+  for (const [index, [part]] of rounds.entries()) {
+    assert.deepEqual(part.display[0].illustration, { kind: 'atlas', source: index < 2 ? '90' : '90-scenes', index: index < 2 ? index : index - 2 });
+  }
+  for (const part of questions) {
+    assert.equal(part.kind, 'pick');
+    assert.equal(part.display.length, 1);
+    assert.equal(new Set(part.options.map(option => option.text)).size, 4);
+    assert.ok(part.options.some(option => option.text === part.answer));
+  }
+});
+
+test('first-sound rounds use two different words each and never repeat words or pictures', () => {
+  const rounds = Array.from({ length: practiceCount }, (_, i) => languageGroupAt('92', i + 1));
+  const questions = rounds.flat();
+  assert.equal(questions[0].answer, '거북이');
+  assert.equal(questions[0].caption, 'ㄱ ㅂ ㅇ');
+  assert.equal(rounds[8][0].caption, 'ㄱ ㅇ ㅇ');
+  assert.equal(new Set(questions.map(part => part.answer)).size, practiceCount * 2);
+  const pictures = new Set();
+  for (const part of questions) {
+    assert.equal(part.kind, 'pick');
+    assert.match(part.caption, /^[ㄱ-ㅎ]( [ㄱ-ㅎ])*$/);
+    assert.equal(part.caption.split(' ').length, part.answer.length, part.answer);
+    assert.equal(part.display.length, 1);
+    const { source, index } = part.display[0].illustration;
+    const iconData = { 'word-icons': wordChoiceIcons, 'country-hints': countryHintIcons, '92-word-icons': initialSoundIcons }[source];
+    assert.ok(Number.isInteger(index) && index >= 0 &&
+      (source === '92' ? index < 9 : Object.values(iconData.glyphs).includes(index)), part.answer);
+    pictures.add(`${source}:${index}`);
+  }
+  assert.equal(pictures.size, practiceCount * 2);
 });
 
 test('addition practice presents four illustrated equations together, including two-digit sums', () => {
@@ -500,6 +708,158 @@ test('the flag board keeps six pairs to draw and the destinations match each fla
       assert.equal(part.targets[0][index].symbol, part.targets[1][Math.round((y - .10) * 5 / .80)].symbol);
     });
   }
+});
+
+test('all spatial rounds retain the workbook task counts and valid picture choices', () => {
+  const originals = [...worksheets].filter(worksheet => worksheet.activityId === 'spatial');
+  assert.deepEqual(originals.map(({ sourceNumber }) => sourceNumber).sort(), Object.keys(spatialWorksheetCounts).sort());
+  for (const { sourceNumber } of originals) {
+    for (let displayed = 1; displayed <= practiceCount; displayed++) {
+      const parts = displayed === 1 ? worksheetStarterParts(sourceNumber) : practiceParts(sourceNumber, displayed - 1, displayed);
+      const [first] = parts;
+      const count = ({ 'spatial-original': () => spatialWorksheetCounts[sourceNumber], 'ant-shadows': () => first.ants.length,
+        'wall-maze': () => first.puzzles.length, 'numbered-dots': () => first.puzzles.length,
+        'tree-shadows': () => first.rows.length, 'clock-reading': () => first.clocks.length, 'dot-tracing': () => first.routes.length,
+        connect: () => first.paths.length })[first.kind]?.() ?? parts.length;
+      assert.equal(count, spatialWorksheetCounts[sourceNumber], `${sourceNumber}/${displayed}`);
+      for (const part of parts) {
+        if (part.kind === 'sudoku') {
+          for (const tile of part.symbols) {
+            const { source, index } = tile.illustration;
+            const iconData = { 'word-icons': wordChoiceIcons, 'country-hints': countryHintIcons, '92-word-icons': initialSoundIcons }[source];
+            assert.ok(Object.values(iconData.glyphs).includes(index), tile.text);
+          }
+        }
+        if (part.options?.[0]?.symbol === 'piece') {
+          const normalizedShape = shape => shape.map(([x, y]) =>
+            [x - Math.min(...shape.map(point => point[0])), y - Math.min(...shape.map(point => point[1]))]
+          ).sort().join('|');
+          const cavity = part.display.find(tile => tile.symbol === 'cavity');
+          const fits = part.options.filter(option => normalizedShape(option.shape) === normalizedShape(cavity.shape));
+          assert.equal(fits.length, 1);
+          assert.equal(fits[0].text, part.answer);
+          assert.equal(part.options.length, 5);
+        }
+      }
+    }
+  }
+});
+
+test('spatial drawing gives partial credit, rejects extra strokes, and accepts either tracing direction', () => {
+  const stroke = path => path.map(([x, y]) => ({ x, y }));
+  for (const source of ['51', '76', '97']) {
+    const [board] = worksheetStarterParts(source);
+    assert.equal(drawingFeedback(board, [stroke(board.paths[0])]), 'partial');
+    assert.equal(drawingFeedback(board, board.paths.map(stroke)), 'correct');
+    const wrong = [board.paths[0][0], board.paths[1][1]];
+    assert.equal(drawingFeedback(board, [stroke(wrong)]), 'wrong');
+    assert.equal(drawingFeedback(board, [...board.paths.map(stroke), stroke(wrong)]), 'wrong');
+  }
+  for (const source of ['75', '80']) {
+    const [part] = worksheetStarterParts(source);
+    assert.equal(drawingFeedback(part, [stroke(part.paths[0].slice(0, 2))]), 'partial');
+    assert.equal(drawingFeedback(part, [stroke([...part.paths[0]].reverse())]), 'correct');
+  }
+  assert.deepEqual(worksheetStarterParts('79').map(part => [part.hour, part.minute]), [[1,35], [12,15], [7,55], [10,0]]);
+});
+
+test('execution rounds preserve the full workbook tasks, valid solutions, and illustrated variety', () => {
+  const sources = worksheets.filter(worksheet => worksheet.activityId === 'sequence').map(worksheet => worksheet.sourceNumber);
+  assert.deepEqual(sources.sort(), Object.keys(executionWorksheetCounts).sort());
+  const originals = ['30', '48', '52', '62', '63', '71', '73', '81', '83'].map(source => worksheetStarterParts(source)[0]);
+  assert.deepEqual(originals.map(part => part.cards.map(card => card.answer)), [
+    [11,41,51,71,91], [23,15,14,14,17,19], [16,24,28,33,47,60,66,72], [23,25,30,33,45,48],
+    [20,10,40,30], [88,94,98,103,107,120,126,132],
+    ['5374','7653','3564','4631','1362','3547','5137','1437','2137'], [80,60,70,50], ['4213542135','123412123412'],
+  ]);
+  const words = { '63': new Set(), '81': new Set() };
+  const menus = new Set(), cuisines = new Set(), pictures = new Set();
+
+  for (const source of sources) {
+    for (let displayed = 1; displayed <= practiceCount; displayed++) {
+      const parts = practiceParts(source, displayed - 1, displayed);
+      const [first] = parts;
+      const count = first.kind === 'number-worksheet' ? first.cards.length + (first.decodedWord ? 1 : 0)
+        : first.kind === 'sudoku' ? first.blanks.length : first.paths.length + parts.length - 1;
+      assert.equal(count, executionWorksheetCounts[source], `${source}/${displayed}`);
+      if (first.trail) {
+        const slots = first.trail.rows.flatMap(row => row.slots);
+        assert.deepEqual(first.trail.rows.map(row => row.slots.length), source === '30' ? [3, 4, 3] : [5, 5, 5]);
+        slots.filter(slot => slot.card !== undefined).forEach(slot => assert.equal(first.cards[slot.card].answer, slot.number));
+        const lines = source === '30' ? [slots] : first.trail.rows.map(row => row.slots);
+        lines.forEach(line => line.slice(1).forEach((slot, i) => assert.equal(slot.number - line[i].number, source === '30' ? 10 : 1)));
+      }
+      if (first.decodedWord) {
+        const { codes, letters, answer, options } = first.decodedWord;
+        words[source].add(answer);
+        assert.equal(codes.map(code => letters[first.cards.findIndex(card => card.answer === code)]).join(''), answer);
+        assert.equal(new Set(options).size, 4);
+        assert.equal(options.filter(option => option === answer).length, 1);
+        for (const { tokens, answer } of first.cards) {
+          assert.ok(Number(tokens[0]) > 0);
+          assert.equal(Number(tokens[0]) + (tokens[1] === '−' ? -1 : 1) * Number(tokens[2]), answer + Number(tokens[6]));
+        }
+      }
+      if (source === '48') {
+        assert.equal(first.legend.length, 9);
+        for (const { tokens, answer } of [first.example, ...first.cards]) {
+          assert.equal(tokens[0] + 1 + (tokens[1] === '−' ? -1 : 1) * (tokens[2] + 1) + tokens[4] + 1, answer);
+        }
+      }
+      if (source === '73' || source === '83') {
+        for (const card of first.cards) {
+          assert.equal(card.tokens.filter(token => token !== null).map(token => token + 1).join(''), card.answer);
+          if (card.options) {
+            assert.equal(new Set(card.options).size, 4);
+            assert.equal(card.options.filter(option => option === card.answer).length, 1);
+            assert.ok(card.options.every(option => /^[1-7]{4}$/.test(option)));
+          }
+        }
+        if (source === '83') assert.deepEqual(first.cards.map(card => card.tokens.length), [10, 12]);
+      }
+      if (source === '42') {
+        const seed = (displayed - 1) * 181 + 42 * 1821;
+        const { foods, answer } = executionFoodRound(displayed - 2, seed, scramble);
+        assert.equal(foods.filter(food => food.main === answer.main).length, 1);
+        assert.equal(new Set(foods.filter(food => food.main !== answer.main).map(food => food.main)).size, 1);
+        menus.add(foods.map(food => food.name).sort().join('|'));
+        foods.forEach(food => cuisines.add(food.name));
+        assert.equal(parts[1].answer, answer.name);
+        assert.equal(parts[1].options.length, 3);
+        assert.ok(parts[1].options.every(option => option.illustration.kind === 'food-plate' || option.illustration.source === '42'));
+        assert.equal(drawingFeedback(first, first.paths.map(path => path.map(([x, y]) => ({ x, y })))), 'correct');
+      }
+      if (source === '67') {
+        pictures.add(first.symbols.map(symbol => symbol.text).join('|'));
+        assert.equal(first.boxes, false);
+        for (const i of [0, 1, 2, 3]) {
+          assert.equal(new Set(first.result.slice(i * 4, i * 4 + 4)).size, 4);
+          assert.equal(new Set(first.result.filter((_, index) => index % 4 === i)).size, 4);
+        }
+        const grid = first.result.map((value, i) => first.blanks.includes(i) ? -1 : value);
+        function solutions(position) {
+          if (position === first.blanks.length) return 1;
+          const cell = first.blanks[position];
+          const row = Math.floor(cell / 4);
+          const column = cell % 4;
+          const nearby = new Set(grid.filter((_, i) => Math.floor(i / 4) === row || i % 4 === column));
+          let count = 0;
+          for (let value = 0; value < 4; value++) {
+            if (nearby.has(value)) continue;
+            grid[cell] = value;
+            count += solutions(position + 1);
+          }
+          grid[cell] = -1;
+          return count;
+        }
+        assert.equal(solutions(0), 1, `스도쿠 ${displayed}/100`);
+      }
+    }
+  }
+  assert.deepEqual(Object.values(words).map(words => words.size), [100, 100]);
+  assert.equal(menus.size, 100);
+  assert.equal(cuisines.size, 32);
+  assert.equal(pictures.size, 8);
 });
 
 test('additional wall mazes are reachable and picture comparisons have their advertised count', () => {
@@ -552,12 +912,14 @@ test('number worksheets solve from the visible equations, color keys, and letter
           const [a, operator, b, , , , c] = tokens;
           assert.equal(Number(a) + (operator === '+' ? Number(b) : -Number(b)), answer + Number(c));
         } else {
-          assert.ok(tokens.slice(0, -1).every(code => round.legend[code]));
-          assert.equal(answer, tokens.slice(0, -1).map(code => code + 1).join(''));
+          const codes = tokens.filter(token => token !== null);
+          assert.ok(codes.every(code => round.legend[code]));
+          assert.equal(answer, codes.map(code => code + 1).join(''));
         }
       }
       if (round.decodedWord) assert.equal(round.cards.map(({ answer }, i) => [answer, round.decodedWord.letters[i]])
-        .sort(([a], [b]) => a - b).map(([, letter]) => letter).join(''), round.decodedWord.answer);
+        .sort(([a], [b]) => round.decodedWord.codes.indexOf(a) - round.decodedWord.codes.indexOf(b))
+        .map(([, letter]) => letter).join(''), round.decodedWord.answer);
     }
   }
 });

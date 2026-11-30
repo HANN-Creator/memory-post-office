@@ -11,6 +11,7 @@ import { FlowerShape } from '../components/WorksheetShapeIllustrations';
 import { playSound } from '../features/sound/sounds';
 import { authErrorMessage } from '../services/auth';
 import { dataService } from '../services/data';
+import { recordOriginal } from '../services/practiceProgress';
 import { useSession } from '../services/session';
 import { colors, fonts } from '../theme';
 import type { ActivityStackScreenProps } from '../navigation/types';
@@ -80,28 +81,25 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
   async function finishActivity() {
     if (busy || !correct || !lastQuestion) return;
     setNotice('');
-    if (session) {
-      setBusy(true);
-      try {
+    setBusy(true);
+    try {
+      if (session) {
         if (!requestId.current) requestId.current = randomUUID();
         const result = await dataService.submitExercise(requestId.current, flowerShadowExerciseId, flowerShadowAnswer);
         if (!result.correct) {
           setNotice('활동 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
-          setBusy(false);
           return;
         }
-      } catch (error) {
-        setNotice(authErrorMessage(error));
-        setBusy(false);
-        return;
       }
+      await recordOriginal(session?.user.id ?? 'local', 'worksheet-spatial-4', 'spatial');
+      if (navigation.isFocused()) navigation.replace('DailyPractice', {
+        id: 'worksheet-spatial-4', checkpoint: 0, originalFinishedThisSession: true,
+      });
+    } catch (error) {
+      setNotice(authErrorMessage(error));
+    } finally {
       setBusy(false);
     }
-    if (navigation.isFocused()) navigation.replace('ActivityComplete', {
-      activityId: 'spatial', count: 5, correct: 5, saved: !!session,
-      activityTitle: '같은 그림의 그림자 찾기', summary: '다섯 가지 꽃의 그림자를 모두 찾았어요.',
-      practiceId: 'worksheet-spatial-4',
-    });
   }
 
   return <View style={styles.screen}>
@@ -140,7 +138,7 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
     </DetailLayout>
     <View style={styles.footer}>
       <ServiceNotice message={notice} />
-      <PrimaryButton title={phase === 'example' ? started ? '계속 그림자 찾기' : '직접 그림자 찾기' : lastQuestion ? '활동 마치기' : '다음 꽃으로'}
+      <PrimaryButton title={phase === 'example' ? started ? '계속 그림자 찾기' : '직접 그림자 찾기' : lastQuestion ? '다음 회차 풀기' : '다음 꽃으로'}
         disabled={phase === 'puzzle' && !correct} busy={busy}
         onPress={() => {
           if (phase === 'example') { setStarted(true); setPhase('puzzle'); }

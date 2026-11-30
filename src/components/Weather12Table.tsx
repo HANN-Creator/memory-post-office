@@ -1,9 +1,9 @@
 import { useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
+import type { WeatherKind } from '../data/recallPractice';
 import { colors, fonts } from '../theme';
 
-export type WeatherKind = 'partly' | 'sunny' | 'rainy';
 const forecast: readonly { day: string; label: string; icon: WeatherKind }[] = [
   { day: '5일', label: '구름 낀 맑음', icon: 'partly' },
   { day: '6일', label: '맑음', icon: 'sunny' },
@@ -33,6 +33,12 @@ function WeatherIcon({ kind, size }: { kind: WeatherKind; size: number }) {
       <Path d="M 32 31 L 32 49 Q 32 57 40 54" fill="none" stroke="#9A663E" strokeWidth={3} strokeLinecap="round" />
       <Path d="M 16 8 L 13 15 M 29 5 L 26 12 M 43 8 L 40 15" stroke="#64B6E4" strokeWidth={3.5} strokeLinecap="round" />
     </>}
+    {kind === 'cloudy' && <Path d="M12 46 C3 43 7 30 17 28 C21 15 39 14 43 28 C57 25 62 44 50 48 L17 48Z"
+      fill="#C2CCD7" stroke="#66788A" strokeWidth={2.8} />}
+    {kind === 'snowy' && <Path d="M32 6 V58 M10 19 L54 45 M54 19 L10 45 M25 11 L32 18 L39 11 M25 53 L32 46 L39 53 M12 27 L21 25 L20 16 M44 48 L44 39 L53 36 M20 48 L20 39 L11 36 M53 27 L44 25 L44 16"
+      fill="none" stroke="#3279A4" strokeWidth={3.2} strokeLinecap="round" strokeLinejoin="round" />}
+    {kind === 'windy' && <Path d="M9 26h34c12 0 12-14 2-14-4 0-6 2-7 5 M6 36h46c11 0 11-11 3-12 M12 46h22c10 0 10 10 2 10-4 0-5-3-5-4"
+      fill="none" stroke="#518277" strokeWidth={3.6} strokeLinecap="round" />}
   </Svg>;
 }
 

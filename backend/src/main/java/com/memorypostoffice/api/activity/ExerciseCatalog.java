@@ -15,9 +15,10 @@ public class ExerciseCatalog {
     public record Grade(boolean correct, boolean scored, String title, String feedback) {}
     static final String GOSTOP_ID = "gostop-score-worksheet-6";
     static final String GOSTOP_TITLE = "고스톱 점수 계산하기 · 6번";
+    private static final Set<String> RETIRED_WORKSHEET_IDS = Set.of("worksheet-language-41", "worksheet-language-61", "worksheet-language-72");
     private static final Map<String, List<String>> WORKSHEET_IDS = Map.of(
             "attention", List.of("worksheet-attention-5", "worksheet-attention-6", "worksheet-attention-17", "worksheet-attention-24", "worksheet-attention-39", "worksheet-attention-45", "worksheet-attention-49", "worksheet-attention-50", "worksheet-attention-74", "worksheet-attention-78", "worksheet-attention-88", "worksheet-attention-95", "worksheet-attention-100"),
-            "language", List.of("worksheet-language-7", "worksheet-language-13", "worksheet-language-14", "worksheet-language-20", "worksheet-language-26", "worksheet-language-31", "worksheet-language-35", "worksheet-language-41", "worksheet-language-46", "worksheet-language-57", "worksheet-language-60", "worksheet-language-61", "worksheet-language-68", "worksheet-language-72", "worksheet-language-82", "worksheet-language-90", "worksheet-language-92"),
+            "language", List.of("worksheet-language-7", "worksheet-language-13", "worksheet-language-14", "worksheet-language-20", "worksheet-language-26", "worksheet-language-31", "worksheet-language-35", "worksheet-language-46", "worksheet-language-57", "worksheet-language-60", "worksheet-language-68", "worksheet-language-82", "worksheet-language-90", "worksheet-language-92"),
             "memory", List.of("daily-memory"),
             "reminiscence", List.of("worksheet-reminiscence-12", "worksheet-reminiscence-34", "worksheet-reminiscence-43", "worksheet-reminiscence-59", "worksheet-reminiscence-85", "worksheet-reminiscence-93"),
             "spatial", List.of("worksheet-spatial-3", "worksheet-spatial-4", "worksheet-spatial-8", "worksheet-spatial-15", "worksheet-spatial-18", "worksheet-spatial-25", "worksheet-spatial-27", "worksheet-spatial-32", "worksheet-spatial-33", "worksheet-spatial-44", "worksheet-spatial-51", "worksheet-spatial-64", "worksheet-spatial-75", "worksheet-spatial-76", "worksheet-spatial-79", "worksheet-spatial-80", "worksheet-spatial-87", "worksheet-spatial-89", "worksheet-spatial-97", "worksheet-spatial-98"),
@@ -27,7 +28,7 @@ public class ExerciseCatalog {
     public ExerciseCatalog(ObjectMapper mapper) throws IOException {
         try (var input = new ClassPathResource("catalog/exercises.json").getInputStream()) { exercises = List.of(mapper.readValue(input, Exercise[].class)); }
     }
-    public List<PublicExercise> list() { return exercises.stream().map(e -> new PublicExercise(e.id, e.activityId, e.kind, e.title, e.prompt, e.cue, e.choices, e.reference)).toList(); }
+    public List<PublicExercise> list() { return exercises.stream().filter(ExerciseCatalog::isListed).map(e -> new PublicExercise(e.id, e.activityId, e.kind, e.title, e.prompt, e.cue, e.choices, e.reference)).toList(); }
     public List<String> idsForActivity(String activityId) {
         var ids = new ArrayList<String>();
         ids.addAll(WORKSHEET_IDS.getOrDefault(activityId, List.of()));
@@ -40,7 +41,7 @@ public class ExerciseCatalog {
             ids.add("shape-connect-worksheet-3");
             ids.add("flower-shadow-worksheet-4");
         }
-        for (var exercise : exercises) if (activityId.equals(exercise.activityId)) ids.add(exercise.id);
+        for (var exercise : exercises) if (activityId.equals(exercise.activityId) && isListed(exercise)) ids.add(exercise.id);
         return ids;
     }
     public Grade grade(String id, String answer) {
@@ -48,7 +49,7 @@ public class ExerciseCatalog {
             if (!isPracticeCheckpoint(id, answer)) throw ApiException.badRequest("기억하기 활동의 진행 번호를 확인해 주세요.");
             return new Grade(true, false, "그림 기억하기", "문제를 풀고 활동을 기록했어요.");
         }
-        if (WORKSHEET_IDS.values().stream().anyMatch(ids -> ids.contains(id))) {
+        if (isWorksheet(id)) {
             String number = id.replaceFirst("^worksheet-[^-]+-", "").replace("-part-", "-");
             return new Grade(true, false, "학습지 활동 · " + number + "번", "학습지를 풀고 활동 기록을 남겼어요.");
         }
@@ -86,7 +87,14 @@ public class ExerciseCatalog {
     }
 
     boolean isPracticeCheckpoint(String id, String answer) {
-        return answer.matches("practice:([1-9][0-9]?|100)")
-                && WORKSHEET_IDS.values().stream().anyMatch(ids -> ids.contains(id));
+        return answer.matches("practice:([1-9][0-9]?|100)") && isWorksheet(id);
+    }
+
+    private static boolean isListed(Exercise exercise) {
+        return !exercise.id.startsWith("word-chain-");
+    }
+
+    private static boolean isWorksheet(String id) {
+        return RETIRED_WORKSHEET_IDS.contains(id) || WORKSHEET_IDS.values().stream().anyMatch(ids -> ids.contains(id));
     }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, Text, View } from 'react-native';
 import { DetailLayout } from '../components/DetailLayout';
 import { PracticeQuestion } from '../components/PracticeQuestion';
@@ -6,7 +7,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { ServiceNotice } from '../components/ServiceNotice';
 import { activities } from '../data/activities';
 import { practiceParts } from '../data/practiceRounds';
-import { memoryPracticeId, practiceLimit, practiceOffset, questionProgress, type PracticeTrack } from '../data/practiceSequence';
+import { isContinuousWorksheet, memoryPracticeId, nextPracticePartLabel, nextQuestionDelayMs, practiceLimit, practiceOffset, questionProgress, type PracticeTrack } from '../data/practiceSequence';
 import { worksheetFor } from '../data/worksheetCatalog';
 import { useResponsiveTextStyles } from '../layout';
 import type { ActivityStackScreenProps } from '../navigation/types';
@@ -34,22 +35,24 @@ export function DailyPracticeScreen({ navigation, route }: Props) {
   </DetailLayout>;
   const entry = route.params.review ? 'review' : route.params.checkpoint ?? 'latest';
   return <PracticeSession key={`${owner}:${id}:${entry}`} owner={owner} track={track} initial={done + 1} checkpoint={checkpoint} review={route.params.review}
-    navigation={navigation} />;
+    initialFinished={route.params.originalFinishedThisSession ? 1 : 0} navigation={navigation} />;
 }
 
-function PracticeSession({ owner, track, initial, checkpoint, review, navigation }: {
-  owner: string; track: PracticeTrack; initial: number; checkpoint: number; review?: boolean; navigation: Props['navigation'];
+function PracticeSession({ owner, track, initial, checkpoint, review, initialFinished, navigation }: {
+  owner: string; track: PracticeTrack; initial: number; checkpoint: number; review?: boolean; initialFinished: number; navigation: Props['navigation'];
 }) {
   const styles = useResponsiveTextStyles(sheet);
+  const focused = useIsFocused();
   const [number, setNumber] = useState(review ? 1 : initial);
   const [step, setStep] = useState(0);
   const [correct, setCorrect] = useState(false);
   const [recorded, setRecorded] = useState(false);
-  const [finished, setFinished] = useState(0);
+  const [finished, setFinished] = useState(initialFinished);
   const [notice, setNotice] = useState('');
   const mountActive = useRef(true);
   useEffect(() => { mountActive.current = true; return () => { mountActive.current = false; }; }, []);
   const limit = practiceLimit(track.id);
+  const continuous = isContinuousWorksheet(track.source);
   const offset = practiceOffset(track.id);
   const ended = number > limit;
   const current = Math.min(number, limit);
@@ -85,13 +88,7 @@ function PracticeSession({ owner, track, initial, checkpoint, review, navigation
     setNumber(value=>value+1);
   }, [finalPart]);
 
-  useEffect(() => {
-    if (!correct || (finalPart && !recorded) || track.source !== '79') return;
-    const timer = setTimeout(advance, 1400);
-    return () => clearTimeout(timer);
-  }, [advance, correct, finalPart, recorded, track.source]);
-
-  function finish() {
+  const finish = useCallback(() => {
     if (!finished || !navigation.isFocused()) return;
     const completed = number - (recorded ? 0 : 1);
     navigation.replace('ActivityComplete', {
@@ -99,7 +96,14 @@ function PracticeSession({ owner, track, initial, checkpoint, review, navigation
       nextPracticeId: !review && completed < limit ? track.id : undefined,
       summary: `오늘 문항 ${finished}개를 풀었어요.`,
     });
-  }
+  }, [finished, limit, navigation, number, recorded, review, track.domain, track.id, track.title]);
+
+  useEffect(() => {
+    if (!focused || !correct || (finalPart ? !continuous || !recorded : track.source !== '79')) return;
+    const afterFeedback = finalPart && number === limit ? finish : advance;
+    const timer = setTimeout(afterFeedback, finalPart ? nextQuestionDelayMs : 1400);
+    return () => clearTimeout(timer);
+  }, [advance, continuous, correct, finalPart, finish, focused, limit, number, recorded, track.source]);
 
   if (ended) return <DetailLayout title={track.title} badge={badge} onBack={navigation.goBack}>
     <View style={styles.actions}>
@@ -110,12 +114,12 @@ function PracticeSession({ owner, track, initial, checkpoint, review, navigation
       <ServiceNotice message={notice} />
     </View>
   </DetailLayout>;
-  return <PracticeQuestion track={track} part={part} number={number} displayedNumber={current + offset} step={step}
+  return <PracticeQuestion track={track} part={part} number={number} displayedNumber={current + offset} step={step} partCount={parts.length}
     onBack={navigation.goBack} onCorrect={onCorrect}>
     <View style={styles.actions}>
       {!!notice && correct && finalPart && !recorded && <PrimaryButton title="진행 기록 다시 저장하기" onPress={saveRound} />}
-      {correct && (!finalPart || recorded) && (!finalPart || number < limit) && track.source !== '79' && <PrimaryButton
-        title={finalPart ? '다음 문항 풀기' : '다음 칸 풀기'} onPress={advance} />}
+      {correct && (finalPart ? !continuous && recorded && number < limit : track.source !== '79') && <PrimaryButton
+        title={finalPart ? '다음 문항 풀기' : nextPracticePartLabel(track.source, track.domain)} onPress={advance} />}
       {correct && finalPart && recorded && number === limit && <Text style={styles.note}>100문항을 모두 풀었어요! 🎉</Text>}
       {!!finished && <PrimaryButton title="오늘의 활동 마치기" onPress={finish} />}
       <ServiceNotice message={notice} />

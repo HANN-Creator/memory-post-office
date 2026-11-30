@@ -1,25 +1,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useActivityLayout, useResponsiveTextStyles, koreanWordWrap } from '../layout';
-import { worksheetAtlases } from '../data/worksheetAtlases';
+import { wordChoiceGlyphs, worksheetAtlases } from '../data/worksheetAtlases';
 import type { WordChoiceRound } from '../data/wordChoiceRounds';
-import iconData from '../data/wordChoiceIcons.json';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { useQuestionDetail } from './QuestionAudio';
 import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
 
-const icons = {
-  source: require('../../assets/images/worksheet-redesign/word-choice-icons.png'),
-  columns: iconData.columns,
-  rows: iconData.rows,
-};
-const glyphIndices: Record<string, number> = iconData.glyphs;
-
-export function WordChoiceBoard({ round, disabled, onResponseChange }: {
+export function WordChoiceBoard({ round, disabled, onResponseChange, cardWidth }: {
   round: WordChoiceRound;
   disabled?: boolean;
   onResponseChange: (answer: string) => void;
+  cardWidth?: number;
 }) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const { contentWidth, tablet } = useActivityLayout();
@@ -29,7 +22,8 @@ export function WordChoiceBoard({ round, disabled, onResponseChange }: {
   const part = round.segments[active];
   const pictures = round.pictures;
   const pictureCount = pictures.kind === 'atlas' ? pictures.indices.length : pictures.symbols.length;
-  const pictureSize = Math.floor(Math.min((contentWidth - 56) / pictureCount, pictureCount === 1 ? (tablet ? 230 : 174) : (tablet ? 180 : 124)));
+  const pictureSize = Math.max(1, Math.floor(Math.min(((cardWidth ?? contentWidth) - 56) / pictureCount,
+    pictureCount === 1 ? (tablet ? 230 : 174) : (tablet ? 180 : 124))));
   const finished = active === -1;
   const proverb = round.topic === 'proverb';
   const spoken = round.segments.map(segment => typeof segment === 'string' ? segment : ' 빈칸 ').join('').trim();
@@ -60,7 +54,7 @@ export function WordChoiceBoard({ round, disabled, onResponseChange }: {
         <WorksheetAtlasPiece key={index} atlas={worksheetAtlases[pictures.source]} index={index} size={pictureSize}
           label={proverb ? `그림 힌트 ${order + 1}` : '음식 그림'} />)
         : pictures.symbols.map((symbol, index) => <View key={`${symbol}-${index}`} style={styles.icon}>
-          <WorksheetAtlasPiece atlas={icons} index={glyphIndices[symbol]} label={`${symbol} 그림 힌트`} size={pictureSize} />
+          <WorksheetAtlasPiece atlas={worksheetAtlases['word-icons']} index={wordChoiceGlyphs[symbol]} label={`${symbol} 그림 힌트`} size={pictureSize} />
         </View>)}
     </View>
     {round.hint && <Text style={[styles.hint, koreanWordWrap]}>{round.hint}</Text>}

@@ -7,13 +7,12 @@ import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { AntInstrumentIcon } from './AntInstrumentIcon';
 
-type AntKind = 0 | 1 | 2 | 3;
 const originalAnts = [0, 1, 2, 3] as const;
 const originalShadows = [1, 3, 0, 2] as const;
 const lineColors = ['#6E9E71', '#DCA64D', '#BA789B', '#6D8CB8'] as const;
 
 export function Spatial15Matching({ ants = originalAnts, shadows = originalShadows, disabled = false, onResponseChange }: {
-  ants?: readonly AntKind[]; shadows?: readonly AntKind[]; disabled?: boolean; onResponseChange: (value: string) => void;
+  ants?: readonly number[]; shadows?: readonly number[]; disabled?: boolean; onResponseChange: (value: string) => void;
 }) {
   const drawingTouch = useDrawingScrollLock(!disabled);
   const { contentWidth, tablet } = useActivityLayout();

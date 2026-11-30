@@ -15,7 +15,7 @@ export type ActivityStackParamList = {
   ActivityDetail: { id: ActivityId };
   WorksheetLibrary: { id: ActivityId };
   WorksheetPlay: { id: string };
-  DailyPractice: { id: string; review?: boolean; checkpoint?: number };
+  DailyPractice: { id: string; review?: boolean; checkpoint?: number; originalFinishedThisSession?: boolean };
   PictureMatch: undefined;
   ActivityPlay: { id: ActivityId; startExerciseId?: string };
   ActivityComplete: ActivityCompletion;

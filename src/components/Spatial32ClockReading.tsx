@@ -80,22 +80,35 @@ export function Spatial32ClockReading({ clocks = originalClocks, disabled = fals
   const [hour, setHour] = useState('');
   const [minute, setMinute] = useState('');
   const [selectedPart, setSelectedPart] = useState<'hour' | 'minute'>('hour');
-  const [feedback, setFeedback] = useState<'correct' | 'wrong' | null>(null);
+  const [feedback, setFeedback] = useState<'correct' | 'partial' | 'wrong' | null>(null);
+  const [wrongPart, setWrongPart] = useState<'hour' | 'minute' | null>(null);
   const clockWidth = fitActivityBoard(contentWidth, tablet ? 440 : 340, 32);
   const correct = feedback === 'correct';
 
   useEffect(() => { onResponseChange(''); }, [onResponseChange]);
 
-  function choose(nextHour: string, nextMinute: string) {
+  function choose(value: string) {
     if (disabled || correct) return;
+    const clock = clocks[index];
+    const nextHour = selectedPart === 'hour' ? value : hour;
+    const nextMinute = selectedPart === 'minute' ? value : minute;
     setHour(nextHour);
     setMinute(nextMinute);
-    if (!nextHour || !nextMinute) { setFeedback(null); return; }
-    const matched = Number(nextHour) === clocks[index].hour && Number(nextMinute) === clocks[index].minute;
-    setFeedback(matched ? 'correct' : 'wrong');
-    if (matched) {
+    if (Number(value) !== clock[selectedPart]) {
+      setWrongPart(selectedPart);
+      setFeedback('wrong');
+      return;
+    }
+    setWrongPart(null);
+    const hourCorrect = !!nextHour && Number(nextHour) === clock.hour;
+    const minuteCorrect = !!nextMinute && Number(nextMinute) === clock.minute;
+    if (hourCorrect && minuteCorrect) {
+      setFeedback('correct');
       void playSound(index === clocks.length - 1 ? 'complete' : 'correct');
       if (index === clocks.length - 1) onResponseChange(JSON.stringify({ times: clocks, correct: clocks.length }));
+    } else {
+      setFeedback('partial');
+      setSelectedPart(hourCorrect ? 'minute' : 'hour');
     }
   }
 
@@ -106,6 +119,7 @@ export function Spatial32ClockReading({ clocks = originalClocks, disabled = fals
     setMinute('');
     setSelectedPart('hour');
     setFeedback(null);
+    setWrongPart(null);
     onPageChange?.();
   }
 
@@ -116,13 +130,15 @@ export function Spatial32ClockReading({ clocks = originalClocks, disabled = fals
     <View style={styles.answerRow}>
       <View style={styles.answerGroup}><Text accessibilityRole="text" style={styles.inputLabel}>시</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={`시 ${hour || '선택 전'}`} disabled={disabled || correct}
-          onPress={() => setSelectedPart('hour')} style={[styles.input, feedback === 'wrong' && styles.wrongInput, correct && styles.correctInput]}>
+          onPress={() => setSelectedPart('hour')} style={[styles.input, wrongPart === 'hour' && styles.wrongInput,
+            !!hour && Number(hour) === clocks[index].hour && styles.correctInput]}>
           <Text style={styles.inputText}>{hour || '시'}</Text>
         </Pressable></View>
       <Text style={styles.separator}>:</Text>
       <View style={styles.answerGroup}><Text accessibilityRole="text" style={styles.inputLabel}>분</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={`분 ${minute || '선택 전'}`} disabled={disabled || correct}
-          onPress={() => setSelectedPart('minute')} style={[styles.input, feedback === 'wrong' && styles.wrongInput, correct && styles.correctInput]}>
+          onPress={() => setSelectedPart('minute')} style={[styles.input, wrongPart === 'minute' && styles.wrongInput,
+            !!minute && Number(minute) === clocks[index].minute && styles.correctInput]}>
           <Text style={styles.inputText}>{minute || '분'}</Text>
         </Pressable></View>
     </View>
@@ -131,14 +147,12 @@ export function Spatial32ClockReading({ clocks = originalClocks, disabled = fals
       <NumericAnswerChoices answer={selectedPart === 'hour' ? clocks[index].hour : clocks[index].minute}
         seed={index + (selectedPart === 'hour' ? 0 : 17)} selected={selectedPart === 'hour' ? hour : minute} disabled={disabled}
         options={selectedPart === 'minute' ? minuteChoices(clocks[index].minute, index) : hourChoices(clocks[index].hour, index)}
-        onChoose={value => {
-          if (selectedPart === 'hour') { choose(value, minute); setSelectedPart('minute'); }
-          else choose(hour, value);
-        }} />
+        onChoose={choose} />
     </View>}
     <Text accessibilityLiveRegion="polite" style={[styles.feedback, feedback === 'correct' && styles.correctText, feedback === 'wrong' && styles.wrongText]}>
       {feedback === 'correct' ? index === clocks.length - 1 ? '정답이에요! 네 시계의 시간을 모두 읽었어요.' : '정답이에요! 다음 시계로 넘어가세요.'
-        : feedback === 'wrong' ? '시간이 달라요. 긴 바늘과 짧은 바늘을 다시 살펴보세요.' : '시와 분을 보기에서 골라보세요.'}
+        : feedback === 'wrong' ? wrongPart === 'hour' ? '오답이에요. 짧은 바늘을 다시 살펴보세요.' : '오답이에요. 긴 바늘을 다시 살펴보세요.'
+        : feedback === 'partial' ? '정답이에요! 남은 시간도 보기에서 골라보세요.' : '시와 분을 보기에서 골라보세요.'}
     </Text>
     {correct && index < clocks.length - 1
       ? <Pressable accessibilityRole="button" onPress={next} style={styles.button}><Text style={styles.buttonText}>다음 시계 보기 →</Text></Pressable>

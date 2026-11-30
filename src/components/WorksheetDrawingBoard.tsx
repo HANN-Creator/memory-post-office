@@ -16,6 +16,7 @@ type Props = {
   disabled?: boolean;
   onChanged?: (hasMarks: boolean) => void;
   onStrokesChange?: (strokes: readonly (readonly Point[])[]) => void;
+  acceptStroke?: (stroke: readonly Point[], previous: readonly (readonly Point[])[]) => boolean;
 };
 
 function pathFor(points: Point[], width: number, height: number) {
@@ -24,7 +25,8 @@ function pathFor(points: Point[], width: number, height: number) {
   return `M ${points.map(point => `${point.x * width} ${point.y * height}`).join(' L ')}`;
 }
 
-export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel, strokeColor = '#EF7D58', disabled = false, onChanged, onStrokesChange }: Props) {
+export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel, strokeColor = '#EF7D58', disabled = false,
+  onChanged, onStrokesChange, acceptStroke }: Props) {
   const drawingTouch = useDrawingScrollLock(!disabled);
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
@@ -55,13 +57,23 @@ export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel
 
   function end(event: GestureResponderEvent) {
     move(event);
-    if (active.current) {
-      committed.current = [...committed.current, active.current];
+    const stroke = active.current;
+    if (stroke && (!acceptStroke || acceptStroke(stroke, committed.current))) {
+      committed.current = [...committed.current, stroke];
       onStrokesChange?.(committed.current);
+      active.current = null;
+    } else {
+      discardActive();
     }
-    active.current = null;
   }
 
+  function discardActive() {
+    if (!active.current) return;
+    const id = nextId.current - 1;
+    active.current = null;
+    setStrokes(previous => previous.filter(stroke => stroke.id !== id));
+    if (!committed.current.length) onChanged?.(false);
+  }
   function clear() {
     active.current = null;
     setStrokes([]);
@@ -81,7 +93,7 @@ export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel
       onResponderGrant={begin}
       onResponderMove={move}
       onResponderRelease={end}
-      onResponderTerminate={() => { active.current = null; drawingTouch.onTouchCancel(); }}>
+      onResponderTerminate={() => { discardActive(); drawingTouch.onTouchCancel(); }}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>{guide}</View>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
         {strokes.map(stroke => <Path key={stroke.id} d={pathFor(stroke.points, width, height)} fill="none" stroke={strokeColor} strokeWidth={Math.max(4, width / 74)} strokeLinecap="round" strokeLinejoin="round" opacity={0.93} />)}

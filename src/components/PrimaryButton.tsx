@@ -1,9 +1,11 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
 
 type Props = { title: string; onPress: () => void; busy?: boolean; disabled?: boolean; variant?: 'story' | 'form'; style?: StyleProp<ViewStyle>; accessibilityHint?: string };
 
 export function PrimaryButton({ title, onPress, busy = false, disabled = false, variant = 'form', style, accessibilityHint }: Props) {
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: busy || disabled, busy }} disabled={busy || disabled} onPress={onPress}
@@ -13,11 +15,16 @@ export function PrimaryButton({ title, onPress, busy = false, disabled = false, 
   );
 }
 
-const styles = StyleSheet.create({
-  button: { minHeight: 53, borderRadius: 30, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 10 },
-  label: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.goldInk, textAlign: 'center', includeFontPadding: false },
+const baseStyles = StyleSheet.create({
+  button: { minHeight: 56, borderRadius: 30, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18, paddingVertical: 10 },
+  label: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: colors.goldInk, textAlign: 'center', includeFontPadding: false },
   story: { backgroundColor: colors.storyYellow, minHeight: 51.2 },
-  storyLabel: { fontFamily: fonts.medium, fontSize: 16.4, lineHeight: 25, color: colors.white },
+  storyLabel: { fontFamily: fonts.medium, fontSize: 19, lineHeight: 29, color: colors.white },
   pressed: { opacity: 0.75 },
   disabled: { backgroundColor: '#E8E4D7' },
 });
+
+const tabletStyles = {
+  button: { minHeight: 68, paddingVertical: 13, paddingHorizontal: 24 },
+  story: { minHeight: 62 },
+} satisfies Partial<Record<keyof typeof baseStyles, object>>;

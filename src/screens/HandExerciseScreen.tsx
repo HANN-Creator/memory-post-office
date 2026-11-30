@@ -1,3 +1,4 @@
+import { useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
@@ -10,12 +11,16 @@ import { dataService } from '../services/data';
 import { useSession } from '../services/session';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
-import type { HomeStackScreenProps } from '../navigation/types';
+import type { ActivityStackScreenProps } from '../navigation/types';
 
 type Phase = 'intro' | 'exercise' | 'pause' | 'between' | 'done';
 const setCount = 4;
 
-export function HandExerciseScreen({ navigation }: HomeStackScreenProps<'HandExercise'>) {
+export function HandExerciseScreen({ navigation }: ActivityStackScreenProps<'HandExercise'>) {
+  const { contentWidth, tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles);
+  const exampleHand = Math.min(tablet ? 110 : 86, Math.floor((contentWidth - 80) / 3));
+  const exerciseHand = Math.min(tablet ? 148 : 116, Math.floor((contentWidth - 40) / 2));
   const session = useSession();
   const requestId = useRef('');
   const [phase, setPhase] = useState<Phase>('intro');
@@ -37,7 +42,6 @@ export function HandExerciseScreen({ navigation }: HomeStackScreenProps<'HandExe
       try {
         if (!requestId.current) requestId.current = randomUUID();
         await dataService.submitExercise(requestId.current, 'finger-exercise-step1', 'completed');
-        void playSound('saved');
       } catch (error) {
         setNotice(authErrorMessage(error));
         setBusy(false);
@@ -45,7 +49,6 @@ export function HandExerciseScreen({ navigation }: HomeStackScreenProps<'HandExe
       }
       setBusy(false);
     }
-    void playSound('complete');
     navigation.replace('ActivityComplete', {
       activityId: 'attention', count: 80, correct: 0, saved: !!session,
       activityTitle: '손가락 운동하기 · 1단계',
@@ -56,18 +59,18 @@ export function HandExerciseScreen({ navigation }: HomeStackScreenProps<'HandExe
 
   const currentSetText = `${setNumber} / ${setCount} 세트`;
 
-  return <DetailLayout title="손가락 운동하기" badge="주의집중력 · 1단계" description="양손을 천천히 쥐었다 펴보세요." onBack={() => navigation.goBack()}>
+  return <DetailLayout title="손가락 운동하기" badge="주의집중력" description="양손을 천천히 쥐었다 펴보세요." onBack={() => navigation.goBack()}>
     {phase === 'intro' && <>
       <View style={styles.introCard}>
         <Text style={styles.eyebrow}>오늘의 손 운동</Text>
         <Text style={styles.introTitle}>손을 쥐고, 펴고, 다시 쥐어요</Text>
         <Text style={styles.introText}>무리하지 말고 편안한 속도로 따라 해보세요.</Text>
         <View style={styles.posePair}>
-          <View style={styles.poseColumn}><HandPose pose="fist" size={86} /><Text style={styles.poseLabel}>주먹 쥐기</Text></View>
+          <View style={styles.poseColumn}><HandPose pose="fist" size={exampleHand} /><Text style={styles.poseLabel}>주먹 쥐기</Text></View>
           <Text accessibilityElementsHidden style={styles.arrow}>→</Text>
-          <View style={styles.poseColumn}><HandPose pose="open" size={86} /><Text style={styles.poseLabel}>손 펴기</Text></View>
+          <View style={styles.poseColumn}><HandPose pose="open" size={exampleHand} /><Text style={styles.poseLabel}>손 펴기</Text></View>
           <Text accessibilityElementsHidden style={styles.arrow}>→</Text>
-          <View style={styles.poseColumn}><HandPose pose="fist" size={86} /><Text style={styles.poseLabel}>다시 쥐기</Text></View>
+          <View style={styles.poseColumn}><HandPose pose="fist" size={exampleHand} /><Text style={styles.poseLabel}>다시 쥐기</Text></View>
         </View>
       </View>
       <View style={styles.goalCard}>
@@ -89,9 +92,9 @@ export function HandExerciseScreen({ navigation }: HomeStackScreenProps<'HandExe
       <View style={styles.exerciseCard}>
         <Text style={styles.exerciseTitle}>양손을 가볍게 움직여요</Text>
         <View style={styles.posePairActive}>
-          <View style={styles.poseColumn}><HandPose pose="fist" size={116} /><Text style={styles.poseLabel}>주먹을 쥐어요</Text></View>
+          <View style={styles.poseColumn}><HandPose pose="fist" size={exerciseHand} /><Text style={styles.poseLabel}>주먹을 쥐어요</Text></View>
           <Text accessibilityElementsHidden style={styles.activeArrow}>↔</Text>
-          <View style={styles.poseColumn}><HandPose pose="open" size={116} /><Text style={styles.poseLabel}>손을 펴요</Text></View>
+          <View style={styles.poseColumn}><HandPose pose="open" size={exerciseHand} /><Text style={styles.poseLabel}>손을 펴요</Text></View>
         </View>
         <View style={styles.repetitionPill}><Text style={styles.repetitionNumber}>20회</Text><Text style={styles.repetitionText}>마치면 아래 버튼을 눌러주세요.</Text></View>
       </View>
@@ -121,7 +124,7 @@ export function HandExerciseScreen({ navigation }: HomeStackScreenProps<'HandExe
   </DetailLayout>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   introCard: { padding: 18, borderRadius: 24, backgroundColor: '#FFF3D0', alignItems: 'center' },
   eyebrow: { alignSelf: 'flex-start', fontFamily: fonts.bold, fontSize: 15, lineHeight: 23, color: '#8A6C32', includeFontPadding: false },
   introTitle: { marginTop: 8, textAlign: 'center', fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: colors.ink, includeFontPadding: false },

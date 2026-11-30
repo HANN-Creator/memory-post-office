@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { useResponsiveTextStyles } from '../layout';
 import { fonts } from '../theme';
 import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
 
@@ -14,24 +15,27 @@ type Props = {
   strokeColor?: string;
   disabled?: boolean;
   onChanged?: (hasMarks: boolean) => void;
+  onStrokesChange?: (strokes: readonly (readonly Point[])[]) => void;
 };
 
-function pathFor(points: Point[]) {
+function pathFor(points: Point[], width: number, height: number) {
   if (!points.length) return '';
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y} l 0.1 0.1`;
-  return `M ${points.map(point => `${point.x} ${point.y}`).join(' L ')}`;
+  if (points.length === 1) return `M ${points[0].x * width} ${points[0].y * height} l 0.1 0.1`;
+  return `M ${points.map(point => `${point.x * width} ${point.y * height}`).join(' L ')}`;
 }
 
-export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel, strokeColor = '#EF7D58', disabled = false, onChanged }: Props) {
+export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel, strokeColor = '#EF7D58', disabled = false, onChanged, onStrokesChange }: Props) {
   const drawingTouch = useDrawingScrollLock(!disabled);
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const active = useRef<Point[] | null>(null);
+  const committed = useRef<Point[][]>([]);
   const nextId = useRef(1);
 
   function point(event: GestureResponderEvent): Point {
     return {
-      x: Math.max(0, Math.min(width, event.nativeEvent.locationX)),
-      y: Math.max(0, Math.min(height, event.nativeEvent.locationY)),
+      x: Math.max(0, Math.min(1, event.nativeEvent.locationX / width)),
+      y: Math.max(0, Math.min(1, event.nativeEvent.locationY / height)),
     };
   }
 
@@ -51,12 +55,18 @@ export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel
 
   function end(event: GestureResponderEvent) {
     move(event);
+    if (active.current) {
+      committed.current = [...committed.current, active.current];
+      onStrokesChange?.(committed.current);
+    }
     active.current = null;
   }
 
   function clear() {
     active.current = null;
     setStrokes([]);
+    committed.current = [];
+    onStrokesChange?.([]);
     onChanged?.(false);
   }
 
@@ -74,7 +84,7 @@ export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel
       onResponderTerminate={() => { active.current = null; drawingTouch.onTouchCancel(); }}>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>{guide}</View>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none" accessible={false}>
-        {strokes.map(stroke => <Path key={stroke.id} d={pathFor(stroke.points)} fill="none" stroke={strokeColor} strokeWidth={Math.max(4, width / 74)} strokeLinecap="round" strokeLinejoin="round" opacity={0.93} />)}
+        {strokes.map(stroke => <Path key={stroke.id} d={pathFor(stroke.points, width, height)} fill="none" stroke={strokeColor} strokeWidth={Math.max(4, width / 74)} strokeLinecap="round" strokeLinejoin="round" opacity={0.93} />)}
       </Svg>
     </View>
     </DrawingGestureSurface>
@@ -84,9 +94,11 @@ export function WorksheetDrawingBoard({ width, height, guide, accessibilityLabel
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   board: { alignSelf: 'center', overflow: 'hidden', borderRadius: 22, borderWidth: 2, borderColor: '#E5D8B7', backgroundColor: '#FFFEF8' },
   clear: { minHeight: 50, alignItems: 'center', justifyContent: 'center', marginTop: 10, borderRadius: 16, backgroundColor: '#F0F1E8' },
   clearText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 26, color: '#687159', includeFontPadding: false },
   pressed: { opacity: 0.76 },
 });
+
+const tabletStyles = { clear: { minHeight: 58 } };

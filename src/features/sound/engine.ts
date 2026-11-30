@@ -3,7 +3,7 @@ import { soundSources, soundVolume, type SoundEngine, type SoundName } from './c
 
 export function createSoundEngine(canPlay: () => boolean): SoundEngine {
   const players = new Map<SoundName, AudioPlayer>();
-  let generation = 0;
+  const generations = { tap: 0, feedback: 0 };
   let disposed = false;
   const prepared = setAudioModeAsync({
     playsInSilentMode: false,
@@ -22,23 +22,29 @@ export function createSoundEngine(canPlay: () => boolean): SoundEngine {
     for (const player of players.values()) player.remove();
     players.clear();
   }
-  function stop() {
-    generation++;
-    for (const player of players.values()) {
+  function stopChannel(channel: keyof typeof generations) {
+    generations[channel]++;
+    for (const [name, player] of players) {
+      if ((name === 'tap') !== (channel === 'tap')) continue;
       try { player.pause(); } catch { /* An interrupted player may already be released. */ }
     }
+  }
+  function stop() {
+    stopChannel('tap');
+    stopChannel('feedback');
   }
   return {
     async play(name) {
       if (disposed || !canPlay()) return false;
-      stop();
-      const request = generation;
+      const channel = name === 'tap' ? 'tap' : 'feedback';
+      stopChannel(channel);
+      const request = generations[channel];
       try {
-        if (!await prepared || disposed || !canPlay() || request !== generation) return false;
+        if (!await prepared || disposed || !canPlay() || request !== generations[channel]) return false;
         const player = players.get(name);
         if (!player?.isLoaded) return false;
         await player.seekTo(0);
-        if (disposed || !canPlay() || request !== generation) return false;
+        if (disposed || !canPlay() || request !== generations[channel]) return false;
         player.play();
         return true;
       } catch { return false; }

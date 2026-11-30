@@ -1,5 +1,6 @@
-import { api, ApiError } from './api';
-import { getSession, setSession, type Session } from './session';
+import { API_COLD_START_TIMEOUT_MS, api, ApiError } from './api';
+import { getSession, setSession, type Session, type User } from './session';
+import { readStoredSession, writeStoredSession } from './sessionStorage';
 
 export type LoginInput = { identifier: string; password: string };
 export type SignupInput = { name: string; username: string; email: string; password: string };
@@ -20,13 +21,33 @@ export const authService: AuthService = {
   recover(input) { return api<RecoveryResult>('/auth/recovery', { method: 'POST', body: input, authenticated: false }); },
   reset(input) { return api<{ message: string }>('/auth/password/reset', { method: 'POST', body: input, authenticated: false }); },
   async logout() {
-    if (getSession()) {
-      try { await api<void>('/auth/logout', { method: 'POST' }); }
-      catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
+    const session = getSession();
+    if (!session) return;
+    writeStoredSession(null);
+    let unconfirmed = false;
+    try {
+      await api<void>('/auth/logout', { method: 'POST' });
+    } catch (error) {
+      unconfirmed = !(error instanceof ApiError && error.status === 401);
+    } finally {
+      if (getSession()?.accessToken === session.accessToken) setSession(null, unconfirmed);
     }
-    setSession(null);
   },
 };
+
+export async function restoreSession() {
+  const stored = readStoredSession();
+  if (!stored || getSession()) return;
+  try {
+    const user = await api<User>('/me', { restoringSession: stored, timeoutMs: API_COLD_START_TIMEOUT_MS });
+    if (!getSession() && readStoredSession()?.accessToken === stored.accessToken) {
+      setSession({ ...stored, tokenType: 'Bearer', user });
+    }
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 401)) throw error;
+    if (readStoredSession()?.accessToken === stored.accessToken) writeStoredSession(null);
+  }
+}
 
 export function authErrorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : '연결이 원활하지 않아요. 잠시 후 다시 시도해 주세요.';

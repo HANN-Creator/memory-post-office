@@ -1,6 +1,6 @@
-import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type IconName = 'home' | 'album' | 'profile' | 'book' | 'walk' | 'envelope' | 'sun' | 'chevron' | 'back' | 'ticket' | 'replay' | 'exit' | 'close' | 'plus' | 'check' | 'pause' | 'play' | 'sound' | 'muted' | 'locate' | 'expand' | 'heart' | 'map';
+export type IconName = 'home' | 'album' | 'profile' | 'book' | 'activity' | 'calendar' | 'brain' | 'envelope' | 'sun' | 'chevron' | 'back' | 'ticket' | 'replay' | 'exit' | 'close' | 'plus' | 'check' | 'pause' | 'play' | 'sound' | 'muted' | 'locate' | 'expand' | 'heart' | 'map' | 'chat';
 type Props = { name: IconName; size?: number; color?: string };
 
 export function AppIcon({ name, size = 24, color = '#73805F' }: Props) {
@@ -10,8 +10,11 @@ export function AppIcon({ name, size = 24, color = '#73805F' }: Props) {
       {name === 'album' && <><Rect x={2} y={2} width={20} height={20} rx={3} /><Circle cx={8} cy={8} r={1.5} fill={color} stroke="none" /><Path d="m4 19 5-6 4 4 4-7 3 9" /></>}
       {name === 'profile' && <><Circle cx={12} cy={7} r={4.5} /><Path d="M3 22c.5-10 17.5-10 18 0" /></>}
       {name === 'book' && <><Rect x={3} y={2} width={18} height={20} rx={3} /><Path d="M7 2v20m4-14h6m-6 5h6m-6 5h6" /></>}
-      {name === 'walk' && <G fill={color} stroke="none"><G rotation={-20} origin="7,8"><Ellipse cx={7} cy={6} rx={3.3} ry={5} /><Rect x={4.7} y={12} width={4.6} height={4} rx={2} /></G><G rotation={20} origin="17,16"><Ellipse cx={17} cy={13} rx={3.3} ry={5} /><Rect x={14.7} y={19} width={4.6} height={4} rx={2} /></G></G>}
+      {name === 'activity' && <><Rect x={3} y={3} width={7} height={7} rx={1.5} /><Rect x={14} y={3} width={7} height={7} rx={1.5} /><Rect x={3} y={14} width={7} height={7} rx={1.5} /><Rect x={14} y={14} width={7} height={7} rx={1.5} /></>}
+      {name === 'calendar' && <><Rect x={3} y={5} width={18} height={16} rx={3} /><Path d="M8 3v4m8-4v4M3 10h18M8 14h1m6 0h1m-8 3h1m6 0h1" /></>}
+      {name === 'brain' && <Path d="M12 5a3 3 0 0 0-5.6-1.5 3 3 0 0 0-2.9 4A4 4 0 0 0 4 14a3.4 3.4 0 0 0 4 4.6A2.2 2.2 0 0 0 12 18a2.2 2.2 0 0 0 4 .6 3.4 3.4 0 0 0 4-4.6 4 4 0 0 0 .5-6.5 3 3 0 0 0-2.9-4A3 3 0 0 0 12 5v13m-4-9 1 2m7-2-1 2" />}
       {name === 'envelope' && <><Rect x={2} y={4} width={20} height={16} rx={3} /><Path d="m3 6 9 7 9-7" /></>}
+      {name === 'chat' && <Path d="M12 4c5 0 9 3.2 9 7.2s-4 7.2-9 7.2c-.9 0-1.8-.1-2.6-.3L5 21l.7-4.4C4 15.3 3 13.4 3 11.2 3 7.2 7 4 12 4Z" />}
       {name === 'sun' && <><Circle cx={12} cy={12} r={4.2} fill={color} stroke="none" /><Path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.4 1.4m12.8 12.8 1.4 1.4M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" /></>}
       {name === 'chevron' && <Path d="m9 5 7 7-7 7" />}
       {name === 'back' && <Path d="m15 5-7 7 7 7" />}

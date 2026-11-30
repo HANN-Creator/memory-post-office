@@ -1,6 +1,7 @@
 import { forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
 
 type Props = TextInputProps & { label: string; error?: string; password?: boolean; showLabel?: boolean };
@@ -8,6 +9,7 @@ type Props = TextInputProps & { label: string; error?: string; password?: boolea
 export const FormField = forwardRef<TextInput, Props>(function FormField(
   { label, error, password = false, showLabel = false, style, ...inputProps }, ref,
 ) {
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const [visible, setVisible] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
@@ -36,12 +38,18 @@ export const FormField = forwardRef<TextInput, Props>(function FormField(
   );
 });
 
-const styles = StyleSheet.create({
-  label: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, marginBottom: 8, color: colors.ink },
+const baseStyles = StyleSheet.create({
+  label: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, marginBottom: 8, color: colors.ink },
   field: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 28, backgroundColor: colors.white, borderWidth: 1.5, borderColor: 'transparent' },
   focused: { borderColor: '#95814A' }, invalid: { borderColor: colors.error },
-  input: { flex: 1, minWidth: 0, minHeight: 49, paddingHorizontal: 19.5, paddingVertical: 10, fontFamily: fonts.regular, fontSize: 16.5, color: colors.ink, includeFontPadding: false },
+  input: { flex: 1, minWidth: 0, minHeight: 49, paddingHorizontal: 19.5, paddingVertical: 10, fontFamily: fonts.regular, fontSize: 19, color: colors.ink, includeFontPadding: false },
   passwordInput: { paddingRight: 5 },
   eye: { width: 48, minHeight: 48, marginRight: 4, alignItems: 'center', justifyContent: 'center' },
-  error: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 22, marginTop: 6, paddingHorizontal: 12, color: colors.error },
+  error: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, marginTop: 6, paddingHorizontal: 12, color: colors.error },
 });
+
+const tabletStyles = {
+  field: { minHeight: 64 },
+  input: { minHeight: 61 },
+  eye: { width: 55, minHeight: 56 },
+} satisfies Partial<Record<keyof typeof baseStyles, object>>;

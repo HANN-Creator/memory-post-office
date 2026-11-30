@@ -1,23 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
+import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import Svg, { Line } from 'react-native-svg';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
+import { worksheetAtlases } from '../data/worksheetAtlases';
+import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
+import { useQuestionDetail } from './QuestionAudio';
 
-const pictures = [
-  require('../../assets/images/language-82/cucumber.png'),
-  require('../../assets/images/language-82/peas.png'),
-  require('../../assets/images/language-82/onion.png'),
-  require('../../assets/images/language-82/carrot.png'),
-] as const;
+const pictures = ['오이', '완두콩', '양파', '당근'] as const;
 const names = ['완두콩', '오이', '당근', '양파'] as const;
 const correctTargets = [1, 0, 3, 2] as const;
 const lineColors = ['#71A96C', '#DDAA44', '#C5789A', '#E38758'] as const;
 
 export function Language82Matching({ disabled = false, onResponseChange }: { disabled?: boolean; onResponseChange: (value: string) => void }) {
   const drawingTouch = useDrawingScrollLock(!disabled);
-  const { width: windowWidth } = useWindowDimensions();
+  const { contentWidth, tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const [availableWidth, setAvailableWidth] = useState(0);
   const [selectedPicture, setSelectedPicture] = useState<number | null>(null);
   const [matches, setMatches] = useState<(number | null)[]>([null, null, null, null]);
@@ -28,11 +28,12 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
   const dragFrom = useRef<number | null>(null);
   const touchStart = useRef({ x: 0, y: 0 });
   const boardOrigin = useRef({ x: 0, y: 0 });
-  const boardWidth = Math.min(470, Math.max(280, availableWidth ? availableWidth - 28 : windowWidth - 80));
-  const rowHeight = Math.max(110, Math.min(124, boardWidth * 0.27));
+  const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), tablet ? 640 : 470, 30);
+  const rowHeight = Math.max(110, Math.min(tablet ? 140 : 124, boardWidth * 0.27));
   const boardHeight = rowHeight * 4;
   const columnWidth = boardWidth * 0.32;
   const matchedCount = matches.filter(value => value !== null).length;
+  useQuestionDetail('왼쪽 그림을 보고 오른쪽의 이름까지 선을 그어 보세요.');
 
   useEffect(() => { onResponseChange(''); }, [onResponseChange]);
 
@@ -158,8 +159,7 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
             onPressIn={event => startLine(index, event)}
             onPress={() => { dragFrom.current = null; selectPicture(index); }}
             style={[styles.pictureButton, { height: rowHeight - 8 }, selectedPicture === index && styles.selectedButton, matches[index] !== null && styles.matchedButton]}>
-            <View style={styles.picture} pointerEvents="none"><Image source={picture} style={styles.picture} resizeMode="contain"
-              accessibilityLabel={`${index + 1}번째 재료 그림`} /></View>
+            <View style={styles.picture} pointerEvents="none"><WorksheetAtlasPiece atlas={worksheetAtlases['82']} index={index} label={`${picture} 그림`} size={74} /></View>
             <View style={[styles.leftDot, matches[index] !== null && { backgroundColor: lineColors[index] }]} />
           </Pressable>)}
         </View>
@@ -186,10 +186,10 @@ export function Language82Matching({ disabled = false, onResponseChange }: { dis
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { width: '100%', padding: 14, borderRadius: 20, borderWidth: 1, borderColor: '#E9DEBF', backgroundColor: '#FFFAEE', alignItems: 'center' },
-  title: { alignSelf: 'stretch', fontFamily: fonts.bold, fontSize: 21, lineHeight: 31, color: colors.ink, includeFontPadding: false },
-  help: { alignSelf: 'stretch', marginTop: 5, marginBottom: 16, fontFamily: fonts.regular, fontSize: 16, lineHeight: 26, color: colors.body, includeFontPadding: false },
+  title: { alignSelf: 'stretch', fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: colors.ink, includeFontPadding: false },
+  help: { alignSelf: 'stretch', marginTop: 5, marginBottom: 16, fontFamily: fonts.regular, fontSize: 21, lineHeight: 33, color: colors.body, includeFontPadding: false },
   columnLabels: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 },
   columnLabel: { width: '32%', textAlign: 'center', fontFamily: fonts.bold, fontSize: 17, color: colors.ink, includeFontPadding: false },
   board: { position: 'relative', borderRadius: 16, borderWidth: 1, borderColor: '#E5DFC9', backgroundColor: '#FFFFFF' },
@@ -204,11 +204,15 @@ const styles = StyleSheet.create({
   leftDot: { position: 'absolute', right: -9, top: '50%', marginTop: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: '#D0B964', borderWidth: 2, borderColor: '#FFFFFF' },
   rightDot: { position: 'absolute', left: -9, top: '50%', marginTop: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: '#D0B964', borderWidth: 2, borderColor: '#FFFFFF' },
   footerRow: { alignSelf: 'stretch', marginTop: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  progress: { fontFamily: fonts.bold, fontSize: 16, color: '#5E683E', includeFontPadding: false },
+  progress: { fontFamily: fonts.bold, fontSize: 18, color: '#5E683E', includeFontPadding: false },
   resetButton: { minHeight: 46, paddingHorizontal: 15, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE7AA' },
   resetDisabled: { opacity: 0.5 },
   resetText: { fontFamily: fonts.bold, fontSize: 15, color: '#634E28', includeFontPadding: false },
-  feedback: { alignSelf: 'stretch', marginTop: 11, fontFamily: fonts.bold, fontSize: 17, lineHeight: 27, includeFontPadding: false },
+  feedback: { alignSelf: 'stretch', marginTop: 11, fontFamily: fonts.bold, fontSize: 20, lineHeight: 32, includeFontPadding: false },
   feedbackCorrect: { color: '#3D7041' },
   feedbackIncorrect: { color: '#A3443A' },
 });
+
+const tabletStyles = {
+  resetButton: { minHeight: 54 },
+};

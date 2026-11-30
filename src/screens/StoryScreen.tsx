@@ -31,7 +31,7 @@ export function StoryScreen({ navigation, route }: Props) {
     if (advancing.current) return;
     advancing.current = true;
     if (step < stories.length - 1) navigation.push('Story', { step: step + 1 });
-    else navigation.navigate('Login');
+    else navigation.popTo('Main', { screen: 'Home' });
   }
 
   return (
@@ -45,10 +45,10 @@ export function StoryScreen({ navigation, route }: Props) {
         <Image source={story.image} accessibilityLabel={story.imageDescription} accessible
           style={{ width: imageSize, height: imageSize, borderRadius: 16 * scale }} resizeMode="cover" />
         <View style={[styles.storyText, wide && styles.wideStoryText]}>
-          <Text accessibilityRole="header" style={[styles.copy, wide && styles.wideCopy, { marginTop: wide ? 0 : 26 * scale, fontSize: shortLandscape ? 18 : wide ? 21 : Math.max(16.4, 16.4 * scale), lineHeight: shortLandscape ? 29 : wide ? 34 : Math.max(24.8, 24.8 * scale) }]}>{story.introduction}</Text>
-          <Text style={[styles.copy, wide && styles.wideCopy, { marginTop: shortLandscape ? 14 : wide ? 24 : 25.4 * scale, fontSize: shortLandscape ? 16 : wide ? 18 : Math.max(16.4, 16.4 * scale), lineHeight: shortLandscape ? 27 : wide ? 31 : Math.max(24.8, 24.8 * scale) }]}>{story.body}</Text>
+          <Text accessibilityRole="header" style={[styles.copy, wide && styles.wideCopy, { marginTop: wide ? 0 : 26 * scale, fontSize: shortLandscape ? 20 : wide ? 23 : Math.max(19, 19 * scale), lineHeight: shortLandscape ? 31 : wide ? 37 : Math.max(29, 29 * scale) }]}>{story.introduction}</Text>
+          <Text style={[styles.copy, wide && styles.wideCopy, { marginTop: shortLandscape ? 14 : wide ? 24 : 25.4 * scale, fontSize: shortLandscape ? 18 : wide ? 20 : Math.max(19, 19 * scale), lineHeight: shortLandscape ? 30 : wide ? 34 : Math.max(29, 29 * scale) }]}>{story.body}</Text>
           <PrimaryButton title="다음" variant="story" onPress={next}
-            accessibilityHint={step === stories.length - 1 ? '로그인 화면으로 이동합니다' : '다음 이야기로 이동합니다'}
+            accessibilityHint={step === stories.length - 1 ? '홈으로 이동합니다' : '다음 이야기로 이동합니다'}
             style={{ marginTop: shortLandscape ? 20 : wide ? 32 : 32.3 * scale, width: wide ? '100%' : 316.4 * scale, maxWidth: 340, minHeight: shortLandscape ? 52 : Math.max(51.2, 51.2 * scale) }} />
         </View>
       </View>

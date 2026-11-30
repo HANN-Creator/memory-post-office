@@ -5,9 +5,10 @@ const path = require('node:path');
 const ts = require('typescript');
 function client(fetch) {
   const cache = new Map();
+  const apiPath = path.resolve(__dirname, '../src/services/api.ts');
   function load(file) {
     file = path.resolve(file);
-    if (file.endsWith('/services/api.ts')) return { API_URL: 'https://routing.example.test' };
+    if (file === apiPath) return { API_URL: 'https://routing.example.test' };
     if (cache.has(file)) return cache.get(file);
     const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
     const module = { exports: {} };

@@ -8,5 +8,5 @@ export function ServiceNotice({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   box: { backgroundColor: colors.cream, padding: 16, borderRadius: 16, marginTop: 14 },
-  text: { fontFamily: fonts.medium, fontSize: 15, lineHeight: 24, color: colors.goldInk },
+  text: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 27, color: colors.goldInk },
 });

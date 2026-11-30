@@ -1,221 +1,284 @@
-import { useCallback, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useIsFocused, useScrollToTop } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { AppIcon, type IconName } from '../components/AppIcon';
-import { homePreview, previewPostcards } from '../data/homePreview';
-import { fonts } from '../theme';
-import { useSession } from '../services/session';
-import { dataService, type Summary } from '../services/data';
-import { authErrorMessage } from '../services/auth';
-import { ServiceNotice } from '../components/ServiceNotice';
-import { WeatherBadge, WeatherSheet } from '../features/weather/WeatherCard';
-import { useWeather } from '../features/weather/useWeather';
-import { WeatherBackground } from '../features/weather/WeatherBackground';
-import { weatherScene } from '../features/weather/scene';
-import { useAppLayout } from '../layout';
+import * as Speech from 'expo-speech';
+import { ActivityIcon } from '../components/ActivityIcon';
+import { AppIcon } from '../components/AppIcon';
+import { BrainMascot } from '../components/BrainMascot';
+import { TodayDateCard } from '../components/TodayDateCard';
+import { activities, type ActivityId } from '../data/activities';
+import { practiceLimit } from '../data/practiceSequence';
+import { selectTodayActivity } from '../data/todayActivity';
+import { worksheetFor } from '../data/worksheetCatalog';
+import { usePracticeProgress } from '../services/practiceProgress';
+import { greetingForName } from '../data/displayName';
+import { useAppLayout, useResponsiveTextStyles } from '../layout';
 import type { HomeStackScreenProps } from '../navigation/types';
+import { worksheetDestination } from '../navigation/openWorksheet';
+import { useSession } from '../services/session';
+import { useActivityHistory } from '../services/useActivityHistory';
+import { fonts } from '../theme';
 
-type CardProps = { title: string; description: string; icon: IconName; onPress: () => void; variant: 'activity' | 'walk' };
-
-function ActionCard({ title, description, icon, onPress, variant }: CardProps) {
-  const activity = variant === 'activity';
-  const { width } = useWindowDimensions();
-  const compact = width < 360;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}, ${description}`} onPress={onPress}
-      style={({ pressed }) => [styles.card, compact && styles.compactCard, activity ? styles.activityCard : styles.walkCard, pressed && styles.pressed]}>
-      <View style={[styles.iconTile, compact && styles.compactIconTile, { backgroundColor: activity ? '#FFF7D7' : '#FFFFFF' }]}>
-        <AppIcon name={icon} size={compact ? 30 : 34} color={activity ? '#A98035' : '#7D935A'} />
-      </View>
-      <View style={styles.cardCopy}>
-        <Text style={[styles.cardTitle, { color: activity ? '#554629' : '#49583E' }]}>{title}</Text>
-        <Text style={[styles.cardDescription, { color: activity ? '#6D5B36' : '#657052' }]}>{description}</Text>
-      </View>
-      <AppIcon name="chevron" size={compact ? 18 : 20} color={activity ? '#8B7139' : '#758463'} />
-    </Pressable>
-  );
-}
+const dailyGoal = 3;
+const dateLabel = new Intl.DateTimeFormat('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
+const activityArt = require('../../assets/images/story-activities.png');
+const domains: { id: ActivityId; hint: string; background: string }[] = [
+  { id: 'attention', hint: '같은 그림 찾기 · 화투 점수', background: '#E8F5E9' },
+  { id: 'language', hint: '속담 · 끝말잇기', background: '#FFF0DF' },
+  { id: 'spatial', hint: '시계 · 그림자 맞추기', background: '#F1E7F7' },
+  { id: 'sequence', hint: '숫자 · 순서 맞추기', background: '#FCEAE3' },
+  { id: 'reminiscence', hint: '전래동화 · 추억 이야기', background: '#F2EAE3' },
+  { id: 'memory', hint: '그림을 보고 기억하기', background: '#E6F0FB' },
+];
 
 export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeOverview'>) {
-  const { width, fontScale } = useAppLayout(true);
-  const wide = width >= 720 && fontScale <= 1.25;
-  const tabletPortrait = width < 880;
-  const tabletHeroHeight = Math.max(330, Math.min(420, (width - 48) * 0.42 * 1104 / 1024));
-  const heroWidth = Math.min(width, 560);
+  const { width, fontScale, tablet } = useAppLayout(true);
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const insets = useSafeAreaInsets();
-  const scale = Math.min(heroWidth, 480) / 390;
+  const focused = useIsFocused();
   const scrollRef = useRef<ScrollView>(null);
   useScrollToTop(scrollRef);
-  const [overlayHeight, setOverlayHeight] = useState(0);
-  const weather = useWeather();
-  const scene = weatherScene(weather.weather);
-  const focused = useIsFocused();
-  const [weatherOpen, setWeatherOpen] = useState(false);
   const session = useSession();
-  const [summary, setSummary] = useState<Summary | null>(null); const [notice, setNotice] = useState('');
-  useFocusEffect(useCallback(() => { let active = true; setSummary(null); setNotice(''); if (session) dataService.summary().then(value => { if (active) setSummary(value); }).catch(error => { if (active) setNotice(authErrorMessage(error)); }); return () => { active = false; }; }, [session]));
-  const badgeLabel = session ? summary ? `활동 ${summary.completedActivities}회` : '나의 활동' : `우표 ${homePreview.stamps}장`;
-  const postcardCount = session ? summary?.postcards : previewPostcards.length;
-  // Larger system text can grow the header; move the decorative scene down with it.
-  const artworkOffset = Math.max(0, overlayHeight - 228 * scale);
+  const owner = session?.user.id;
+  const { progress: practice, ready: practiceReady } = usePracticeProgress(owner ?? 'local');
+  const { history, attempts, worksheetProgress, loading: historyLoading } = useActivityHistory();
+  const recent = practice.recent ? practice.records[practice.recent] : undefined;
+  const [startingActivity, setStartingActivity] = useState(false);
+  const [speechError, setSpeechError] = useState('');
+  const dayStart = new Date();
+  dayStart.setHours(0, 0, 0, 0);
+  const completed = history && !history.error
+    ? Math.min(dailyGoal, history.attempts.filter(item => Date.parse(item.createdAt) >= dayStart.getTime()).length)
+    : null;
+  const stackGreeting = width < 370 || fontScale > 1.25;
+  const stackCards = width < 335 || fontScale > 1.25;
+  const wide = width >= 720 && fontScale <= 1.25;
+  const showArt = width >= 350 && fontScale <= 1.25;
+  const greeting = greetingForName(session?.user.name);
+  const invitation = '매일의 작은 훈련이 건강한 두뇌를 만듭니다.';
+
+  useEffect(() => {
+    if (!startingActivity || !focused || !practiceReady || historyLoading) return;
+    const { id, progress, review } = selectTodayActivity(attempts, worksheetProgress, practice.records);
+    setStartingActivity(false);
+    navigation.navigate('Activity', { ...worksheetDestination(id, progress, review), initial: false });
+  }, [startingActivity, focused, practiceReady, historyLoading, attempts, worksheetProgress, practice.records, navigation]);
+
+  useFocusEffect(useCallback(() => () => {
+    setStartingActivity(false);
+    void Speech.stop().catch(() => {});
+  }, []));
+
+  function readGreeting() {
+    setSpeechError('');
+    const onError = () => setSpeechError('음성 안내를 재생하지 못했어요. 기기의 한국어 음성 설정을 확인해 주세요.');
+    if (Platform.OS === 'web' && (typeof window.speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined')) {
+      onError();
+      return;
+    }
+    void Speech.stop().catch(() => {});
+    try {
+      Speech.speak(greeting + ' ' + invitation, { language: 'ko-KR', rate: 0.9, onError });
+    } catch {
+      onError();
+    }
+  }
+
+  function openDomain(id: ActivityId) {
+    navigation.navigate('Activity', { screen: 'WorksheetLibrary', params: { id }, initial: false });
+  }
+
+  let progressNote = '건강한 두뇌를 위한 오늘의 인지훈련';
+  if (!session) progressNote = '내 정보에서 로그인하면 기록할 수 있어요.';
+  else if (history?.error) progressNote = '오늘 활동 기록을 불러오지 못했어요.';
+  else if (completed === null) progressNote = '오늘의 기록을 불러오고 있어요.';
 
   return (
-    <View style={styles.screen}>
-      {focused && <StatusBar style={scene.statusBar} />}
-      {wide ? <ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={[styles.tabletPage, { paddingTop: Math.max(36, insets.top + 16) }]}
-        showsVerticalScrollIndicator={false} accessibilityElementsHidden={weatherOpen} importantForAccessibility={weatherOpen ? 'no-hide-descendants' : 'auto'} aria-hidden={weatherOpen}>
-        <View style={styles.tabletTop}>
-          <Text style={styles.tabletBrand}>추억우체국</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={session ? `${badgeLabel}, 활동 기록 보기` : `모은 우표 ${homePreview.stamps}장, 추억앨범 보기`}
-            onPress={() => session ? navigation.navigate('History') : navigation.navigate('Album')}
-            style={({ pressed }) => [styles.tabletStamps, pressed && styles.pressed]}>
-            <AppIcon name="envelope" size={20} color="#8D793D" />
-            <Text style={styles.tabletStampText}>{badgeLabel}</Text>
-          </Pressable>
-        </View>
-        <View style={styles.tabletIntro}>
-          <View style={styles.tabletIntroCopy}>
-            <Text accessibilityRole="header" style={styles.tabletGreeting}>오늘은 무엇을 해볼까요?</Text>
-            <Text style={styles.tabletLead}>하고 싶은 일을 골라 나만의 하루를 채워보세요.</Text>
-          </View>
-        </View>
-        <View style={[styles.tabletHero, { height: tabletHeroHeight, backgroundColor: scene.backgroundColor }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="오늘의 인지활동, 그림 찾기와 끝말잇기 시작하기" onPress={() => navigation.navigate('Activities')}
-            style={({ pressed }) => [styles.tabletHeroCopy, pressed && styles.pressed]}>
-            <View style={styles.tabletHeroWords}>
-              <Text style={[styles.tabletHeroTitle, { color: scene.ink }]}>오늘의 인지활동</Text>
-              <Text style={[styles.tabletHeroDescription, { color: scene.ink }]}>그림을 살피고 낱말을 떠올리며{ '\n' }즐겁게 기억을 나눠요.</Text>
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {focused && <StatusBar style="dark" />}
+      <ScrollView ref={scrollRef} style={styles.screen} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[
+        styles.page, { paddingTop: Math.max(19, insets.top + 10) },
+      ]}>
+        <View style={styles.header}>
+          <View style={[styles.greetingRow, stackGreeting && styles.stackedGreetingRow]}>
+            <View style={styles.greetingCopy}>
+              <View style={styles.dateRow}>
+                <AppIcon name="sun" size={17} color="#9C531C" />
+                <Text style={styles.date}>{dateLabel.format(new Date())}</Text>
+              </View>
+              <Text accessibilityRole="header" style={[styles.greeting, wide && styles.wideGreeting]}>{greeting}</Text>
+              <Text style={styles.invitation}>{invitation}</Text>
             </View>
-            <View style={styles.tabletHeroButton}><Text style={styles.tabletHeroButtonText}>활동 시작하기</Text><AppIcon name="chevron" size={21} color="#665024" /></View>
-          </Pressable>
-          <View style={styles.tabletArtwork}>
-            <WeatherBackground scene={scene} top={-tabletHeroHeight * 0.22} height={tabletHeroHeight * 1.22} />
-            <View style={styles.tabletWeather}><WeatherBadge state={weather} scale={0.85} onPress={() => setWeatherOpen(true)} /></View>
-            <View style={[styles.tabletBubble, { top: tabletHeroHeight * 0.28 }]} pointerEvents="none">
-              <Text style={styles.tabletBubbleText}>{session ? `${session.user.name}님, 반가워요!` : '오늘도 함께 시작해요!'}</Text>
-              <View style={styles.tabletBubbleTail} />
-            </View>
-          </View>
-        </View>
-        <View style={[styles.tabletFollowUps, tabletPortrait && styles.tabletFollowUpsPortrait]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="산책하기, 산책 준비 화면으로 이동" onPress={() => navigation.navigate('Walk')}
-            style={({ pressed }) => [styles.tabletFollowCard, styles.tabletWalk, tabletPortrait && styles.tabletFollowCardPortrait, pressed && styles.pressed]}>
-            <View style={styles.tabletFollowCopy}>
-              <Text style={styles.tabletFollowTitle}>산책하기</Text>
-              <Text style={styles.tabletFollowDescription}>{session ? '오늘의 산책 코스 살펴보기' : `오늘 ${homePreview.steps.toLocaleString('ko-KR')}걸음`}</Text>
-              <Text style={styles.tabletFollowLink}>산책 준비하기  →</Text>
-            </View>
-            <Image source={require('../../assets/images/story-walk.png')} resizeMode="cover" accessible={false} style={styles.tabletFollowImage} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`나의 추억 엽서 ${postcardCount ?? ''}장 보기`} onPress={() => navigation.navigate('Album')}
-            style={({ pressed }) => [styles.tabletFollowCard, styles.tabletAlbum, tabletPortrait && styles.tabletFollowCardPortrait, pressed && styles.pressed]}>
-            <Image source={require('../../assets/images/story-post-office.png')} resizeMode="cover" accessible={false} style={styles.tabletFollowImage} />
-            <View style={styles.tabletFollowCopy}>
-              <Text style={styles.tabletFollowTitle}>나의 추억 엽서</Text>
-              <Text style={styles.tabletFollowDescription}>{postcardCount === undefined ? '엽서를 살펴보세요' : `${postcardCount}장의 엽서가 기다려요`}</Text>
-              <Text style={styles.tabletFollowLink}>엽서 보기  →</Text>
-            </View>
-          </Pressable>
-        </View>
-        <ServiceNotice message={notice} />
-      </ScrollView> : <ScrollView ref={scrollRef} style={styles.screen} contentContainerStyle={width > 560 ? styles.centeredContent : undefined} showsVerticalScrollIndicator={false}
-        accessibilityElementsHidden={weatherOpen} importantForAccessibility={weatherOpen ? 'no-hide-descendants' : 'auto'} aria-hidden={weatherOpen}>
-      <View style={[styles.hero, { width: heroWidth, height: 424 * scale + artworkOffset, backgroundColor: scene.backgroundColor }]}>
-        <WeatherBackground scene={scene} top={artworkOffset} height={424 * scale} />
-        <View onLayout={(event) => setOverlayHeight(event.nativeEvent.layout.height)} style={{ paddingTop: Math.max(53 * scale, insets.top + 10), paddingHorizontal: 22 * scale }}>
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={[styles.brand, { color: scene.ink }]}>추억우체국</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={session ? `${badgeLabel}, 활동 기록 보기` : `모은 우표 ${homePreview.stamps}장, 추억앨범 보기`} hitSlop={{ top: 4, bottom: 4 }} onPress={() => session ? navigation.navigate('History') : navigation.navigate('Album')}
-              style={({ pressed }) => [styles.stamps, { minWidth: 152 * scale }, pressed && styles.pressed]}>
-              <AppIcon name="envelope" size={21} color="#8D793D" />
-              <Text style={styles.stampText}>{badgeLabel}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="인사말 듣기" onPress={readGreeting} style={({ pressed }) => [styles.listen, stackGreeting && styles.stackedListen, pressed && styles.pressed]}>
+              <AppIcon name="sound" size={21} color="#23543A" />
+              <Text style={styles.listenText}>듣기</Text>
             </Pressable>
           </View>
-          <WeatherBadge state={weather} scale={scale} onPress={() => setWeatherOpen(true)} />
-          <View style={[styles.bubble, { marginTop: 19 * scale, width: 260 * scale, minHeight: 57 * scale }]}>
-            <Text style={styles.greeting}>{session ? `${session.user.name}님, 반가워요!` : '오늘도 함께 시작해요!'}</Text>
-            <View style={styles.tail} />
+          {!!speechError && <Text accessibilityRole="alert" style={styles.progressNote}>{speechError}</Text>}
+        </View>
+
+        {recent && recent.completed < practiceLimit(recent.id) && <Pressable accessibilityRole='button' onPress={() => navigation.navigate('Activity', { screen: 'DailyPractice', params: { id: recent.id }, initial: false })}
+          style={({pressed}) => [styles.danceShortcut, pressed && styles.pressed]}>
+          <AppIcon name='replay' size={26} color='#23543A' />
+          <Text style={styles.danceText}>{worksheetFor(recent.id)?.title ?? '그림 기억하기'} · 이어서 풀기</Text>
+          <AppIcon name='chevron' size={18} color='#23543A' />
+        </Pressable>}
+        <TodayDateCard />
+
+        <View style={[styles.overview, wide && styles.wideOverview]}>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={startingActivity ? '오늘의 인지활동을 고르고 있어요' : '오늘의 인지활동 시작하기'}
+            accessibilityState={{ busy: startingActivity, disabled: startingActivity }}
+            disabled={startingActivity} onPress={() => setStartingActivity(true)}
+            style={({ pressed }) => [styles.feature, wide && styles.wideFeature, pressed && styles.pressed]}>
+            <View style={styles.featureCopy}>
+              <Text style={styles.featureTitle}>오늘의 인지활동</Text>
+              <Text style={styles.featureHint}>그림 · 낱말 · 숫자 놀이</Text>
+              <View style={styles.featureAction}>
+                <Text style={styles.featureActionText}>{startingActivity ? '활동 고르는 중…' : '활동 시작하기'}</Text>
+                <AppIcon name="chevron" color="#223F2C" size={17} />
+              </View>
+            </View>
+            {showArt && <View style={[styles.featureIllustration, tablet && styles.wideIllustration]} aria-hidden>
+              <Image source={activityArt} resizeMode="cover" accessible={false} style={styles.illustration} />
+            </View>}
+          </Pressable>
+
+          <View style={[styles.progressCard, wide && styles.wideProgress]}>
+            <View style={[styles.progressRow, wide && styles.wideProgressRow]}>
+              <View style={styles.flowerTile} aria-hidden><BrainMascot size={tablet ? 45 : 38} /></View>
+              <View style={[styles.progressCopy, wide && styles.wideProgressCopy]}>
+                <Text style={styles.progressTitle}>오늘의 뇌청춘</Text>
+                <Text style={styles.progressNote}>{progressNote}</Text>
+              </View>
+              {completed !== null && <Text style={[styles.count, wide && styles.wideCount]}>{completed}/{dailyGoal}</Text>}
+            </View>
+            <View
+              accessibilityRole={completed !== null ? 'progressbar' : undefined}
+              accessibilityLabel={completed !== null ? '오늘 완료한 활동' : undefined}
+              accessibilityValue={completed !== null ? { min: 0, max: dailyGoal, now: completed } : undefined}
+              style={styles.track}>
+              {Array.from({ length: dailyGoal }, (_, index) =>
+                <View key={index} style={[styles.trackSegment, index < (completed ?? 0) && styles.trackFill]} />)}
+            </View>
           </View>
         </View>
-      </View>
 
-      <View style={[styles.actions, { width: heroWidth, paddingHorizontal: 22 * scale }]}>
-        <ActionCard title="오늘의 인지활동" description="그림 찾기 · 끝말잇기" icon="book" variant="activity"
-          onPress={() => navigation.navigate('Activities')} />
-        <ActionCard title="산책하기" description={session ? '오늘의 산책 코스 살펴보기' : `오늘 ${homePreview.steps.toLocaleString('ko-KR')}걸음`} icon="walk" variant="walk"
-          onPress={() => navigation.navigate('Walk')} />
-        <Pressable accessibilityRole="button" accessibilityLabel={`나의 추억 엽서 ${postcardCount ?? ''}${postcardCount === undefined ? '' : '장'} 보기`} onPress={() => navigation.navigate('Album')}
-          style={({ pressed }) => [styles.albumLink, pressed && styles.pressed]}>
-          <AppIcon name="album" color="#8E825C" />
-          <Text style={styles.albumLabel}>나의 추억 엽서</Text>
-          <Text style={styles.albumCount}>{postcardCount === undefined ? '보기' : `${postcardCount}장`}</Text>
-          <AppIcon name="chevron" size={18} color="#8E825C" />
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('DanceAlong')}
+          style={({ pressed }) => [styles.danceShortcut, pressed && styles.pressed]}>
+          <View style={styles.danceIcon} aria-hidden>
+            <AppIcon name="play" size={tablet ? 27 : 23} color="#884929" />
+          </View>
+          <Text style={styles.danceText}>율동 따라하기</Text>
+          <View aria-hidden><AppIcon name="chevron" size={18} color="#4F5A4F" /></View>
         </Pressable>
-        <ServiceNotice message={notice} />
-      </View>
-      </ScrollView>}
-    <WeatherSheet state={weather} visible={weatherOpen} onClose={() => { weather.cancel(); setWeatherOpen(false); }} />
-    </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <View style={styles.sectionHeading}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>영역별 활동</Text>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Activity', { screen: 'Activities', pop: true })} style={({ pressed }) => [styles.viewAll, pressed && styles.pressed]}>
+              <Text style={styles.viewAllText}>전체 보기</Text>
+              <AppIcon name="chevron" size={16} color="#23543A" />
+            </Pressable>
+          </View>
+          <View style={styles.grid}>
+            {domains.map(domain => {
+              const activity = activities.find(item => item.id === domain.id)!;
+              return <Pressable key={domain.id} accessibilityRole="button" accessibilityLabel={activity.domain}
+                onPress={() => openDomain(domain.id)}
+                style={({ pressed }) => [styles.domainCard, { flexBasis: stackCards ? '100%' : wide ? '31%' : '46%' }, pressed && styles.pressed]}>
+                <View style={styles.domainTop}>
+                  <View style={[styles.iconTile, { backgroundColor: domain.background }]} aria-hidden><ActivityIcon name={domain.id} size={tablet ? 38 : 31} /></View>
+                </View>
+                <Text style={styles.domainTitle}>{activity.domain}</Text>
+                <Text style={styles.domainHint}>{domain.hint}</Text>
+              </Pressable>;
+            })}
+          </View>
+        </View>
+
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#FFFDF8' },
-  centeredContent: { alignItems: 'center' },
-  tabletPage: { width: '100%', paddingHorizontal: 24, paddingBottom: 36 },
-  tabletTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 20 },
-  tabletBrand: { fontFamily: fonts.bold, fontSize: 23, lineHeight: 35, color: '#454D3D' },
-  tabletStamps: { minHeight: 46, paddingHorizontal: 16, borderRadius: 23, flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#F4EBCB' },
-  tabletStampText: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 24, color: '#66592F' },
-  tabletIntro: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 24, marginTop: 24, marginBottom: 24 },
-  tabletIntroCopy: { flex: 1, minWidth: 0 },
-  tabletGreeting: { fontFamily: fonts.bold, fontSize: 30, lineHeight: 43, color: '#444C3C' },
-  tabletLead: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 27, color: '#656D5B', marginTop: 4 },
-  tabletHero: { width: '100%', flexDirection: 'row', borderRadius: 27, overflow: 'hidden' },
-  tabletHeroCopy: { width: '48%', padding: 28, justifyContent: 'space-between' },
-  tabletHeroWords: { gap: 14 },
-  tabletHeroTitle: { fontFamily: fonts.bold, fontSize: 34, lineHeight: 48 },
-  tabletHeroDescription: { fontFamily: fonts.regular, fontSize: 18, lineHeight: 30 },
-  tabletHeroButton: { minHeight: 56, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 22, borderRadius: 19, backgroundColor: '#FFDA76' },
-  tabletHeroButtonText: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: '#5C4822' },
-  tabletArtwork: { width: '52%', height: '100%', overflow: 'hidden' },
-  tabletWeather: { position: 'absolute', top: 8, left: 16, right: 16 },
-  tabletBubble: { position: 'absolute', alignSelf: 'center', width: 280, maxWidth: '90%', minHeight: 66, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 20, borderWidth: 1, borderColor: '#E7D59B', backgroundColor: '#FFFAE7' },
-  tabletBubbleText: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 29, textAlign: 'center', color: '#61502E' },
-  tabletBubbleTail: { position: 'absolute', bottom: -12, alignSelf: 'center', width: 0, height: 0, borderLeftWidth: 9, borderRightWidth: 9, borderTopWidth: 13, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#FFFAE7' },
-  tabletFollowUps: { flexDirection: 'row', gap: 16, marginTop: 16 },
-  tabletFollowUpsPortrait: { flexDirection: 'column' },
-  tabletFollowCard: { flex: 1, height: 170, flexDirection: 'row', overflow: 'hidden', borderRadius: 23 },
-  tabletFollowCardPortrait: { flex: 0, width: '100%' },
-  tabletWalk: { backgroundColor: '#E8EEDC' },
-  tabletAlbum: { backgroundColor: '#F9F0D4' },
-  tabletFollowCopy: { flex: 1, minWidth: 0, paddingHorizontal: 24, paddingVertical: 17, justifyContent: 'center', gap: 7 },
-  tabletFollowTitle: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 35, color: '#4E5746' },
-  tabletFollowDescription: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: '#66715D' },
-  tabletFollowLink: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 23, color: '#5E6D4E' },
-  tabletFollowImage: { width: '34%', height: '100%' },
-  hero: { overflow: 'hidden', borderBottomLeftRadius: 26, borderBottomRightRadius: 26, backgroundColor: '#FFF0BF' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  brand: { fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: '#454D3D', includeFontPadding: false },
-  stamps: { minHeight: 40, paddingVertical: 7, paddingHorizontal: 12, backgroundColor: '#FFFDF5', borderRadius: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  stampText: { fontFamily: fonts.medium, fontSize: 16.5, lineHeight: 25, color: '#596045', includeFontPadding: false },
-  bubble: { alignSelf: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 12, borderRadius: 19, backgroundColor: '#FFFAE7', borderWidth: 0.7, borderColor: '#E7D59B' },
-  greeting: { fontFamily: fonts.bold, fontSize: 19.5, lineHeight: 30, textAlign: 'center', color: '#61502E', includeFontPadding: false },
-  tail: { position: 'absolute', bottom: -11, alignSelf: 'center', width: 0, height: 0, borderLeftWidth: 8, borderRightWidth: 8, borderTopWidth: 12, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: '#FFFAE7' },
-  actions: { paddingTop: 18, paddingBottom: 18, gap: 14 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 16, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 20, minHeight: 104 },
-  compactCard: { gap: 10, paddingHorizontal: 14 },
-  activityCard: { backgroundColor: '#FFDA76', minHeight: 110 },
-  walkCard: { backgroundColor: '#EDF1DF', borderWidth: 1, borderColor: '#D8DFC3' },
-  iconTile: { width: 54, height: 58, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  compactIconTile: { width: 44, height: 52 },
-  cardCopy: { flex: 1, minWidth: 0, gap: 8 },
-  cardTitle: { fontFamily: fonts.bold, fontSize: 22.4, lineHeight: 32, includeFontPadding: false },
-  cardDescription: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 24, includeFontPadding: false },
-  albumLink: { minHeight: 52, marginTop: 4, borderRadius: 17, borderWidth: 1, borderColor: '#E9E2CF', backgroundColor: '#FFFBF1', flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  albumLabel: { flex: 1, fontFamily: fonts.medium, fontSize: 18, lineHeight: 26, color: '#5C604B', includeFontPadding: false },
-  albumCount: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, color: '#8A703B', includeFontPadding: false },
+const baseStyles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F8F7EF' },
+  page: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 18, paddingBottom: 28, gap: 15 },
+  header: { gap: 6, paddingHorizontal: 3, paddingBottom: 2 },
+  greetingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  stackedGreetingRow: { flexDirection: 'column', alignItems: 'stretch', gap: 6 },
+  greetingCopy: { flex: 1, minWidth: 0, gap: 3 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 1 },
+  date: { color: '#575E4D', fontFamily: fonts.medium, fontSize: 17, lineHeight: 25, flexShrink: 1 },
+  greeting: { color: '#193D2C', fontFamily: fonts.bold, fontSize: 34, lineHeight: 47, letterSpacing: -1 },
+  wideGreeting: { fontSize: 39, lineHeight: 53 },
+  invitation: { color: '#4D594D', fontFamily: fonts.regular, fontSize: 20, lineHeight: 30 },
+  listen: { minHeight: 48, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 16, borderWidth: 1, borderColor: '#CFDACB', backgroundColor: '#F1F6EC', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 },
+  stackedListen: { alignSelf: 'flex-start' },
+  listenText: { color: '#23543A', fontFamily: fonts.bold, fontSize: 17, lineHeight: 27 },
+  overview: { gap: 12 },
+  wideOverview: { flexDirection: 'row', gap: 20 },
+  feature: { minHeight: 167, padding: 16, borderRadius: 24, backgroundColor: '#214C36', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  wideFeature: { flex: 2, gap: 15 },
+  featureCopy: { flex: 1, minWidth: 0, gap: 4 },
+  featureTitle: { color: '#FFFCEF', fontFamily: fonts.bold, fontSize: 27, lineHeight: 38, letterSpacing: -0.6 },
+  featureHint: { color: '#E9F1DB', fontFamily: fonts.medium, fontSize: 17, lineHeight: 27 },
+  featureAction: { alignSelf: 'flex-start', maxWidth: '100%', minHeight: 44, marginTop: 8, paddingHorizontal: 11, paddingVertical: 7, borderRadius: 13, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#F8DF91' },
+  featureActionText: { color: '#223F2C', fontFamily: fonts.bold, fontSize: 18, lineHeight: 26, flexShrink: 1 },
+  featureIllustration: { width: '34%', height: 118, padding: 4, borderRadius: 20, backgroundColor: '#F3D287', transform: [{ rotate: '3deg' }] },
+  wideIllustration: { height: 168, width: '37%', maxWidth: 230 },
+  illustration: { width: '100%', height: '100%', borderRadius: 16 },
+  progressCard: { borderRadius: 19, padding: 13, gap: 9, backgroundColor: '#E9F0DF', borderWidth: 1, borderColor: '#D5E1CB', justifyContent: 'center' },
+  wideProgress: { flex: 1, minWidth: 220 },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  wideProgressRow: { flexDirection: 'column', alignItems: 'stretch' },
+  flowerTile: { width: 42, height: 42, backgroundColor: '#F8FAEE', borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
+  progressCopy: { flex: 1, minWidth: 0 },
+  wideProgressCopy: { flex: 0 },
+  progressTitle: { color: '#234331', fontFamily: fonts.bold, fontSize: 20, lineHeight: 29 },
+  progressNote: { color: '#4F5A4F', fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  count: { color: '#1F5236', fontFamily: fonts.bold, fontSize: 22, lineHeight: 31 },
+  wideCount: { position: 'absolute', right: 0, top: 6 },
+  track: { height: 7, flexDirection: 'row', gap: 5 },
+  trackSegment: { height: '100%', flex: 1, borderRadius: 6, backgroundColor: '#C6D8BA' },
+  trackFill: { backgroundColor: '#2C6946' },
+  section: { gap: 8, paddingTop: 3 },
+  sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
+  sectionHeading: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8 },
+  sectionTitle: { color: '#223F2F', fontFamily: fonts.bold, fontSize: 25, lineHeight: 36, letterSpacing: -0.5 },
+  viewAll: { minHeight: 46, paddingHorizontal: 2, flexDirection: 'row', alignItems: 'center', gap: 3 },
+  viewAllText: { color: '#23543A', fontFamily: fonts.bold, fontSize: 17, lineHeight: 27, textDecorationLine: 'underline' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  domainCard: { flexGrow: 1, minHeight: 117, minWidth: 0, gap: 2, padding: 13, borderRadius: 18, borderColor: '#E0E2D5', borderWidth: 1, backgroundColor: '#FFFDF8' },
+  domainTop: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 },
+  iconTile: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  domainTitle: { color: '#263F30', fontFamily: fonts.bold, fontSize: 22, lineHeight: 32 },
+  domainHint: { color: '#525D52', fontFamily: fonts.regular, fontSize: 16, lineHeight: 24 },
+  danceShortcut: { minHeight: 61, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 17, backgroundColor: '#FFFDF8', borderWidth: 1, borderColor: '#DCE3D6' },
+  danceIcon: { width: 35, height: 35, borderRadius: 11, backgroundColor: '#F8E7D8', alignItems: 'center', justifyContent: 'center' },
+  danceText: { flex: 1, minWidth: 0, color: '#304638', fontFamily: fonts.bold, fontSize: 20, lineHeight: 30 },
   pressed: { opacity: 0.75 },
 });
+
+const tabletStyles = {
+  page: { maxWidth: 1200, paddingHorizontal: 28, paddingBottom: 36, gap: 21 },
+  header: { gap: 10 },
+  listen: { minHeight: 58, paddingHorizontal: 16 },
+  feature: { minHeight: 230, padding: 22, gap: 16 },
+  featureAction: { minHeight: 53, paddingHorizontal: 14 },
+  progressCard: { padding: 18, gap: 14 },
+  flowerTile: { width: 49, height: 49 },
+  progressRow: { gap: 12 },
+  track: { height: 9 },
+  viewAll: { minHeight: 54 },
+  grid: { gap: 14 },
+  domainCard: { minHeight: 152, padding: 16, gap: 5 },
+  iconTile: { width: 49, height: 49 },
+  danceShortcut: { minHeight: 74, paddingHorizontal: 16, gap: 14 },
+  danceIcon: { width: 43, height: 43 },
+} satisfies Partial<Record<keyof typeof baseStyles, object>>;

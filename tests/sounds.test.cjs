@@ -5,14 +5,14 @@ const { resolve } = require('node:path');
 const { transpileModule, ModuleKind } = require('typescript');
 
 // Run the actual TS modules with in-memory device adapters, without an emulator.
-function load(name, dependencies) {
+function load(name, dependencies, globals = {}) {
   const source = readFileSync(resolve(__dirname, '../src/features/sound', name), 'utf8');
   const code = transpileModule(source, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(name => {
+  new Function('require', 'module', 'exports', ...Object.keys(globals), code)(name => {
     if (!(name in dependencies)) throw new Error(`Unexpected import: ${name}`);
     return dependencies[name];
-  }, module, module.exports);
+  }, module, module.exports, ...Object.values(globals));
   return module.exports;
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -23,7 +23,7 @@ function nativeFixture() {
   const players = [];
   const mode = [];
   const module = load('engine.ts', {
-    './catalog': { soundSources: { correct: 1, complete: 2, saved: 3 }, soundVolume: 0.5 },
+    './catalog': { soundSources: { correct: 1, complete: 2, saved: 3, tap: 4 }, soundVolume: 0.5 },
     'expo-audio': {
       setAudioModeAsync: async options => { mode.push(options); },
       createAudioPlayer: () => {
@@ -75,6 +75,60 @@ test('a newer effect cancels an older pending effect', async () => {
   assert.equal(await pending, false);
   assert.equal(players[0].plays, 0);
   engine.dispose();
+});
+
+test('touch sounds play without cutting off feedback and stop when muted', async () => {
+  const { engine, players, mute } = nativeFixture();
+  assert.equal(await engine.play('complete'), true);
+  assert.equal(await engine.play('tap'), true);
+  assert.equal(await engine.play('tap'), true);
+  assert.equal(players[1].playing, true);
+  assert.equal(players[3].plays, 2);
+  mute();
+  engine.stop();
+  assert.equal(await engine.play('tap'), false);
+  assert.ok(players.every(player => !player.playing));
+  engine.dispose();
+});
+
+test('web plays one sound per pointer press and supports keyboard activation', async () => {
+  const handlers = new Map();
+  const playback = [];
+  let enabled = true;
+  const { createSoundEngine } = load('engine.web.ts', {
+    './catalog': { soundSources: { tap: 'tap.wav' }, soundVolume: 0.5 },
+    'expo-asset': { Asset: { fromModule: uri => ({ uri }) } },
+  }, {
+    document: {
+      hidden: false,
+      addEventListener: (name, handler) => handlers.set(name, handler),
+      removeEventListener: name => handlers.delete(name),
+    },
+    fetch: async uri => ({ ok: true, arrayBuffer: async () => uri }),
+    AudioContext: class {
+      state = 'running';
+      createGain() { return { gain: {}, connect() {}, disconnect() {} }; }
+      async decodeAudioData(uri) { return uri; }
+      createBufferSource() {
+        return { connect() {}, disconnect() {}, start() { playback.push(this.buffer); }, stop() {} };
+      }
+      async close() {}
+    },
+  });
+  const engine = createSoundEngine(() => enabled);
+  handlers.get('pointerdown')({ button: 0 });
+  handlers.get('click')({ detail: 1 });
+  await tick();
+  assert.deepEqual(playback, ['tap.wav']);
+  handlers.get('click')({ detail: 0 });
+  await tick();
+  assert.deepEqual(playback, ['tap.wav', 'tap.wav']);
+  enabled = false;
+  handlers.get('pointerdown')({ button: 0 });
+  await tick();
+  assert.equal(playback.length, 2);
+  engine.dispose();
+  assert.equal(handlers.size, 0);
 });
 
 function settingsFixture(storage) {

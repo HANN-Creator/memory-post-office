@@ -139,11 +139,11 @@ export function Attention40Flowers({ disabled = false, onResponseChange }: { dis
 
 const styles = StyleSheet.create({
   container: { padding: 12, borderRadius: 23, borderWidth: 1, borderColor: '#E5D8B7', backgroundColor: '#FFF8E7' },
-  heading: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: colors.ink, includeFontPadding: false },
-  help: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
-  progress: { marginTop: 12, marginBottom: 9, fontFamily: fonts.bold, fontSize: 18, color: '#66845A', includeFontPadding: false },
+  heading: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 36, color: colors.ink, includeFontPadding: false },
+  help: { marginTop: 5, fontFamily: fonts.regular, fontSize: 18, lineHeight: 28, color: colors.body, includeFontPadding: false },
+  progress: { marginTop: 12, marginBottom: 9, fontFamily: fonts.bold, fontSize: 20, color: '#66845A', includeFontPadding: false },
   board: { alignSelf: 'center', overflow: 'hidden', borderRadius: 18, borderWidth: 2, borderColor: '#DDD6C7', backgroundColor: '#FFFFFF' },
-  feedback: { marginTop: 12, fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
+  feedback: { marginTop: 12, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: colors.body, includeFontPadding: false },
   clear: { marginTop: 12, minHeight: 53, borderRadius: 15, backgroundColor: '#EDEFE8', alignItems: 'center', justifyContent: 'center' },
   clearText: { fontFamily: fonts.bold, fontSize: 17, color: '#61705C', includeFontPadding: false },
   pressed: { opacity: 0.76 },

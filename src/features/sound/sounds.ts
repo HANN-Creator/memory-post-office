@@ -57,3 +57,7 @@ export async function playSound(name: SoundName): Promise<boolean> {
   if (!state.ready || !state.enabled || !active || !engine) return false;
   try { return await engine.play(name); } catch { return false; }
 }
+
+export function playTapSound() {
+  void playSound('tap');
+}

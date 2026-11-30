@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import Svg, { Line, Path } from 'react-native-svg';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
+import { useQuestionDetail } from './QuestionAudio';
+import type { WordMaze } from '../data/illustratedPractice';
 
 type Node = { syllable: string; x: number; y: number };
 
@@ -33,13 +36,10 @@ const edges: readonly (readonly [number, number])[] = [
 
 const solution = [0, 1, 2, 6, 5, 8, 7, 11, 10, 12, 13] as const;
 const completeSentence = '보기 좋은 떡이 먹기도 좋다.';
+const originalPuzzle: WordMaze = { nodes: [...nodes], edges, solution, sentence: completeSentence };
 const boardBaseWidth = 360;
 const boardBaseHeight = 650;
 const berrySize = 66;
-
-function connected(left: number, right: number) {
-  return edges.some(([first, second]) => first === left && second === right || first === right && second === left);
-}
 
 function Strawberry({ colored }: { colored: boolean }) {
   return <Svg width="100%" height="100%" viewBox="0 0 66 70" accessible={false}>
@@ -52,21 +52,26 @@ function Strawberry({ colored }: { colored: boolean }) {
   </Svg>;
 }
 
-export function Language46Maze({ disabled = false, onResponseChange }: { disabled?: boolean; onResponseChange: (value: string) => void }) {
-  const { width: windowWidth } = useWindowDimensions();
+export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onResponseChange }: { puzzle?: WordMaze; disabled?: boolean; onResponseChange: (value: string) => void }) {
+  const { nodes, edges, solution, sentence } = puzzle;
+  const first = solution[0];
+  const last = solution[solution.length - 1];
+  const { contentWidth, tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles);
   const [availableWidth, setAvailableWidth] = useState(0);
-  const [path, setPath] = useState<number[]>([0]);
+  const [path, setPath] = useState<number[]>([first]);
   const [feedback, setFeedback] = useState('');
-  const boardWidth = Math.min(460, Math.max(280, availableWidth || windowWidth - 48));
+  const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), tablet ? 650 : 460, 32);
   const scale = boardWidth / boardBaseWidth;
   const boardHeight = boardBaseHeight * scale;
   const finished = path.length === solution.length;
+  useQuestionDetail('선으로 연결된 딸기를 차례대로 눌러 속담을 만들어 보세요.');
 
   useEffect(() => { onResponseChange(''); }, [onResponseChange]);
 
   function reset() {
     if (disabled) return;
-    setPath([0]);
+    setPath([first]);
     setFeedback('처음부터 다시 시작해요.');
     onResponseChange('');
   }
@@ -83,7 +88,7 @@ export function Language46Maze({ disabled = false, onResponseChange }: { disable
     const previous = path[path.length - 1];
     if (index === previous) return;
     if (index === path[path.length - 2]) { undo(); return; }
-    if (!connected(previous, index)) {
+    if (!edges.some(([a, b]) => (a === previous && b === index) || (b === previous && a === index))) {
       setFeedback('선으로 연결된 딸기를 눌러주세요.');
       return;
     }
@@ -98,8 +103,8 @@ export function Language46Maze({ disabled = false, onResponseChange }: { disable
     const next = [...path, index];
     setPath(next);
     if (next.length === solution.length) {
-      setFeedback(`정답이에요! ${completeSentence}`);
-      onResponseChange(JSON.stringify({ path: next, sentence: completeSentence }));
+      setFeedback(`정답이에요! ${sentence}`);
+      onResponseChange(JSON.stringify({ path: next, sentence }));
       void playSound('correct');
     } else {
       setFeedback('좋아요! 이어진 선을 따라 다음 글자를 골라보세요.');
@@ -108,7 +113,7 @@ export function Language46Maze({ disabled = false, onResponseChange }: { disable
 
   return <View style={styles.card} onLayout={event => setAvailableWidth(event.nativeEvent.layout.width)}>
     <Text style={styles.title}>딸기 글자 미로</Text>
-    <Text style={styles.instruction}>분홍색 ‘보’에서 시작해 선으로 이어진 딸기를 차례로 눌러 문장을 만드세요. 지나간 딸기는 분홍색으로 칠해져요.</Text>
+    <Text style={styles.instruction}>분홍색 ‘{nodes[first].syllable}’에서 시작해 선으로 이어진 딸기를 차례로 눌러 문장을 만드세요. 지나간 딸기는 분홍색으로 칠해져요.</Text>
     <View style={[styles.board, { width: boardWidth, height: boardHeight }]}>
       <Svg width={boardWidth} height={boardHeight} viewBox={`0 0 ${boardBaseWidth} ${boardBaseHeight}`} style={styles.connectionLines} pointerEvents="none" accessible={false}>
         {edges.map(([first, second]) => <Line key={`${first}-${second}`} x1={nodes[first].x} y1={nodes[first].y} x2={nodes[second].x} y2={nodes[second].y}
@@ -116,9 +121,9 @@ export function Language46Maze({ disabled = false, onResponseChange }: { disable
         {path.slice(1).map((index, step) => <Line key={`chosen-${index}`} x1={nodes[path[step]].x} y1={nodes[path[step]].y}
           x2={nodes[index].x} y2={nodes[index].y} stroke="#F04E9D" strokeWidth={6} strokeLinecap="round" />)}
       </Svg>
-      <Text style={[styles.startLabel, { top: 12 * scale, left: 12 * scale }]}>시작 ↘</Text>
+      <Text style={[styles.startLabel, { top: Math.max(8, nodes[first].y - 62) * scale, left: Math.min(nodes[first].x - 22, 280) * scale }]}>시작 ↓</Text>
       {nodes.map((node, index) => <Pressable key={index} accessibilityRole="button"
-        accessibilityLabel={`${index === 1 || index === 2 ? '위쪽 ' : index === 11 || index === 12 ? '아래쪽 ' : ''}${node.syllable} 딸기${index === 0 ? ', 시작' : index === 13 ? ', 도착' : ''}`}
+        accessibilityLabel={`${node.syllable} 딸기${index === first ? ', 시작' : index === last ? ', 도착' : ''}`}
         accessibilityState={{ selected: path.includes(index), disabled: disabled || finished }}
         disabled={disabled || finished} onPress={() => choose(index)}
         style={[styles.berry, { left: (node.x - berrySize / 2) * scale, top: (node.y - berrySize / 2) * scale,
@@ -126,11 +131,11 @@ export function Language46Maze({ disabled = false, onResponseChange }: { disable
         <Strawberry colored={path.includes(index)} />
         <Text style={[styles.berryText, { top: 28 * scale, fontSize: Math.max(19, 24 * scale), lineHeight: 30 * scale }]}>{node.syllable}</Text>
       </Pressable>)}
-      <Text style={[styles.finishLabel, { right: 8 * scale, bottom: 5 * scale }]}>도착 ↗</Text>
+      <Text style={[styles.finishLabel, { left: Math.min(nodes[last].x - 22, 280) * scale, top: (nodes[last].y + 39) * scale }]}>도착 ↑</Text>
     </View>
     <View style={styles.statusCard}>
       <Text style={styles.progress}>{path.length} / {solution.length}개 딸기</Text>
-      <Text style={styles.currentSentence}>{finished ? completeSentence : path.map(index => nodes[index].syllable).join('')}</Text>
+      <Text style={styles.currentSentence}>{finished ? sentence : path.map(index => nodes[index].syllable).join('')}</Text>
       {!!feedback && <Text accessibilityLiveRegion="polite" style={[styles.feedback, finished && styles.success]}>{feedback}</Text>}
     </View>
     <View style={styles.actions}>
@@ -142,20 +147,20 @@ export function Language46Maze({ disabled = false, onResponseChange }: { disable
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   card: { width: '100%', padding: 15, borderRadius: 20, borderWidth: 1, borderColor: '#E9DEBF', backgroundColor: '#FFFAEE', alignItems: 'center' },
-  title: { alignSelf: 'stretch', fontFamily: fonts.bold, fontSize: 21, lineHeight: 31, color: colors.ink, includeFontPadding: false },
-  instruction: { alignSelf: 'stretch', marginTop: 6, marginBottom: 14, fontFamily: fonts.regular, fontSize: 17, lineHeight: 27, color: colors.body, includeFontPadding: false },
+  title: { alignSelf: 'stretch', fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: colors.ink, includeFontPadding: false },
+  instruction: { alignSelf: 'stretch', marginTop: 6, marginBottom: 14, fontFamily: fonts.regular, fontSize: 23, lineHeight: 35, color: colors.body, includeFontPadding: false },
   board: { position: 'relative', overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: '#E5E0D4', backgroundColor: '#FFFFFF' },
   connectionLines: { position: 'absolute', top: 0, left: 0 },
   berry: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   berryText: { position: 'absolute', width: '100%', textAlign: 'center', fontFamily: fonts.bold, color: '#262523', includeFontPadding: false },
   startLabel: { position: 'absolute', fontFamily: fonts.bold, fontSize: 14, color: '#A62466' },
-  finishLabel: { position: 'absolute', fontFamily: fonts.bold, fontSize: 14, color: colors.ink },
+  finishLabel: { position: 'absolute', fontFamily: fonts.bold, fontSize: 14, color: colors.ink, pointerEvents: 'none' },
   statusCard: { alignSelf: 'stretch', marginTop: 14, padding: 14, borderRadius: 15, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EEE5CF' },
-  progress: { fontFamily: fonts.bold, fontSize: 15, color: '#77633A', includeFontPadding: false },
+  progress: { fontFamily: fonts.bold, fontSize: 17, color: '#77633A', includeFontPadding: false },
   currentSentence: { marginTop: 5, fontFamily: fonts.bold, fontSize: 23, lineHeight: 35, color: colors.ink, includeFontPadding: false },
-  feedback: { marginTop: 5, fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, color: '#9E5346', includeFontPadding: false },
+  feedback: { marginTop: 5, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: '#9E5346', includeFontPadding: false },
   success: { color: '#397440' },
   actions: { alignSelf: 'stretch', marginTop: 12, flexDirection: 'row', gap: 9 },
   actionButton: { minHeight: 50, flex: 1, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFE5A3' },

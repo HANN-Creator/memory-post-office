@@ -1,55 +1,107 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppLayout, useResponsiveTextStyles } from '../layout';
+import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { DetailLayout } from '../components/DetailLayout';
+import { ActivityFamilyShare } from '../components/ActivityFamilyShare';
+import { ActivityCalendar, ActivityProgress } from '../components/HistoryOverview';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { returnToWelcome } from '../navigation/returnToWelcome';
 import { ServiceNotice } from '../components/ServiceNotice';
-import { dataService, type Attempt, type WalkRecord } from '../services/data';
-import { authErrorMessage } from '../services/auth';
-import { useSession } from '../services/session';
-import { walkCourses, formatWalkTime } from '../data/walks';
+import { activityRecordDetail, activityRecordTitle, shiftMonth } from '../data/activityHistory';
+import type { MainTabScreenProps } from '../navigation/types';
+import { useActivityHistory } from '../services/useActivityHistory';
 import { colors, fonts } from '../theme';
-import type { RootStackParamList } from '../navigation/types';
 
-export function HistoryScreen({ navigation }: NativeStackScreenProps<RootStackParamList, 'History'>) {
-  const session = useSession();
-  const [tab, setTab] = useState<'activity' | 'walk'>('activity');
-  const [items, setItems] = useState<(Attempt | WalkRecord)[]>([]);
-  const [page, setPage] = useState(0);
-  const [hasNext, setHasNext] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
-  const [reload, setReload] = useState(0);
+const recordBatchSize = 10;
+
+export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
+  const { width, fontScale } = useAppLayout(true);
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
+  const sideBySide = width >= 860 && fontScale <= 1.25;
+  const shareBesideRecord = width >= 700 && fontScale <= 1.25;
+  const { ownerId, history, attempts, activeDays, domains, completedActivities, retry, syncPending } = useActivityHistory();
+  const [today, setToday] = useState(() => new Date());
+  const [selectedMonth, setSelectedMonth] = useState<Date | null>(null);
+  const [recordLimit, setRecordLimit] = useState(recordBatchSize);
+  const thisMonth = shiftMonth(today, 0);
+  const month = selectedMonth ?? thisMonth;
+  const haveRecords = attempts.length > 0;
+
   useFocusEffect(useCallback(() => {
-    let active = true;
-    setItems([]); setHasNext(false); setPage(0); setNotice('');
-    if (session) {
-      setBusy(true);
-      (tab === 'activity' ? dataService.attempts() : dataService.walks()).then(result => { if (active) { setItems(result.items); setHasNext(result.hasNext); } }).catch(error => { if (active) setNotice(authErrorMessage(error)); }).finally(() => { if (active) setBusy(false); });
-    }
-    return () => { active = false; };
-  }, [tab, session, reload]));
-  async function more() {
-    if (busy) return; setBusy(true); setNotice('');
-    try { const result = await (tab === 'activity' ? dataService.attempts(page + 1) : dataService.walks(page + 1)); setItems(old => [...old, ...result.items]); setPage(result.page); setHasNext(result.hasNext); }
-    catch (error) { setNotice(authErrorMessage(error)); }
-    finally { setBusy(false); }
-  }
-  return <DetailLayout title="활동·산책 기록" badge="내 기록" description="차곡차곡 모은 나의 기록이에요." onBack={() => navigation.goBack()}>
-    {!session ? <PrimaryButton title="로그인하러 가기" onPress={() => navigation.navigate('Login')} /> : <>
-      <View accessibilityRole="tablist" style={styles.tabs}>{([{ id: 'activity', label: '인지활동' }, { id: 'walk', label: '산책 체험' }] as const).map(item => <Pressable key={item.id} accessibilityRole="tab" accessibilityState={{ selected: tab === item.id }} aria-selected={tab === item.id} disabled={busy} onPress={() => setTab(item.id)} style={[styles.tab, tab === item.id && styles.selected]}><Text style={styles.tabText}>{item.label}</Text></Pressable>)}</View>
-      {tab === 'walk' && <Text style={styles.note}>실제 걸음 수가 아닌, 산책 화면의 체험 기록이에요.</Text>}
-      {busy && !items.length && <Text style={styles.note}>기록을 불러오고 있어요.</Text>}
-      {!busy && !notice && !items.length && <Text style={styles.note}>아직 저장한 기록이 없어요.</Text>}
-      {items.map(item => <View key={item.id} style={styles.card}><Text style={styles.name}>{'correct' in item ? item.title : walkCourses.find(course => course.id === item.courseId)?.title ?? '산책 체험'}</Text><Text style={styles.detail} numberOfLines={'scored' in item && !item.scored ? 4 : undefined}>{'correct' in item ? !item.scored ? item.exerciseId === 'finger-exercise-step1' ? '20회씩 네 세트를 마쳤어요.' : item.exerciseId === 'finger-exercise-step2' ? '왼손과 오른손을 번갈아 20회 움직였어요.' : item.exerciseId === 'shape-connect-worksheet-1' ? '같은 모양 열두 쌍을 선으로 연결했어요.' : item.answer : item.correct ? '알맞은 답을 찾았어요' : '차근차근 살펴보았어요' : `체험 시간 ${formatWalkTime(item.durationSeconds)}`}</Text><Text style={styles.date}>{new Date(item.createdAt).toLocaleString('ko-KR')}</Text>{'scored' in item && !item.scored && !item.exerciseId.startsWith('finger-exercise-step') && item.exerciseId !== 'shape-connect-worksheet-1' && <PrimaryButton title="이야기로 엽서 쓰기" onPress={() => navigation.navigate('PostcardEditor', { draft: { title: '어릴 적 우리 동네', message: item.answer, theme: 'postoffice' } })} />}</View>)}
-      <ServiceNotice message={notice} />
-      {!!notice && <PrimaryButton title="다시 불러오기" onPress={() => setReload(value => value + 1)} />}
-      {hasNext && <PrimaryButton title="이전 기록 더 보기" busy={busy} onPress={more} />}
-    </>}
+    setToday(new Date());
+  }, []));
+
+  return <DetailLayout title="내 기록" badge="">
+    <View style={styles.sections}>
+      {ownerId && <PrimaryButton
+        title={haveRecords || (history && !history.error) ? `완료한 활동 보기 · ${completedActivities.length}개` : '완료한 활동 보기'}
+        onPress={() => navigation.navigate('CompletedActivities')} />}
+      <View style={sideBySide ? styles.overviewRow : styles.overviewStack}>
+        <View style={sideBySide && styles.overviewColumn}>
+          <ActivityCalendar
+            activeDays={activeDays}
+            today={today}
+            month={month}
+            onChangeMonth={date => setSelectedMonth(date.getTime() === thisMonth.getTime() ? null : date)}
+            status={!ownerId ? '로그인하고 활동을 기록하면 도장을 받아요.' : !history ? '기록을 불러오고 있어요.' : history.error ? '활동 기록을 불러오지 못했어요.' : undefined}
+          />
+        </View>
+        <View style={sideBySide && styles.overviewColumn}>
+          <ActivityProgress domains={domains} ready={!ownerId || haveRecords || (!!history && !history.error)} />
+        </View>
+      </View>
+      <View style={styles.history}>
+        <Text accessibilityRole="header" style={styles.heading}>활동 내역</Text>
+        {syncPending && <Text accessibilityLiveRegion="polite" style={styles.note}>이 기기에 저장한 일부 기록을 서버로 보내는 중이에요.</Text>}
+        {!ownerId ? <>
+          <Text style={styles.note}>로그인하면 저장한 활동 기록을 볼 수 있어요.</Text>
+          <PrimaryButton title="로그인하러 가기" onPress={() => returnToWelcome(navigation)} />
+        </> : haveRecords ? <>
+          {attempts.slice(0, recordLimit).map(attempt => {
+            const title = activityRecordTitle(attempt);
+            return <View key={attempt.id} style={[styles.record, shareBesideRecord && styles.recordRow]}>
+              <View style={styles.recordCopy}>
+                <Text style={styles.recordTitle}>{title}</Text>
+                <Text style={styles.note} numberOfLines={attempt.scored ? undefined : 4}>{activityRecordDetail(attempt)}</Text>
+                <Text style={styles.date}>{new Date(attempt.createdAt).toLocaleString('ko-KR')}</Text>
+              </View>
+              <ActivityFamilyShare activityTitle={title} record={{
+                createdAt: attempt.createdAt,
+                detail: activityRecordDetail(attempt, { includeReflection: false }),
+              }} />
+            </View>;
+          })}
+          {attempts.length > recordLimit && <PrimaryButton title="이전 기록 더 보기" onPress={() => setRecordLimit(limit => limit + recordBatchSize)} />}
+        </> : !history ? <Text style={styles.note}>기록을 불러오고 있어요.</Text>
+          : !history.error && <Text style={styles.note}>아직 저장한 기록이 없어요.</Text>}
+        {!!history?.error && <>
+          <ServiceNotice message={history.error} />
+          <PrimaryButton title="다시 불러오기" onPress={retry} />
+        </>}
+      </View>
+    </View>
   </DetailLayout>;
 }
-const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', gap: 8, marginBottom: 20 }, tab: { flex: 1, borderRadius: 18, minHeight: 54, backgroundColor: '#F0EFE8', alignItems: 'center', justifyContent: 'center', padding: 10 }, selected: { backgroundColor: '#FFDA70' }, tabText: { fontFamily: fonts.bold, fontSize: 18, color: colors.ink },
-  note: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 27, color: colors.body, marginBottom: 20 }, card: { padding: 20, borderRadius: 18, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E8E5D8', marginBottom: 14, gap: 8 }, name: { fontFamily: fonts.bold, fontSize: 20, color: colors.ink }, detail: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 27, color: colors.body }, date: { fontFamily: fonts.regular, fontSize: 14, lineHeight: 23, color: colors.body },
+
+const baseStyles = StyleSheet.create({
+  sections: { gap: 16, marginTop: 14 },
+  overviewRow: { flexDirection: 'row', alignItems: 'stretch', gap: 20 },
+  overviewStack: { gap: 16 },
+  overviewColumn: { flex: 1, minWidth: 0 },
+  history: { gap: 12, padding: 14, borderRadius: 23, borderWidth: 1.5, borderColor: '#E8DFCD', backgroundColor: colors.white },
+  heading: { fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: '#28382E' },
+  note: { fontFamily: fonts.regular, fontSize: 18, lineHeight: 29, color: colors.body },
+  record: { padding: 14, borderRadius: 15, backgroundColor: '#F9F7F1', gap: 12 },
+  recordRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  recordCopy: { flexShrink: 1, minWidth: 0, gap: 4 },
+  recordTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink },
+  date: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 26, color: colors.body },
 });
+
+const tabletStyles = {
+  sections: { gap: 20, marginTop: 18 },
+  overviewStack: { gap: 20 },
+  history: { gap: 16, padding: 22 },
+  record: { padding: 18 },
+} satisfies Partial<Record<keyof typeof baseStyles, object>>;

@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
+import { useQuestionDetail } from './QuestionAudio';
+import type { FruitEquationMatch } from '../data/practiceRounds';
 
 type Point = { x: number; y: number };
 type Match = { left: number; right: number };
@@ -32,21 +35,25 @@ function Mango({ number, compact }: { number: number; compact: boolean }) {
   </Svg>;
 }
 
-export function Attention24Matching({ disabled = false, onResponseChange }: { disabled?: boolean; onResponseChange: (value: string) => void }) {
-  const { width } = useWindowDimensions();
+export function Attention24Matching({ disabled = false, onResponseChange, round }: { disabled?: boolean; onResponseChange: (value: string) => void; round?: FruitEquationMatch }) {
+  const { contentWidth, tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles);
   const [availableWidth, setAvailableWidth] = useState(0);
-  const boardWidth = Math.max(220, Math.min((availableWidth || width - 48) - 24, 520));
+  const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), tablet ? 720 : 520, 26);
   const compact = boardWidth < 320;
   const equationWidth = compact ? 96 : 112;
   const leftDotX = equationWidth + 17;
   const rightDotX = boardWidth - (compact ? 77 : 88);
+  const shownEquations = round?.equations ?? equations;
+  const shownMangoNumbers = round?.fruitNumbers ?? mangoNumbers;
   const [matches, setMatches] = useState<Match[]>([]);
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
+  useQuestionDetail('계산한 답과 같은 숫자의 망고까지 선을 이으세요.');
   const [preview, setPreview] = useState<{ left: number; to: Point } | null>(null);
   const [feedback, setFeedback] = useState('왼쪽 식에서 오른쪽 망고까지 선을 이으세요.');
   const activeLeft = useRef<number | null>(null);
   const tappedRight = useRef<number | null>(null);
-  const complete = matches.length === equations.length;
+  const complete = matches.length === shownEquations.length;
   const drawingTouch = useDrawingScrollLock(!disabled && !complete);
 
   function onLayout(event: LayoutChangeEvent) {
@@ -69,16 +76,16 @@ export function Attention24Matching({ disabled = false, onResponseChange }: { di
       setFeedback('이미 연결한 망고예요. 다른 망고를 골라보세요.');
       return;
     }
-    if (equations[left].answer !== mangoNumbers[right]) {
-      setFeedback(`${equations[left].text}의 답을 다시 생각해 보세요.`);
+    if (shownEquations[left].answer !== shownMangoNumbers[right]) {
+      setFeedback(`${shownEquations[left].text}의 답을 다시 생각해 보세요.`);
       setSelectedLeft(left);
       return;
     }
     const next = [...matches, { left, right }];
     setMatches(next);
     setSelectedLeft(null);
-    setFeedback(next.length === equations.length ? '다섯 쌍을 모두 바르게 이었어요!' : '맞았어요! 다음 식도 이어보세요.');
-    if (next.length === equations.length) onResponseChange('1+2=3, 2+3=5, 3+4=7, 4+5=9, 5+1=6');
+    setFeedback(next.length === shownEquations.length ? '다섯 쌍을 모두 바르게 이었어요!' : '맞았어요! 다음 식도 이어보세요.');
+    if (next.length === shownEquations.length) onResponseChange(shownEquations.map(item => `${item.text}=${item.answer}`).join(', '));
     void playSound('correct');
   }
 
@@ -128,7 +135,7 @@ export function Attention24Matching({ disabled = false, onResponseChange }: { di
   return <View style={styles.container} onLayout={onLayout}>
     <Text style={styles.heading}>같은 수끼리 선을 이어보세요</Text>
     <Text style={styles.help}>식을 터치해 망고까지 끌거나, 식과 망고를 차례로 눌러도 돼요.</Text>
-    <Text accessibilityLiveRegion="polite" style={styles.progress}>{matches.length} / {equations.length}쌍 연결했어요</Text>
+    <Text accessibilityLiveRegion="polite" style={styles.progress}>{matches.length} / {shownEquations.length}쌍 연결했어요</Text>
     <DrawingGestureSurface enabled={!disabled && !complete}>
     <View style={[styles.board, { width: boardWidth, height: boardHeight, touchAction: disabled || complete ? 'auto' : 'none', userSelect: 'none' } as ViewStyle]}
       {...drawingTouch}
@@ -145,10 +152,10 @@ export function Attention24Matching({ disabled = false, onResponseChange }: { di
         {rowCenters.map((center, index) => <Circle key={`right-${index}`} cx={rightDotX} cy={center} r={5} fill={matches.some(match => match.right === index) ? '#5A8E60' : '#3E3935'} />)}
       </Svg>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {equations.map((equation, index) => <View key={equation.text} style={[styles.equation, { top: rowCenters[index] - 31, width: equationWidth }, selectedLeft === index && styles.selected, matches.some(match => match.left === index) && styles.matched]}>
-          <Text style={[styles.equationText, compact && styles.compactEquationText]}>{equation.text}</Text>
+        {shownEquations.map((equation, index) => <View key={equation.text} style={[styles.equation, { top: rowCenters[index] - 31, width: equationWidth }, selectedLeft === index && styles.selected, matches.some(match => match.left === index) && styles.matched]}>
+          <Text style={[styles.equationText, (compact || equation.text.length > 5) && styles.compactEquationText]}>{equation.text}</Text>
         </View>)}
-        {mangoNumbers.map((number, index) => <View key={`${number}-${index}`} style={[styles.mango, { top: rowCenters[index] - 43, width: compact ? 66 : 74 }]}><Mango number={number} compact={compact} /></View>)}
+        {shownMangoNumbers.map((number, index) => <View key={`${number}-${index}`} style={[styles.mango, { top: rowCenters[index] - 43, width: compact ? 66 : 74 }]}><Mango number={number} compact={compact} /></View>)}
       </View>
     </View>
     </DrawingGestureSurface>
@@ -157,11 +164,11 @@ export function Attention24Matching({ disabled = false, onResponseChange }: { di
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { padding: 12, borderRadius: 23, borderWidth: 1, borderColor: '#E5D8B7', backgroundColor: '#FFF8E7' },
-  heading: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: colors.ink, includeFontPadding: false },
-  help: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
-  progress: { marginTop: 11, marginBottom: 6, fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: '#6A815C', includeFontPadding: false },
+  heading: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: colors.ink, includeFontPadding: false },
+  help: { marginTop: 5, fontFamily: fonts.regular, fontSize: 21, lineHeight: 33, color: colors.body, includeFontPadding: false },
+  progress: { marginTop: 11, marginBottom: 6, fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: '#6A815C', includeFontPadding: false },
   board: { alignSelf: 'center', overflow: 'hidden', borderRadius: 22, borderWidth: 2, borderColor: '#E5D8B7', backgroundColor: '#FFFFFF' },
   equation: { position: 'absolute', left: 6, height: 62, borderRadius: 17, backgroundColor: '#F4B9C3', borderWidth: 2, borderColor: '#E5909D', alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: '#FFE19A', borderColor: '#D6A84A' },
@@ -169,7 +176,7 @@ const styles = StyleSheet.create({
   equationText: { fontFamily: fonts.bold, fontSize: 27, lineHeight: 36, color: '#332E2B', includeFontPadding: false },
   compactEquationText: { fontSize: 23, lineHeight: 32 },
   mango: { position: 'absolute', right: 1, height: 86, alignItems: 'center', justifyContent: 'center' },
-  feedback: { minHeight: 52, marginTop: 14, fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
+  feedback: { minHeight: 52, marginTop: 14, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: colors.body, includeFontPadding: false },
   complete: { color: '#397254' },
   reset: { minHeight: 54, borderRadius: 16, backgroundColor: '#EDEFE8', alignItems: 'center', justifyContent: 'center' },
   resetText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 25, color: '#61705C', includeFontPadding: false },

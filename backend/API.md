@@ -15,7 +15,7 @@
 | POST | /auth/password/reset | 없음 | 6자리 코드로 비밀번호 변경 |
 | GET | /me | 필요 | 내 회원 정보 |
 | PUT | /me | 필요 | 이름 변경, 본문 `{ "name": "새 이름" }` |
-| GET | /me/summary | 필요 | 활동·체험·엽서 개수 |
+| GET | /me/summary | 필요 | 활동·체험 개수 |
 | GET | /activities | 없음 | 여섯 활동 영역 |
 | GET | /activities/exercises | 없음 | 신규 13개 문항, 정답·해설 제외 |
 | GET | /activities/exercises/picture-match-v1 | 없음 | 꽃 그림 예시 문제 |
@@ -27,11 +27,6 @@
 | POST | /walk-routing/pedestrian | 없음 | TMAP 보행 경로 조회·GeoJSON 반환 |
 | POST | /walk-records | 필요 | 산책 체험 기록 저장 (201) |
 | GET | /walk-records | 필요 | 내 산책 체험 기록 |
-| POST | /postcards | 필요 | 엽서 생성 (201) |
-| GET | /postcards | 필요 | 내 엽서 목록 |
-| GET | /postcards/{id} | 필요 | 내 엽서 상세 |
-| PUT | /postcards/{id} | 필요 | 버전을 확인하여 엽서 수정 |
-| DELETE | /postcards/{id} | 필요 | 내 엽서 삭제 (204) |
 | GET | /membership/plans | 없음 | 상품·가격·결제 준비 여부 |
 | GET | /membership | 필요 | 현재 이용권 상태·만료일 |
 | POST | /payments/orders | 필요 | 서버 가격으로 주문 생성 (201) |
@@ -39,7 +34,7 @@
 | GET | /payments/orders/{id} | 필요 | 내 주문 상태 |
 | POST | /payments/confirm | 필요 | PG 결과 확인·이용권 발급 |
 
-목록은 `?page=0&size=20`으로 조회합니다. size는 1~50이며 `{ "items": [], "page": 0, "hasNext": false }` 형태입니다. 타인의 엽서·주문 ID는 404를 반환합니다.
+목록은 `?page=0&size=20`으로 조회합니다. size는 1~50이며 `{ "items": [], "page": 0, "hasNext": false }` 형태입니다. 타인의 주문 ID는 404를 반환합니다.
 
 ## 계정
 
@@ -135,16 +130,6 @@ GET /walk-courses?minutes=30&visits=park,postoffice&avoids=stairs
 | 502 | WALK_PROVIDER_AUTH | 공급자 키 인증·권한 실패 |
 | 502 | WALK_PROVIDER_UNAVAILABLE | 공급자 실패·시간 초과·응답 오류 |
 | 503 | WALK_ROUTING_NOT_CONFIGURED | 기능 비활성화 또는 앱키 없음 |
-
-## 엽서
-
-작성:
-
-```json
-{"title":"오늘의 산책","message":"길가의 꽃을 바라보았어요.","theme":"walk"}
-```
-
-title 1~80자, message 1~2000자. theme은 `postoffice`, `walk`, `activities`입니다. 수정할 때는 조회한 `version`도 보냅니다. 다른 곳에서 먼저 수정한 버전이면 409입니다.
 
 ## 결제
 

@@ -1,99 +1,154 @@
 import { useCallback, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { randomUUID } from 'expo-crypto';
+import { useAppLayout, useResponsiveTextStyles } from '../layout';
 import { DetailLayout } from '../components/DetailLayout';
+import { PracticeQuestion } from '../components/PracticeQuestion';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ServiceNotice } from '../components/ServiceNotice';
+import { QuestionDetailContext } from '../components/QuestionAudio';
 import { WorksheetActivity, worksheetActivityLabel, worksheetDomainLabel } from '../components/WorksheetActivity';
 import { worksheetFor } from '../data/worksheetCatalog';
-import { playSound } from '../features/sound/sounds';
-import type { HomeStackScreenProps } from '../navigation/types';
+import { worksheetStarterParts } from '../data/practiceRounds';
+import { questionProgress } from '../data/practiceSequence';
+import type { ActivityStackScreenProps } from '../navigation/types';
 import { authErrorMessage } from '../services/auth';
 import { dataService } from '../services/data';
 import { useSession } from '../services/session';
 import { colors, fonts } from '../theme';
 
-type SavedResult = { saved: boolean; feedback: string };
+const outcomes: Record<string, { count?: number; summary: string; progressHint?: string }> = {
+  'worksheet-language-7': { count: 4, summary: '과일 네 개의 이름을 모두 완성했어요.' },
+  'worksheet-language-13': { count: 5, summary: '김치에서 시작해 낱말 다섯 개를 이었어요.' },
+  'worksheet-language-14': { count: 5, summary: '그림에 맞는 낱말 다섯 개를 완성했어요.' },
+  'worksheet-language-20': { count: 1, summary: '단서를 읽고 알맞은 주방 도구를 골랐어요.' },
+  'worksheet-language-26': { count: 1, summary: '문학 작품을 읽고 빈칸에 들어갈 말을 맞혔어요.' },
+  'worksheet-language-31': { count: 1, summary: '보기에서 알맞은 말을 골라 속담을 완성했어요.' },
+  'worksheet-language-35': { count: 1, summary: '빠진 글자를 골라 음식 이름을 완성했어요.' },
+  'worksheet-attention-17': { count: 4, summary: '덧셈 네 문제를 모두 맞혔어요.', progressHint: '네 문제를 모두 맞혀 보세요' },
+  'worksheet-attention-39': { count: 8, summary: '과일 여덟 종류의 개수를 모두 맞혔어요.', progressHint: '과일 개수를 모두 맞혀 보세요' },
+  'worksheet-spatial-18': { count: 4, summary: '네 미로의 도착점에 모두 도달했어요.' },
+  'worksheet-spatial-19': { count: 28, summary: '28개 원을 알맞은 색으로 모두 채웠어요.', progressHint: '28개 원을 모두 칠해 보세요' },
+  'worksheet-spatial-25': { count: 3, summary: '세 그림의 점을 순서대로 모두 이었어요.', progressHint: '세 그림의 점을 모두 이어 보세요' },
+  'worksheet-spatial-27': { count: 5, summary: '다섯 나무의 그림자를 모두 찾았어요.', progressHint: '다섯 그림자를 모두 찾아보세요' },
+  'worksheet-spatial-29': { count: 10, summary: '삼각형 10칸을 예시와 같은 색으로 칠했어요.', progressHint: '10칸을 모두 칠해 보세요' },
+  'worksheet-spatial-32': { count: 4, summary: '네 시계의 시간을 모두 읽었어요.', progressHint: '네 시계의 시간을 모두 맞혀 보세요' },
+  'worksheet-spatial-33': { count: 3, summary: '세 모양을 점 사이에 따라 그렸어요.', progressHint: '세 모양을 모두 그려 보세요' },
+  'worksheet-spatial-36': { summary: '아이스크림을 원하는 색으로 꾸몄어요.' },
+};
 
-export function WorksheetPlayScreen({ navigation, route }: HomeStackScreenProps<'WorksheetPlay'>) {
+export function WorksheetPlayScreen({ navigation, route }: ActivityStackScreenProps<'WorksheetPlay'>) {
+  const { tablet } = useAppLayout();
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const foundWorksheet = worksheetFor(route.params.id);
   const session = useSession();
-  const requestId = useRef('');
+  const saving = useRef(false);
+  const request = useRef<{ id: string; exerciseId: string; answer: string } | null>(null);
   const [response, setResponse] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [result, setResult] = useState<SavedResult | null>(null);
+  const [pageChangeCount, setPageChangeCount] = useState(0);
+  const [starterStep, setStarterStep] = useState(0);
+  const [starterCorrect, setStarterCorrect] = useState(false);
+  const [questionDetail, setQuestionDetail] = useState<{ worksheetId: string; text: string; page?: number }>();
   const handleResponseChange = useCallback((value: string) => setResponse(value), []);
+  const handlePageChange = useCallback(() => setPageChangeCount(count => count + 1), []);
+  const handleStarterCorrect = useCallback(() => setStarterCorrect(true), []);
+  const worksheetId = route.params.id;
+  const handleQuestionDetail = useCallback((text: string, page?: number) => setQuestionDetail({ worksheetId, text, page }), [worksheetId]);
 
   if (!foundWorksheet) return <DetailLayout title="활동을 찾을 수 없어요" onBack={() => navigation.goBack()}>
     <PrimaryButton title="인지활동으로" onPress={() => navigation.popTo('Activities')} />
   </DetailLayout>;
   const worksheet = foundWorksheet;
-  const ready = !!response.trim();
+  const starterParts = worksheetStarterParts(worksheet.sourceNumber);
+  const lastStarterPart = !!starterParts && starterStep === starterParts.length - 1;
+  const detail = questionDetail?.worksheetId === worksheet.id ? questionDetail : undefined;
+  const audio = detail?.text || worksheet.instruction;
+  const answer = starterParts
+    ? lastStarterPart && starterCorrect ? JSON.stringify({ answers: starterParts.map(part => part.answer), picks: [], drawn: false }) : ''
+    : response.trim();
+  const ready = !!answer;
   const interaction = worksheetActivityLabel(worksheet);
-  const isAttention17 = worksheet.id === 'worksheet-attention-17';
+  const outcome = outcomes[worksheet.id];
 
-  async function submit() {
-    if (!ready || busy || result) return;
+  async function finishActivity() {
+    if (!ready || saving.current) return;
+    saving.current = true;
     Keyboard.dismiss();
     setBusy(true);
     setNotice('');
     try {
       if (session) {
-        if (!requestId.current) requestId.current = randomUUID();
-        const saved = await dataService.submitExercise(requestId.current, worksheet.id, response.trim());
-        setResult({ saved: true, feedback: saved.feedback });
-        void playSound('saved');
-      } else {
-        setResult({ saved: false, feedback: isAttention17 ? '덧셈 네 문제를 모두 맞혔어요.' : '화면에서 직접 문제를 풀어봤어요.' });
+        if (request.current?.exerciseId !== worksheet.id || request.current.answer !== answer) {
+          request.current = { id: randomUUID(), exerciseId: worksheet.id, answer };
+        }
+        await dataService.submitExercise(request.current.id, worksheet.id, answer);
       }
+      if (navigation.isFocused()) navigation.replace('ActivityComplete', {
+        activityId: worksheet.activityId,
+        count: outcome?.count ?? 0,
+        correct: outcome?.count ?? 0,
+        saved: !!session,
+        unscored: outcome?.count === undefined,
+        activityTitle: worksheet.title,
+        practiceId: worksheet.id,
+        summary: outcome?.summary,
+      });
     } catch (error) {
       setNotice(authErrorMessage(error));
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
 
-  function finish() {
-    void playSound('complete');
-    navigation.replace('ActivityComplete', {
-      activityId: worksheet.activityId,
-      count: isAttention17 ? 4 : 1,
-      correct: isAttention17 ? 4 : 1,
-      saved: !!result?.saved,
-      unscored: !isAttention17,
-      activityTitle: worksheet.title,
-      summary: isAttention17 ? '덧셈 네 문제를 모두 맞혔어요.' : `${interaction} 방식으로 ${worksheet.title} 활동을 해봤어요.`,
-    });
-  }
+  if (starterParts) return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <PracticeQuestion track={{ id: worksheet.id, source: worksheet.sourceNumber, domain: worksheet.activityId, title: worksheet.title }}
+      part={starterParts[starterStep]} number={0} displayedNumber={1} step={starterStep} disabled={busy} onBack={navigation.goBack} onCorrect={handleStarterCorrect}>
+      <View style={styles.starterActions}>
+        <ServiceNotice message={notice} />
+        {starterCorrect && (lastStarterPart
+          ? <PrimaryButton title="활동 마치기" busy={busy} onPress={() => void finishActivity()} />
+          : <PrimaryButton title="다음 칸 풀기" onPress={() => {
+            setStarterCorrect(false);
+            setStarterStep(step => step + 1);
+          }} />)}
+      </View>
+    </PracticeQuestion>
+  </KeyboardAvoidingView>;
 
   return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <DetailLayout title={worksheet.title} badge={`${worksheet.sourceNumber}번 · ${worksheetDomainLabel(worksheet)}`} description={worksheet.instruction} onBack={() => navigation.goBack()}>
-      {worksheet.activityId === 'attention' && !['21', '24', '38', '39', '40', '45', '49', '50', '58', '65', '74', '77', '78', '88', '95', '100'].includes(worksheet.sourceNumber) && <View style={styles.tipCard}>
+    <DetailLayout title={worksheet.title} badge={`${worksheetDomainLabel(worksheet)} · ${questionProgress(1)}`} description={worksheet.instruction}
+      questionAudio={audio} questionPage={detail?.page} questionResetKey={busy ? 'saving' : null}
+      onBack={() => navigation.goBack()} scrollToTopKey={pageChangeCount}>
+      {!tablet && worksheet.activityId === 'attention' && !['21', '24', '38', '39', '40', '45', '49', '50', '58', '65', '74', '77', '78', '88', '95', '100'].includes(worksheet.sourceNumber) && <View style={styles.tipCard}>
         <Text style={styles.tipTitle}>앱 화면에서 풀어봐요</Text>
         <Text style={styles.tipText}>종이 학습지 사진이 아니라, 글자와 버튼을 크게 만든 {interaction} 화면이에요.</Text>
       </View>}
-      <WorksheetActivity worksheet={worksheet} disabled={result !== null || busy} onResponseChange={handleResponseChange} />
-      {result && <View accessibilityLiveRegion="polite" style={styles.resultCard}>
-        <Text style={styles.resultTitle}>잘하셨어요!</Text>
-        <Text style={styles.resultText}>{result.feedback}</Text>
-        <Text style={styles.resultSmall}>{result.saved ? '내 활동 기록에 저장했어요.' : '미리보기 활동이에요. 로그인하면 기록을 남길 수 있어요.'}</Text>
-      </View>}
-      {!result && <><ServiceNotice message={notice} /><Text style={styles.recordNote}>{session ? '활동을 마치면 내 기록에 저장돼요.' : '지금은 미리보기예요. 로그인하면 활동 기록을 남길 수 있어요.'}</Text></>}
+      <QuestionDetailContext.Provider value={handleQuestionDetail}>
+        <WorksheetActivity worksheet={worksheet} disabled={busy} onResponseChange={handleResponseChange} onPageChange={handlePageChange} />
+      </QuestionDetailContext.Provider>
+      <Text style={styles.recordNote}>{session ? '활동을 마치면 내 기록에 저장돼요.' : '지금은 미리보기예요. 로그인하면 활동 기록을 남길 수 있어요.'}</Text>
     </DetailLayout>
-    <View style={styles.footer}><PrimaryButton title={result ? '활동 마치기' : isAttention17 && !ready ? '네 문제를 맞히면 기록할 수 있어요' : worksheet.sourceNumber === '21' && !ready ? '8줄을 마치면 기록할 수 있어요' : worksheet.sourceNumber === '38' && !ready ? '37개 점을 이으면 기록할 수 있어요' : '이 활동 기록하기'} disabled={!result && !ready} busy={busy} onPress={() => result ? finish() : void submit()} /></View>
+    <View style={styles.footer}>
+      <ServiceNotice message={notice} />
+      <PrimaryButton title={!ready && outcome?.progressHint ? outcome.progressHint : '활동 마치기'} disabled={!ready} busy={busy}
+        onPress={() => void finishActivity()} />
+    </View>
   </KeyboardAvoidingView>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
+  starterActions: { gap: 11, marginTop: 16 },
   tipCard: { marginBottom: 14, padding: 16, borderRadius: 19, backgroundColor: '#FFF2C9' },
-  tipTitle: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 29, color: colors.ink, includeFontPadding: false },
-  tipText: { marginTop: 4, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
-  recordNote: { marginTop: 17, fontFamily: fonts.regular, fontSize: 15, lineHeight: 24, color: colors.body, includeFontPadding: false },
-  resultCard: { marginTop: 18, padding: 19, borderRadius: 21, backgroundColor: '#EAF4E4' },
-  resultTitle: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: colors.ink, includeFontPadding: false },
-  resultText: { marginTop: 4, fontFamily: fonts.regular, fontSize: 17, lineHeight: 27, color: colors.ink, includeFontPadding: false },
-  resultSmall: { marginTop: 7, fontFamily: fonts.regular, fontSize: 15, lineHeight: 24, color: colors.body, includeFontPadding: false },
+  tipTitle: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 32, color: colors.ink, includeFontPadding: false },
+  tipText: { marginTop: 4, fontFamily: fonts.regular, fontSize: 18, lineHeight: 28, color: colors.body, includeFontPadding: false },
+  recordNote: { marginTop: 17, fontFamily: fonts.regular, fontSize: 17, lineHeight: 27, color: colors.body, includeFontPadding: false },
   footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: '#FFFDF8', borderTopWidth: 1, borderTopColor: '#EBE8DA' },
 });
+
+const tabletStyles = {
+  footer: { width: '100%', maxWidth: 860, alignSelf: 'center', paddingHorizontal: 32 },
+} satisfies Partial<Record<keyof typeof baseStyles, ViewStyle>>;

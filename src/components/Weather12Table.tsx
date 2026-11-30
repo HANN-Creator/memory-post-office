@@ -1,17 +1,19 @@
+import { useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { colors, fonts } from '../theme';
 
-type WeatherKind = 'partly' | 'sunny' | 'rainy';
+export type WeatherKind = 'partly' | 'sunny' | 'rainy';
 const forecast: readonly { day: string; label: string; icon: WeatherKind }[] = [
   { day: '5일', label: '구름 낀 맑음', icon: 'partly' },
   { day: '6일', label: '맑음', icon: 'sunny' },
   { day: '7일', label: '비', icon: 'rainy' },
   { day: '8일', label: '맑음', icon: 'sunny' },
 ];
+export const weather12Reading = forecast.map(item => `${item.day} ${item.label}`).join(', ');
 
-function WeatherIcon({ kind }: { kind: WeatherKind }) {
-  return <Svg width={50} height={50} viewBox="0 0 64 64" accessible={false}>
+function WeatherIcon({ kind, size }: { kind: WeatherKind; size: number }) {
+  return <Svg width={size} height={size} viewBox="0 0 64 64" accessible={false}>
     {kind === 'sunny' && <>
       {Array.from({ length: 8 }, (_, index) => {
         const angle = index * Math.PI / 4;
@@ -34,19 +36,21 @@ function WeatherIcon({ kind }: { kind: WeatherKind }) {
   </Svg>;
 }
 
-export function Weather12Table() {
+export function Weather12Table({ days = forecast, month }: { days?: readonly { day: string; label: string; icon: WeatherKind }[]; month?: number }) {
+  const { tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   return <View style={styles.wrap}>
-    <Text style={styles.title}>5일부터 8일까지의 날씨</Text>
-    <View style={styles.table} accessibilityLabel="5일부터 8일까지 날짜별 날씨 예보 표">
+    <Text style={styles.title}>{month ? `${month}월 ` : ''}{days[0]?.day}부터 {days.at(-1)?.day}까지의 날씨</Text>
+    <View style={styles.table} accessibilityLabel="날짜별 날씨 예보 표">
       <View style={styles.row}>
-        {forecast.map((item, index) => <View key={item.day} style={[styles.dateCell, index < forecast.length - 1 && styles.cellDivider]}>
+        {days.map((item, index) => <View key={item.day} style={[styles.dateCell, index < days.length - 1 && styles.cellDivider]}>
           <Text style={styles.date}>{item.day}</Text>
         </View>)}
       </View>
       <View style={styles.row}>
-        {forecast.map((item, index) => <View key={item.day} accessible accessibilityLabel={`${item.day} ${item.label}`}
-          style={[styles.weatherCell, index < forecast.length - 1 && styles.cellDivider]}>
-          <WeatherIcon kind={item.icon} />
+        {days.map((item, index) => <View key={item.day} accessible accessibilityLabel={`${item.day} ${item.label}`}
+          style={[styles.weatherCell, index < days.length - 1 && styles.cellDivider]}>
+          <WeatherIcon kind={item.icon} size={tablet ? 66 : 46} />
           <Text style={styles.weatherLabel}>{item.label}</Text>
         </View>)}
       </View>
@@ -54,14 +58,16 @@ export function Weather12Table() {
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   wrap: { marginTop: 17 },
-  title: { marginBottom: 9, fontFamily: fonts.bold, fontSize: 19, lineHeight: 29, color: colors.ink, includeFontPadding: false },
+  title: { marginBottom: 9, fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: colors.ink, includeFontPadding: false },
   table: { overflow: 'hidden', borderRadius: 15, borderWidth: 2, borderColor: '#9BAA8F', backgroundColor: '#FFFFFF' },
   row: { flexDirection: 'row' },
   dateCell: { width: '25%', minHeight: 63, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: '#9BAA8F', backgroundColor: '#FFF0BE' },
   cellDivider: { borderRightWidth: 2, borderRightColor: '#9BAA8F' },
-  date: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 35, color: '#262C28', includeFontPadding: false },
+  date: { fontFamily: fonts.bold, fontSize: 27, lineHeight: 39, color: '#262C28', includeFontPadding: false },
   weatherCell: { width: '25%', minHeight: 114, paddingHorizontal: 2, paddingVertical: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
-  weatherLabel: { marginTop: 4, fontFamily: fonts.bold, fontSize: 14, lineHeight: 20, textAlign: 'center', color: '#333C35', includeFontPadding: false },
+  weatherLabel: { marginTop: 4, fontFamily: fonts.bold, fontSize: 17, lineHeight: 24, textAlign: 'center', color: '#333C35', includeFontPadding: false },
 });
+
+const tabletStyles = { dateCell: { minHeight: 71 }, weatherCell: { minHeight: 134 } };

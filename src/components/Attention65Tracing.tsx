@@ -190,14 +190,14 @@ export function Attention65Tracing({ disabled = false, onResponseChange }: { dis
 
 const styles = StyleSheet.create({
   container: { padding: 12, borderRadius: 23, borderWidth: 1, borderColor: '#E5D8B7', backgroundColor: '#FFF8E7' },
-  progress: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, backgroundColor: '#FFE49B', fontFamily: fonts.bold, fontSize: 17, color: '#695627', includeFontPadding: false },
-  heading: { marginTop: 13, fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: colors.ink, includeFontPadding: false },
-  help: { marginTop: 4, fontFamily: fonts.regular, fontSize: 17, lineHeight: 27, color: colors.body, includeFontPadding: false },
+  progress: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 14, backgroundColor: '#FFE49B', fontFamily: fonts.bold, fontSize: 20, color: '#695627', includeFontPadding: false },
+  heading: { marginTop: 13, fontFamily: fonts.bold, fontSize: 25, lineHeight: 37, color: colors.ink, includeFontPadding: false },
+  help: { marginTop: 4, fontFamily: fonts.regular, fontSize: 20, lineHeight: 32, color: colors.body, includeFontPadding: false },
   board: { alignSelf: 'center', marginTop: 18, overflow: 'hidden', borderRadius: 22, borderWidth: 2, borderColor: '#E2D6B8', backgroundColor: '#FFFFFF' },
   leftIcon: { position: 'absolute', top: 55, left: 1 },
   rightIcon: { position: 'absolute', top: 55, right: 1 },
   icon: { fontSize: 37, lineHeight: 52 },
-  feedback: { minHeight: 54, marginTop: 16, fontFamily: fonts.medium, fontSize: 17, lineHeight: 27, color: colors.body, includeFontPadding: false },
+  feedback: { minHeight: 54, marginTop: 16, fontFamily: fonts.medium, fontSize: 20, lineHeight: 32, color: colors.body, includeFontPadding: false },
   clear: { minHeight: 56, borderRadius: 17, backgroundColor: '#EDEFE8', alignItems: 'center', justifyContent: 'center' },
   clearText: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: '#61705C', includeFontPadding: false },
   pressed: { opacity: 0.75 },

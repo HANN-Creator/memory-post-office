@@ -1,5 +1,6 @@
+import { useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { DetailLayout } from '../components/DetailLayout';
 import { HandPose } from '../components/HandPose';
@@ -10,12 +11,13 @@ import { dataService } from '../services/data';
 import { useSession } from '../services/session';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
-import type { HomeStackScreenProps } from '../navigation/types';
+import type { ActivityStackScreenProps } from '../navigation/types';
 
 type Phase = 'intro' | 'exercise' | 'pause' | 'done';
 const repetitions = 20;
 
 function HandPair({ leftOpen, size }: { leftOpen: boolean; size: number }) {
+  const styles = useResponsiveTextStyles(baseStyles);
   return <View accessible accessibilityLabel={leftOpen ? '왼손은 펴고 오른손은 주먹 쥐기' : '왼손은 주먹 쥐고 오른손은 펴기'} style={styles.pair}>
     <View style={styles.handCard}>
       <Text style={styles.handSide}>왼손</Text>
@@ -30,10 +32,13 @@ function HandPair({ leftOpen, size }: { leftOpen: boolean; size: number }) {
   </View>;
 }
 
-export function AlternatingHandsScreen({ navigation }: HomeStackScreenProps<'AlternatingHands'>) {
+export function AlternatingHandsScreen({ navigation }: ActivityStackScreenProps<'AlternatingHands'>) {
   const session = useSession();
   const requestId = useRef('');
-  const { width } = useWindowDimensions();
+  const { contentWidth, tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles);
+  const exampleHand = Math.min(tablet ? 106 : 82, Math.floor((contentWidth - 64) / 2));
+  const exerciseHand = Math.min(tablet ? 145 : 110, Math.floor((contentWidth - 60) / 2));
   const [phase, setPhase] = useState<Phase>('intro');
   const [leftOpen, setLeftOpen] = useState(true);
   const [completed, setCompleted] = useState(0);
@@ -60,7 +65,6 @@ export function AlternatingHandsScreen({ navigation }: HomeStackScreenProps<'Alt
       try {
         if (!requestId.current) requestId.current = randomUUID();
         await dataService.submitExercise(requestId.current, 'finger-exercise-step2', 'completed');
-        void playSound('saved');
       } catch (error) {
         setNotice(authErrorMessage(error));
         setBusy(false);
@@ -68,7 +72,6 @@ export function AlternatingHandsScreen({ navigation }: HomeStackScreenProps<'Alt
       }
       setBusy(false);
     }
-    void playSound('complete');
     navigation.replace('ActivityComplete', {
       activityId: 'attention', count: repetitions, correct: 0, saved: !!session,
       activityTitle: '손가락 운동하기 · 2단계', unscored: true,
@@ -76,15 +79,15 @@ export function AlternatingHandsScreen({ navigation }: HomeStackScreenProps<'Alt
     });
   }
 
-  return <DetailLayout title="손가락 운동하기" badge="주의집중력 · 2번" description="왼손과 오른손을 번갈아 움직여 보세요." onBack={() => navigation.goBack()}>
+  return <DetailLayout title="손가락 운동하기" badge="주의집중력" description="왼손과 오른손을 번갈아 움직여 보세요." onBack={() => navigation.goBack()}>
     {phase === 'intro' && <>
       <View style={styles.guideCard}>
-        <Text style={styles.eyebrow}>2번 손 운동</Text>
+        <Text style={styles.eyebrow}>오늘의 손 운동</Text>
         <Text style={styles.guideTitle}>두 손을 반대로 움직여요</Text>
         <Text style={styles.guideText}>먼저 왼손은 펴고, 오른손은 주먹을 쥐어요.</Text>
-        <HandPair leftOpen size={width < 360 ? 70 : 82} />
+        <HandPair leftOpen size={exampleHand} />
         <Text style={styles.swapText}>그다음 손 모양을 서로 바꿔요 ↓</Text>
-        <HandPair leftOpen={false} size={width < 360 ? 70 : 82} />
+        <HandPair leftOpen={false} size={exampleHand} />
       </View>
       <View style={styles.tipCard}><Text style={styles.tipCount}>20회</Text><Text style={styles.tipText}>두 자세를 한 번씩 하면 1회예요. 천천히 따라 해보세요.</Text></View>
       <PrimaryButton title="운동 시작하기" onPress={() => setPhase('exercise')} style={styles.primary} />
@@ -101,7 +104,7 @@ export function AlternatingHandsScreen({ navigation }: HomeStackScreenProps<'Alt
       <View style={styles.exerciseCard}>
         <Text style={styles.stepNumber}>{leftOpen ? '첫 번째 자세' : '두 번째 자세'}</Text>
         <Text style={styles.exerciseTitle}>{leftOpen ? '왼손 펴고, 오른손 쥐기' : '왼손 쥐고, 오른손 펴기'}</Text>
-        <HandPair leftOpen={leftOpen} size={width < 360 ? 92 : 110} />
+        <HandPair leftOpen={leftOpen} size={exerciseHand} />
         <Text style={styles.exerciseNote}>그림처럼 손을 만든 뒤 아래 버튼을 눌러 주세요.</Text>
       </View>
       <PrimaryButton title={leftOpen ? '반대로 바꾸기' : `${completed + 1}회 마쳤어요`} onPress={advance} style={styles.primary} />
@@ -125,7 +128,7 @@ export function AlternatingHandsScreen({ navigation }: HomeStackScreenProps<'Alt
   </DetailLayout>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   guideCard: { padding: 18, borderRadius: 24, backgroundColor: '#EEF3E7', alignItems: 'center' },
   eyebrow: { alignSelf: 'flex-start', fontFamily: fonts.bold, fontSize: 15, lineHeight: 23, color: '#6A7B5C', includeFontPadding: false },
   guideTitle: { marginTop: 8, fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: colors.ink, textAlign: 'center', includeFontPadding: false },

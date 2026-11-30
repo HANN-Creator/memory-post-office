@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { AttentionFruitIcon } from './Attention39FruitCount';
 import { DrawingGestureSurface, useDrawingScrollLock } from './DrawingScrollLock';
+import { useQuestionDetail } from './QuestionAudio';
+import type { FruitEquationMatch } from '../data/practiceRounds';
 
 type Variant = '45' | '50';
 type Point = { x: number; y: number };
@@ -17,15 +20,18 @@ const rowCenters = [57, 164, 271, 378, 485] as const;
 const boardHeight = 542;
 const lineColors = ['#D97768', '#6D9AAB', '#72945B', '#A479A6', '#CC963D'] as const;
 
-export function AttentionAppleMatching({ variant, disabled = false, onResponseChange }: { variant: Variant; disabled?: boolean; onResponseChange: (value: string) => void }) {
-  const { width } = useWindowDimensions();
+export function AttentionAppleMatching({ variant, disabled = false, onResponseChange, round }: { variant: Variant; disabled?: boolean; onResponseChange: (value: string) => void; round?: FruitEquationMatch }) {
+  const { contentWidth, tablet } = useActivityLayout();
+  const styles = useResponsiveTextStyles(baseStyles);
   const [availableWidth, setAvailableWidth] = useState(0);
-  const boardWidth = Math.max(220, Math.min((availableWidth || width - 48) - 24, 520));
+  const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), tablet ? 720 : 520, 26);
   const compact = boardWidth < 320;
   const equationWidth = compact ? 113 : 143;
   const leftDotX = equationWidth + 16;
   const rightDotX = boardWidth - 82;
-  const config = source[variant];
+  const original = source[variant];
+  const config = round ? { equations: round.equations, apples: round.fruitNumbers, tone: original.tone } : original;
+  useQuestionDetail('계산한 답과 같은 숫자의 사과까지 선을 이으세요.');
   const [matches, setMatches] = useState<Match[]>([]);
   const [selectedLeft, setSelectedLeft] = useState<number | null>(null);
   const [preview, setPreview] = useState<{ left: number; to: Point } | null>(null);
@@ -111,7 +117,7 @@ export function AttentionAppleMatching({ variant, disabled = false, onResponseCh
     <DrawingGestureSurface enabled={!disabled && !complete}>
     <View style={[styles.board, { width: boardWidth, height: boardHeight, touchAction: disabled || complete ? 'auto' : 'none', userSelect: 'none' } as ViewStyle]}
       {...drawingTouch}
-      accessible accessibilityLabel={`${variant}번 계산식 다섯 개를 같은 답의 사과와 연결하는 활동판`}
+      accessible accessibilityLabel="계산식 다섯 개를 같은 답의 사과와 연결하는 활동판"
       onStartShouldSetResponder={() => !disabled && !complete}
       onMoveShouldSetResponder={() => !disabled && !complete}
       onResponderTerminationRequest={() => false}
@@ -139,11 +145,11 @@ export function AttentionAppleMatching({ variant, disabled = false, onResponseCh
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: { padding: 12, borderRadius: 23, borderWidth: 1, borderColor: '#E5D8B7', backgroundColor: '#FFF8E7' },
-  heading: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 33, color: colors.ink, includeFontPadding: false },
-  help: { marginTop: 5, fontFamily: fonts.regular, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
-  progress: { marginTop: 11, marginBottom: 6, fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: '#6A815C', includeFontPadding: false },
+  heading: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: colors.ink, includeFontPadding: false },
+  help: { marginTop: 5, fontFamily: fonts.regular, fontSize: 21, lineHeight: 33, color: colors.body, includeFontPadding: false },
+  progress: { marginTop: 11, marginBottom: 6, fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: '#6A815C', includeFontPadding: false },
   board: { alignSelf: 'center', overflow: 'hidden', borderRadius: 22, borderWidth: 2, borderColor: '#E5D8B7', backgroundColor: '#FFFFFF' },
   equation: { position: 'absolute', left: 5, height: 62, borderRadius: 15, backgroundColor: '#F4B9C3', borderWidth: 2, borderColor: '#E5909D', alignItems: 'center', justifyContent: 'center' },
   subtraction: { backgroundColor: '#D2EFF3', borderColor: '#76B8C5' },
@@ -153,7 +159,7 @@ const styles = StyleSheet.create({
   compactEquation: { fontSize: 21, lineHeight: 31 },
   apple: { position: 'absolute', right: 0, width: 76, height: 76, alignItems: 'center', justifyContent: 'center' },
   appleNumber: { position: 'absolute', top: 27, fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: '#FFFFFF', textShadowColor: '#562F2F', textShadowRadius: 2, includeFontPadding: false },
-  feedback: { minHeight: 52, marginTop: 14, fontFamily: fonts.medium, fontSize: 16, lineHeight: 25, color: colors.body, includeFontPadding: false },
+  feedback: { minHeight: 52, marginTop: 14, fontFamily: fonts.medium, fontSize: 18, lineHeight: 28, color: colors.body, includeFontPadding: false },
   complete: { color: '#397254' },
   reset: { minHeight: 54, borderRadius: 16, backgroundColor: '#EDEFE8', alignItems: 'center', justifyContent: 'center' },
   resetText: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 25, color: '#61705C', includeFontPadding: false },

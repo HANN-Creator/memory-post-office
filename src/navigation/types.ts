@@ -3,14 +3,19 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ActivityId } from '../data/activities';
 import type { ActivityCompletion } from '../data/exercises';
-import type { WalkPlaceKind } from '../features/walk/places';
 
 export type HomeStackParamList = {
   HomeOverview: undefined;
+  DanceAlong: undefined;
+  DanceComplete: undefined;
+};
+
+export type ActivityStackParamList = {
   Activities: undefined;
   ActivityDetail: { id: ActivityId };
   WorksheetLibrary: { id: ActivityId };
   WorksheetPlay: { id: string };
+  DailyPractice: { id: string; review?: boolean; checkpoint?: number };
   PictureMatch: undefined;
   ActivityPlay: { id: ActivityId; startExerciseId?: string };
   ActivityComplete: ActivityCompletion;
@@ -26,33 +31,21 @@ export type HomeStackParamList = {
 
 export type MainTabParamList = {
   Home: NavigatorScreenParams<HomeStackParamList> | undefined;
-  Album: undefined;
+  History: undefined;
+  Activity: NavigatorScreenParams<ActivityStackParamList> | undefined;
   Profile: undefined;
 };
 
 export type FeatureKey = 'membership';
 
-export type WalkStackParamList = {
-  WalkPrepare: undefined;
-  WalkNearby: undefined;
-  WalkPlacePicker: { kind: WalkPlaceKind };
-  WalkRoutes: undefined;
-  WalkSession: { courseId: string };
-  WalkComplete: { courseId: string; seconds: number };
-};
-
 export type RootStackParamList = {
+  Welcome: undefined;
   Story: { step: number };
-  Login: undefined;
-  Signup: undefined;
-  Recovery: undefined;
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   Feature: { feature: FeatureKey };
-  Walk: undefined;
-  Postcard: { id: string };
-  PostcardEditor: { id?: string; draft?: { title: string; message: string; theme: 'postoffice' | 'walk' | 'activities' } } | undefined;
-  History: undefined;
   Account: undefined;
+  CompletedActivities: undefined;
+  FamilySharing: { entry: 'receive' } | undefined;
   Help: undefined;
   Checkout: undefined;
   Orders: undefined;
@@ -69,7 +62,7 @@ export type HomeStackScreenProps<T extends keyof HomeStackParamList> = Composite
   MainTabScreenProps<'Home'>
 >;
 
-export type WalkScreenProps<T extends keyof WalkStackParamList> = CompositeScreenProps<
-  NativeStackScreenProps<WalkStackParamList, T>,
-  NativeStackScreenProps<RootStackParamList, 'Walk'>
+export type ActivityStackScreenProps<T extends keyof ActivityStackParamList> = CompositeScreenProps<
+  NativeStackScreenProps<ActivityStackParamList, T>,
+  MainTabScreenProps<'Activity'>
 >;

@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { returnToWelcome } from '../navigation/returnToWelcome';
 import { ServiceNotice } from '../components/ServiceNotice';
 import { ExerciseArt } from '../components/ExerciseArt';
 import { useMembershipInfo } from '../features/membership/useMembershipInfo';
@@ -16,9 +17,9 @@ export function CheckoutScreen({ navigation }: NativeStackScreenProps<RootStackP
     <ServiceNotice message={notice} />
     {!!notice && <PrimaryButton title="다시 불러오기" onPress={reload} style={{ marginBottom: 12 }} />}
     <PrimaryButton title="결제 준비 중" disabled onPress={() => {}} />
-    {!session && <PrimaryButton title="먼저 로그인하기" onPress={() => navigation.navigate('Login')} style={styles.secondary} />}
+    {!session && <PrimaryButton title="먼저 로그인하기" onPress={() => returnToWelcome(navigation)} style={styles.secondary} />}
     <PrimaryButton title="주문·결제 내역 보기" onPress={() => navigation.navigate('Orders')} style={styles.secondary} />
     <Text style={styles.footer}>화면을 둘러보는 것만으로{ '\n' }주문이나 결제가 발생하지 않아요.</Text>
   </DetailLayout>;
 }
-const styles = StyleSheet.create({ card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E1D3', borderRadius: 24, padding: 22, gap: 17 }, product: { flexDirection: 'row', alignItems: 'center', gap: 14 }, name: { flex: 1, fontFamily: fonts.bold, fontSize: 22, lineHeight: 34, color: colors.ink }, divider: { height: 1, backgroundColor: '#EBE9DD' }, row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, label: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 28, color: colors.body }, value: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 28, color: colors.ink }, price: { fontFamily: fonts.bold, fontSize: 26, lineHeight: 39, color: colors.goldInk }, notice: { marginVertical: 23, padding: 20, borderRadius: 20, backgroundColor: '#FFF2CE', gap: 10 }, noticeTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 31, color: colors.ink }, description: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 29, color: colors.body }, secondary: { backgroundColor: '#EEF0E4', marginTop: 12 }, footer: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 26, color: colors.body, textAlign: 'center', marginTop: 20 } });
+const styles = StyleSheet.create({ card: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E1D3', borderRadius: 24, padding: 22, gap: 17 }, product: { flexDirection: 'row', alignItems: 'center', gap: 14 }, name: { flex: 1, fontFamily: fonts.bold, fontSize: 24, lineHeight: 37, color: colors.ink }, divider: { height: 1, backgroundColor: '#EBE9DD' }, row: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }, label: { fontFamily: fonts.regular, fontSize: 20, lineHeight: 33, color: colors.body }, value: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 31, color: colors.ink }, price: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 42, color: colors.goldInk }, notice: { marginVertical: 23, padding: 20, borderRadius: 20, backgroundColor: '#FFF2CE', gap: 10 }, noticeTitle: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 34, color: colors.ink }, description: { fontFamily: fonts.regular, fontSize: 20, lineHeight: 34, color: colors.body }, secondary: { backgroundColor: '#EEF0E4', marginTop: 12 }, footer: { fontFamily: fonts.regular, fontSize: 17, lineHeight: 29, color: colors.body, textAlign: 'center', marginTop: 20 } });

@@ -198,13 +198,13 @@ export function ActivityFamilyShare({ activityTitle, question, onSettings, recor
                 ? question ? '사진 내려받고 문구 복사하기' : '카카오톡에 보낼 문구 복사하기'
                 : '받는 사람 직접 골라 공유하기'}</Text>
             </Pressable>}
-            {open && question && <ActivityQuestionPicture title={title} question={question} pictureRef={pictureRef} onLayout={layoutPicture} />}
             {onSettings && !canSend && settings?.available && !sendResult && <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => {
               close();
               onSettings();
             }} style={styles.settings}>
               <Text style={styles.settingsLabel}>{recipient ? '가족 알림 설정 확인하기' : '받을 가족 등록하기'}</Text>
             </Pressable>}
+            {open && question && <ActivityQuestionPicture title={title} question={question} pictureRef={pictureRef} onLayout={layoutPicture} />}
           </View>
         </ScrollView>
       </View>

@@ -33,7 +33,7 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
     setToday(new Date());
   }, []));
 
-  return <DetailLayout title="내 기록" badge="">
+  return <DetailLayout title="내 기록" badge="" drawingGestures={false}>
     <View style={styles.sections}>
       {ownerId && <PrimaryButton
         title={haveRecords || (history && !history.error) ? `완료한 활동 보기 · ${completedActivities.length}개` : '완료한 활동 보기'}

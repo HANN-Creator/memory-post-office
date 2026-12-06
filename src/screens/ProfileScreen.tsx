@@ -9,6 +9,7 @@ import { colors, fonts } from '../theme';
 import { useSession } from '../services/session';
 import { authService } from '../services/auth';
 import { SoundSettings } from '../components/SoundSettings';
+import { DailyReminderSettings } from '../components/DailyReminderSettings';
 import { useAppLayout, useResponsiveTextStyles } from '../layout';
 import type { MainTabScreenProps } from '../navigation/types';
 
@@ -51,6 +52,7 @@ export function ProfileScreen({ navigation }: MainTabScreenProps<'Profile'>) {
           </View>
           <MenuRow title="내 기록" icon="book" onPress={() => navigation.navigate('History')} />
           <SoundSettings />
+          <DailyReminderSettings />
         </View>
         <View style={wide && styles.column}>
           <MenuRow title="내 정보 수정" icon="profile" onPress={() => navigation.navigate('Account')} />

@@ -41,10 +41,12 @@ export function activityRecordDetail(
 ) {
   const worksheet = exerciseId.startsWith('worksheet-') || exerciseId === memoryPracticeId;
   const checkpoint = worksheet && /^practice:([1-9]\d?|100)$/.exec(answer);
+  const question = worksheet && /^question:([1-9]\d?|100)$/.exec(answer);
   if (checkpoint && correct) {
     const completed = Math.min(practiceCount, Number(checkpoint[1]) + practiceOffset(exerciseId));
     return `${completed}번까지 완료했어요.`;
   }
+  if (question && correct) return `${question[1]}번 문제를 풀었어요.`;
   if (scored) return correct ? '알맞은 답을 찾았어요.' : '차근차근 살펴보았어요.';
   if (exerciseId === 'finger-exercise-step1') return '20회씩 네 세트를 마쳤어요.';
   if (exerciseId === 'finger-exercise-step2') return '왼손과 오른손을 번갈아 20회 움직였어요.';
@@ -55,6 +57,24 @@ export function activityRecordDetail(
     return (includeReflection && answer.trim()) || '이야기를 나눴어요.';
   }
   return correct ? '활동을 마쳤어요.' : '활동에 참여했어요.';
+}
+
+export function latestActivityAttempts(attempts: readonly Attempt[]): Attempt[] {
+  const latest = new Map<string, Attempt>();
+  const other: Attempt[] = [];
+  for (const attempt of attempts) {
+    const id = worksheetAliases.get(attempt.exerciseId) ?? attempt.exerciseId;
+    if (!id.startsWith('worksheet-') && id !== memoryPracticeId) {
+      other.push(attempt);
+      continue;
+    }
+    const previous = latest.get(id);
+    const currentNumber = Number(/^(?:practice|question):(\d+)$/.exec(attempt.answer)?.[1] ?? 0);
+    const previousNumber = Number(/^(?:practice|question):(\d+)$/.exec(previous?.answer ?? '')?.[1] ?? 0);
+    if (!previous || currentNumber > previousNumber || currentNumber === previousNumber &&
+      Date.parse(attempt.createdAt) > Date.parse(previous.createdAt)) latest.set(id, attempt);
+  }
+  return [...other, ...latest.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
 type CompletedActivity = {
@@ -99,18 +119,34 @@ export function activityHistory(attempts: readonly Attempt[]) {
     if (!attempt.correct && attempt.scored) continue;
     const id = worksheetAliases.get(attempt.exerciseId) ?? attempt.exerciseId;
     if (worksheetFor(id) || id === memoryPracticeId) {
-      const saved = worksheetProgress.get(id) ?? { practiceDone: 0 };
+      const saved = worksheetProgress.get(id) ?? { practiceDone: 0, solved: [] };
       const checkpoint = /^practice:(\d+)$/.exec(attempt.answer);
+      const question = /^question:(\d+)$/.exec(attempt.answer);
       if (checkpoint) {
         const count = Number(checkpoint[1]);
-        if (count > 0 && count <= practiceCount) saved.practiceDone = Math.max(saved.practiceDone, Math.min(count, practiceLimit(id)));
+        if (count > 0 && count <= practiceCount) {
+          saved.practiceDone = Math.max(saved.practiceDone, Math.min(count, practiceLimit(id)));
+          for (let n = 1; n <= Math.min(practiceCount, count + practiceOffset(id)); n++) saved.solved!.push(n);
+        }
+      } else if (question) {
+        const number = Number(question[1]);
+        if (number > 0 && number <= practiceCount) saved.solved!.push(number);
       } else {
         saved.originalDone = true;
+        saved.solved!.push(1);
       }
       worksheetProgress.set(id, saved);
     }
     const previous = lastCompleted.get(id);
     if (!previous || date.getTime() > Date.parse(previous)) lastCompleted.set(id, attempt.createdAt);
+  }
+  for (const [id, saved] of worksheetProgress) {
+    const solved = new Set(saved.solved);
+    if (id !== memoryPracticeId && saved.originalDone) solved.add(1);
+    let contiguous = 0;
+    while (solved.has(contiguous + 1)) contiguous++;
+    saved.practiceDone = Math.max(saved.practiceDone, Math.max(0, contiguous - practiceOffset(id)));
+    saved.solved = [...solved].sort((a, b) => a - b);
   }
 
   const completedActivities: CompletedActivity[] = worksheets.flatMap(worksheet => {

@@ -5,19 +5,21 @@ import { colors, fonts } from '../theme';
 import { useResponsiveTextStyles } from '../layout';
 import { originalColorWordRows, type ColorWordHue, type ColorWordTile } from '../data/colorWordGrid';
 
-const inkColors: Record<ColorWordHue, string> = { 빨강: '#D92930', 주황: '#E9861B', 노랑: '#E2B916', 초록: '#249A43', 파랑: '#157ACD', 보라: '#843CBD', 분홍: '#D96AAD' };
+const inkColors: Record<ColorWordHue, string> = { 빨강: '#D92930', 주황: '#E9861B', 노랑: '#A58B05', 초록: '#249A43', 파랑: '#157ACD', 보라: '#843CBD', 분홍: '#B83F88', 검정: '#242524' };
 
-export function Attention74ColorWords({ rows = originalColorWordRows, disabled = false, onResponseChange }: { rows?: readonly (readonly ColorWordTile[])[]; disabled?: boolean; onResponseChange: (value: string) => void }) {
+export function Attention74ColorWords({ rows = originalColorWordRows, targets, disabled = false, onResponseChange }: { rows?: readonly (readonly ColorWordTile[])[]; targets?: readonly ColorWordTile[]; disabled?: boolean; onResponseChange: (value: string) => void }) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
-  const mismatchCount = rows.flat().filter(tile => tile.word !== tile.ink).length;
+  const isTarget = (tile: ColorWordTile) => targets?.length
+    ? targets.some(target => target.word === tile.word && target.ink === tile.ink) : tile.word !== tile.ink;
+  const mismatchCount = rows.flat().filter(isTarget).length;
   const [found, setFound] = useState<number[]>([]);
   const [wrongTile, setWrongTile] = useState<number | null>(null);
-  const [feedback, setFeedback] = useState('글자의 뜻과 실제 글자색이 다른 칸을 찾아 눌러 보세요.');
+  const [feedback, setFeedback] = useState('조건에 맞는 칸을 찾아 눌러 보세요.');
   function select(tile: ColorWordTile, index: number) {
     if (disabled || found.includes(index)) return;
-    if (tile.word === tile.ink) {
+    if (!isTarget(tile)) {
       setWrongTile(index);
-      setFeedback(`${tile.word}이라고 쓰여 있고 ${tile.ink}색이에요. 같은 칸이에요.`);
+      setFeedback(`${tile.word}이라고 쓰여 있고 ${tile.ink}색이에요. 조건을 다시 확인해 보세요.`);
       return;
     }
     setWrongTile(null);
@@ -29,7 +31,8 @@ export function Attention74ColorWords({ rows = originalColorWordRows, disabled =
   }
   return <View style={styles.container}>
     <Text style={styles.heading}>색깔과 다른 단어 찾기</Text>
-    <Text style={styles.help}>‘빨강’이라고 적혀 있는데 글자가 파란색이면 눌러 주세요.</Text>
+    <Text style={styles.help}>{targets?.length ? targets.map(target => `‘${target.word}’이 ${target.ink}색`).join(' 또는 ') + '인 글자를 눌러 주세요.'
+      : '글자의 뜻과 실제 글자색이 다른 칸을 모두 눌러 주세요.'}</Text>
     <Text style={styles.progress}>{found.length} / {mismatchCount}개 찾았어요</Text>
     <View style={styles.grid}>{rows.map((row, rowIndex) => <View key={rowIndex} style={styles.row}>
       {row.map((tile, columnIndex) => {

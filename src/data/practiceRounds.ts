@@ -12,6 +12,7 @@ import wordChoiceIconData from './wordChoiceIcons.json';
 import countryIconData from './countryHintIcons.json';
 import initialSoundIconData from './initialSoundIcons.json';
 import { attentionFruitLabels, type AttentionFruit } from './attentionFruit';
+import { countKinds, countLabels, withSubject, type CountKind } from './countingIllustrations';
 import { originalAdditionProblems, type AdditionProblem } from './addition';
 import { gostopPracticeGroups } from './gostopScore';
 import { rpsColoringRounds, rpsChoices, type RpsHand } from './rpsColoring';
@@ -20,8 +21,8 @@ import { numberColorGridRound } from './numberColorGrid';
 import { colorWordGridRound, type ColorWordTile } from './colorWordGrid';
 import { dotPractice, mazePractice, scenePractice, shapeDifferencePractice, treePractice, wordMazePractice,
   type BoardPoint, type SceneVariant, type ShapePair, type TreeRow, type WallMaze, type WordMaze } from './illustratedPractice';
-import { isNumberWorksheet, numberWorksheet, type NumberWorksheet } from './numberPractice';
-import { executionWorksheetCounts, isGroupedLanguageWorksheet, practiceCount, practiceLevel, spatialWorksheetCounts, type PracticeLevel } from './practiceSequence';
+import { isNumberWorksheet, numberWorksheet, sequenceWordBank, type NumberWorksheet } from './numberPractice';
+import { executionWorksheetCounts, isGroupedLanguageWorksheet, practiceCount, practiceLevel, spatialWorksheetCounts, worksheetLevel, type PracticeLevel } from './practiceSequence';
 import { executionFoodRound, type ExecutionFood } from './executionFood';
 import { flowerShadowQuestions } from './flowerShadow';
 import { extraSpatialFlags, generatedShapePuzzle, originalSpatialFlags, originalWheels, orthogonalTraces, spatialSigns, spatialTrace, wheelColors,
@@ -61,8 +62,13 @@ export type FruitEquationMatch = {
 };
 export type FruitCountRound = {
   kind: 'fruit-count'; prompt: string;
-  rows: AttentionFruit[][];
-  answers: Record<AttentionFruit, number>;
+  rows: CountKind[][];
+  answers: Record<CountKind, number>;
+  target: CountKind;
+};
+export type GostopBreakdown = {
+  kind: 'gostop-breakdown'; prompt: string;
+  groups: readonly { label: string; cards: readonly number[]; points: number }[];
 };
 type LiteratureRound = { kind: 'literature'; prompt: string; task: ReturnType<typeof literatureQuestion> };
 type CountryRound = { kind: 'country'; prompt: string; country: ReturnType<typeof countryRiddle>; original: boolean };
@@ -71,7 +77,7 @@ export type LanguageGroup = { kind: 'language-group'; prompt: string; questions:
 export type FlowerRound = { kind: 'flower-shadow'; prompt: string; flowerKind: number; shadowKinds: readonly number[]; correctIndex: number; choiceColor: string };
 export type ShapeConnectRound = { kind: 'shape-connect'; prompt: string; puzzle: ShapePuzzle };
 export type NumberColorGridRound = { kind: 'number-color-grid'; prompt: string; grids: number[][] };
-export type ColorWordGridRound = { kind: 'color-word-grid'; prompt: string; rows: ColorWordTile[][] };
+export type ColorWordGridRound = { kind: 'color-word-grid'; prompt: string; rows: ColorWordTile[][]; targets?: readonly ColorWordTile[] };
 type IllustratedRound = { prompt: string } & (
   | { kind: 'wall-maze'; puzzles: WallMaze[] }
   | { kind: 'numbered-dots'; puzzles: BoardPoint[][] }
@@ -85,7 +91,7 @@ type IllustratedRound = { prompt: string } & (
   | { kind: 'clock-reading'; clocks: { hour: number; minute: number }[] }
   | { kind: 'color-wheel'; codes: number[]; hints: number[]; palette: Tile[] }
 );
-export type PracticePart = Pick | Line | Match | Sudoku | Addition | FruitEquationMatch | FruitCountRound | RecallChoice | WeatherRound | YutRound | LiteratureRound | CountryRound | IngredientRound | WordChoiceRound | LanguageGroup | FlowerRound | ShapeConnectRound | NumberColorGridRound | ColorWordGridRound | IllustratedRound | NumberWorksheet;
+export type PracticePart = Pick | Line | Match | Sudoku | Addition | FruitEquationMatch | FruitCountRound | GostopBreakdown | RecallChoice | WeatherRound | YutRound | LiteratureRound | CountryRound | IngredientRound | WordChoiceRound | LanguageGroup | FlowerRound | ShapeConnectRound | NumberColorGridRound | ColorWordGridRound | IllustratedRound | NumberWorksheet;
 
 const blank = '□';
 const palette = ['#C4413A','#297C49','#235D9E','#8A44A1','#A56308','#137883','#A33566','#4A544B'];
@@ -132,6 +138,8 @@ function fruitPicture(fruit: AttentionFruit): Tile {
 
 function picture([text, symbol]: PictureWord): Tile {
   if (symbol === '🐢' || symbol === '🦜') return { text, illustration: { kind: 'custom-glyph', glyph: symbol } };
+  const illustratedFruit = countingFruit.find(kind => attentionFruitLabels[kind] === text);
+  if (illustratedFruit) return { ...fruitPicture(illustratedFruit), symbol };
   const atlas: Record<string, readonly string[]> = {
     '92': initialSoundOriginals,
     '7': ['포도', '바나나', '산딸기', '오렌지'],
@@ -148,8 +156,6 @@ function picture([text, symbol]: PictureWord): Tile {
     if (index >= 0) return { text, symbol, illustration: { kind: 'atlas', source, index } };
   }
   if (['팽이', '부채', '지게', '붕어빵', '비빔밥', '주먹밥'].includes(text)) return { text, illustration: { kind: 'recall-object', item: text } };
-  const illustratedFruit = countingFruit.find(kind => attentionFruitLabels[kind] === text);
-  if (illustratedFruit) return { ...fruitPicture(illustratedFruit), symbol };
   return symbol && (symbol in initialWordIcons || symbol in initialCountryIcons || symbol in initialSoundIcons)
     ? bundledPicture([text, symbol]) : { text, symbol };
 }
@@ -352,7 +358,9 @@ const wordChains = [
   ['기차','차표','표범','범인','인사','사과'], ['바다','다리','리본','본보기','기차','차도'], ['도토리','리본','본전','전구','구두','두부'],
   ['포도','도장','장갑','갑옷','옷걸이','이불'], ['가방','방울','울타리','리어카','카드','드라마'], ['주전자','자전거','거울','울음','음악','악기'],
 ];
-const wordChainChoices = [...kimchiChain, ...wordChains.flat()];
+const wordChainChoices = [...new Set([...kimchiChain, ...wordChains.flat(), ...initialSoundOriginals,
+  ...initialSoundExtras.map(([word]) => word), ...fruit.map(([word]) => word), ...food.map(([word]) => word),
+  ...animals.map(([word]) => word), ...oldThings.map(([word]) => word), ...sequenceWordBank])];
 
 function spellingSimilarity(left: string, right: string) {
   return Array.from(left).reduce((score, letter, i) => {
@@ -395,6 +403,15 @@ const openingWordPictures: readonly PictureWord[] = [
   ['토끼', '🐇', '귀가 긴 동물'], ['버섯', '🍄', '갓과 자루가 있는 그림'], ['제기', '🪶', '발로 차는 전래 놀잇감'],
 ];
 const openingKimchiChain = wordChainParts(kimchiChain, 130);
+const wordChainAnswers = scramble(wordChainChoices.filter(word =>
+  !kimchiChain.slice(1).includes(word) && wordChainChoices.some(start => start !== word && start.at(-1) === word[0])), 13013);
+export function wordChainQuestion(displayedNumber: number): Pick {
+  if (displayedNumber <= openingKimchiChain.length) return openingKimchiChain[displayedNumber - 1];
+  const answer = wordChainAnswers[displayedNumber - openingKimchiChain.length - 1];
+  const predecessors = wordChainChoices.filter(word => word !== answer && word.at(-1) === answer[0]);
+  const start = predecessors[(displayedNumber * 17) % predecessors.length];
+  return wordChainParts([start, answer], displayedNumber * 137, worksheetLevel('13', displayedNumber))[0];
+}
 const openingPictureWords = openingWordPictures.map((entry, index) => pictureLetterPart(entry, openingWordPictures, 140 + index));
 
 function kitchenPart(displayedNumber: number, seed: number): Pick {
@@ -488,18 +505,41 @@ function turnShape(shape: number[][], times: number) {
 }
 function shapeKey(shape: number[][]) { return shape.map(p=>p.join(':')).sort().join('|'); }
 
+const polyominoCache = new Map<number, number[][][]>();
+function polyominoes(size: number): number[][][] {
+  const cached = polyominoCache.get(size);
+  if (cached) return cached;
+  let shapes: number[][][] = [[[0, 0]]];
+  for (let count = 2; count <= size; count++) {
+    const next = new Map<string, number[][]>();
+    for (const shape of shapes) for (const [x, y] of shape) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (shape.some(([otherX, otherY]) => otherX === x + dx && otherY === y + dy)) continue;
+      const grown = [...shape, [x + dx, y + dy]];
+      const minX = Math.min(...grown.map(([pointX]) => pointX));
+      const minY = Math.min(...grown.map(([, pointY]) => pointY));
+      const normalized = grown.map(([pointX, pointY]) => [pointX - minX, pointY - minY]);
+      next.set(shapeKey(normalized), normalized);
+    }
+    shapes = [...next.values()];
+  }
+  const bounded = shapes.filter(shape => Math.max(...shape.map(([x]) => x)) < 4 && Math.max(...shape.map(([, y]) => y)) < 4);
+  polyominoCache.set(size, bounded);
+  return bounded;
+}
+
 function blockRound(source: string, index: number, panel: number, seed: number, level: PracticeLevel = 1): Pick {
   const originalWorksheet = index < 0;
   const variant = originalWorksheet ? panel : index + panel * 53;
-  const pieceId = originalWorksheet ? [1, 5][panel] : variant % pieces.length;
-  const original = pieces[pieceId];
-  const angle = originalWorksheet ? [0, 1][panel] : Math.floor(variant / pieces.length) % 4;
+  const bank = originalWorksheet ? pieces : polyominoes(level + 4);
+  const pieceId = originalWorksheet ? [1, 5][panel] : variant * 37 % bank.length;
+  const original = bank[pieceId];
+  const angle = originalWorksheet ? [0, 1][panel] : 0;
   const target=turnShape(original,angle);
   const rotated=source==='98';
   const alternatives=rotated ? [
     ...Array.from({length:3},(_,i)=>turnShape(original,(angle+i+1)%4)),
     ...scramble(pieces.filter((_,i)=>i!==pieceId),seed),
-  ] : scramble(pieces.filter((_,i)=>i!==pieceId),seed).map((piece,i)=>turnShape(piece,(angle+i)%4));
+  ] : scramble(bank.filter((_,i)=>i!==pieceId),seed).slice(0, 12);
   if (index >= 0 && level > 1) {
     const distanceToTarget = (shape: number[][]) => shape.filter(point => !target.some(candidate => candidate[0] === point[0] && candidate[1] === point[1])).length;
     alternatives.sort((a, b) => distanceToTarget(a) - distanceToTarget(b));
@@ -713,7 +753,7 @@ export function practiceParts(source: string, number: number, displayedNumber = 
   if (number === 0 && Object.hasOwn(executionWorksheetCounts, source)) return worksheetStarterParts(source)!;
   if (source === '7') return fruitWordParts(displayedNumber);
   const index = number - 1;
-  const level = practiceLevel(displayedNumber);
+  const level = worksheetLevel(source, displayedNumber);
   const seed = number * 181 + (Number(source) || 113) * 1821;
   const recall = recallParts(source, index, seed, scramble, level);
   if (recall) return recall;
@@ -737,8 +777,8 @@ export function practiceParts(source: string, number: number, displayedNumber = 
   if (words) return words;
   if (source === 'memory') {
     const deck = scramble([...fruit, ...animals, ...oldThings.filter(([word]) => word === '연' || word === '제기')], seed).map(picture);
-    const display = deck.slice(0, level + 4);
-    const extra = deck[level + 4];
+    const display = deck.slice(0, level + 2);
+    const extra = deck[level + 2];
     const removed = index % display.length;
     const shown = scramble([...display.filter((_, position) => position !== removed), extra], seed + 1);
     return [{ kind: 'memory', prompt: '처음에 없었던 그림을 골라보세요.', answer: extra.text, display, options: shown }];
@@ -776,13 +816,16 @@ export function practiceParts(source: string, number: number, displayedNumber = 
     }];
   }
   if (source === '39') {
-    const answers = Object.fromEntries(countingFruit.map((kind, position) =>
-      [kind, level + (index + position * 5 + Math.floor(index / 8)) % (6 + level)])) as Record<AttentionFruit, number>;
-    const fruitBoard = scramble(countingFruit.flatMap(kind => Array.from({ length: answers[kind] }, () => kind)), seed);
-    const rowCount = 5 + level;
+    const target = countKinds[(displayedNumber - 1) % countKinds.length];
+    const answer = level === 1 ? 4 : level === 2 ? 6 : 8;
+    const distractors = scramble(countKinds.filter(kind => kind !== target), seed).slice(0, 3);
+    const answers = Object.fromEntries(countKinds.map(kind => [kind, kind === target ? answer : 0])) as Record<CountKind, number>;
+    const fruitBoard = scramble([...Array<CountKind>(answer).fill(target), ...distractors.flatMap((kind, position) =>
+      Array<CountKind>(1 + (index + position) % 3).fill(kind))], seed);
+    const rowCount = Math.ceil(fruitBoard.length / 5);
     const rows = Array.from({ length: rowCount }, (_, row) =>
-      fruitBoard.slice(Math.floor(row * fruitBoard.length / rowCount), Math.floor((row + 1) * fruitBoard.length / rowCount)));
-    return [{ kind: 'fruit-count', prompt: '과일이 각각 몇 개 있는지 세어 보세요.', rows, answers }];
+      fruitBoard.slice(row * 5, row * 5 + 5));
+    return [{ kind: 'fruit-count', prompt: `${withSubject(countLabels[target])} 몇 개인지 세어 보세요.`, rows, answers, target }];
   }
   if (source === '5') return [0,1,2].map(part => {
     const round = rpsColoringRounds[(index + part) % rpsColoringRounds.length];
@@ -806,6 +849,7 @@ export function practiceParts(source: string, number: number, displayedNumber = 
   });
   if (source === '6') {
     const groups = gostopPracticeGroups(index);
+    if (level === 3) return [{ kind: 'gostop-breakdown', prompt: '광 패, 고도리, 피 패의 점수를 각각 골라보세요.', groups }];
     const display = groups.map((group): Tile => ({
       text: `${group.label} ${group.cards.length}장 · ${group.points}점`,
       illustration: { kind: 'gostop', cards: group.cards },
@@ -820,11 +864,15 @@ export function practiceParts(source: string, number: number, displayedNumber = 
     grids: numberColorGridRound(number, level),
   }];
   if (source === '64') return wheelPractice(index, seed, level);
-  if (source === '74') return [{
-    kind: 'color-word-grid',
-    prompt: '글자의 뜻과 실제 글자색이 다른 칸을 모두 찾아 눌러 보세요.',
-    rows: colorWordGridRound(number, level),
-  }];
+  if (source === '74') {
+    const rows = colorWordGridRound(number, level);
+    const targets: ColorWordTile[] = level === 2 ? [{ word: '분홍', ink: '검정' }]
+      : level === 3 ? [{ word: '빨강', ink: '노랑' }, { word: '파랑', ink: '분홍' }] : [];
+    if (targets.length) targets.forEach((target, index) => { rows[index][index + 1] = target; });
+    return [{ kind: 'color-word-grid', prompt: level === 1 ? '말과 글자색이 다른 칸을 모두 찾아 눌러보세요.'
+      : targets.map(target => `‘${target.word}’이 ${target.ink}색인 칸`).join('과 ') + '을 찾아 눌러보세요.',
+      rows, targets: targets.length ? targets : undefined }];
+  }
   if (source === '78') return [{ kind: 'shape-differences', prompt: '두 그림을 비교해 모양, 색, 크기가 다른 칸 아홉 개를 찾아보세요.', puzzles: shapeDifferencePractice(seed, scramble, level) }];
   if (source === '88' || source === '95' || source === '100') return [{
     kind: 'scene-differences', variant: source, detailIndices: scenePractice(source, number, level),
@@ -841,7 +889,7 @@ export function practiceParts(source: string, number: number, displayedNumber = 
     return Array.from({ length: spatialWorksheetCounts[source] }, (_, panel) => spatialTrace(source, index, panel, scramble, level));
   }
   if (source === '18') return [{ kind: 'wall-maze', prompt: '출발에서 도착까지 벽을 피해 길을 그려보세요.', puzzles: mazePractice(seed, scramble, level) }];
-  if (source === '25') return [{ kind: 'numbered-dots', prompt: '1번부터 7번까지 숫자 순서대로 점을 이어 주세요.', puzzles: dotPractice(seed, scramble, level) }];
+  if (source === '25') return [{ kind: 'numbered-dots', prompt: `1번부터 ${level === 1 ? 7 : level === 2 ? 8 : 10}번까지 숫자 순서대로 점을 이어 주세요.`, puzzles: dotPractice(seed, scramble, level) }];
   if (source === '3') {
     return Array.from({ length: spatialWorksheetCounts['3'] }, (_, panel) => ({
       kind: 'shape-connect', prompt: '다른 도형을 피해 같은 모양끼리 손가락으로 선을 그어 이어보세요.',
@@ -883,8 +931,13 @@ export function practiceParts(source: string, number: number, displayedNumber = 
   if (source === '51') return [flagPractice(index, seed, level)];
   if (source === '76') return [juicePractice(index, seed, level)];
   if (source === '8') {
-    const result = orderedSudoku(seed);
-    const blanks = sudokuBlanks(result, 5 + level, seed + 17);
+    const size = level + 1;
+    const order = scramble(Array.from({ length: size }, (_, value) => value), seed + 5);
+    const rows = scramble(Array.from({ length: size }, (_, value) => value), seed + 11);
+    const columns = scramble(Array.from({ length: size }, (_, value) => value), seed + 17);
+    const result = size === 4 ? orderedSudoku(seed) : rows.flatMap(row => columns.map(column => order[(row + column) % size]));
+    const blanks = size === 4 ? sudokuBlanks(result, 8, seed + 17)
+      : scramble(result.map((_, index) => index), seed + 31).slice(0, size === 2 ? 1 : 3).sort((a, b) => a - b);
     const themes = [
       [['물고기','🐠'], ['꽃게','🦀'], ['새우','🦐'], ['불가사리','⭐']],
       [['사과','🍎'], ['배','🍐'], ['포도','🍇'], ['바나나','🍌']],
@@ -895,8 +948,8 @@ export function practiceParts(source: string, number: number, displayedNumber = 
       [['노란 꽃','🌷'], ['소나무','🌲'], ['선인장','🌵'], ['단풍잎','🍁']],
       [['책','📖'], ['열쇠','🔑'], ['우산','☂️'], ['시계','⌚']],
     ];
-    const symbols = themes[index % themes.length].map(bundledPicture);
-    return [{kind:'sudoku',prompt:'빈칸을 누르고 가로줄, 세로줄, 작은 네모 안에 같은 그림이 겹치지 않게 채워보세요.',result,blanks,symbols}];
+    const symbols = themes[index % themes.length].slice(0, size).map(bundledPicture);
+    return [{kind:'sudoku',prompt:`${size}×${size} 그림판의 빈칸을 채워보세요. 가로줄과 세로줄에 같은 그림이 겹치면 안 돼요.`,result,blanks,symbols,boxes:size===4}];
   }
   if (source === '87') return [pipeRound(index, 0, seed, level), pipeRound(index, 1, seed + 7, level)];
   if (source === '89' || source === '98') return [blockRound(source, index, 0, seed, level), blockRound(source, index, 1, seed + 7, level)];

@@ -2,17 +2,17 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { activities } from '../data/activities';
 import type { PracticePart } from '../data/practiceRounds';
-import { practiceLevel, questionProgress, type PracticeTrack } from '../data/practiceSequence';
-import { practiceHint } from '../data/practiceGuidance';
+import { questionProgress, worksheetLevel, type PracticeTrack } from '../data/practiceSequence';
+import { questionLevel } from '../data/singlePracticeQuestion';
 import { questionSpeech } from '../data/questionSpeech';
 import { DetailLayout } from './DetailLayout';
 import { PracticeBoard } from './PracticeBoard';
 import { QuestionDetailContext } from './QuestionAudio';
 import { useResponsiveTextStyles } from '../layout';
-import { colors, fonts } from '../theme';
+import { fonts } from '../theme';
 import { worksheetFor } from '../data/worksheetCatalog';
 
-export function PracticeQuestion({ track, part, number, displayedNumber, step, partCount = 1, onBack, onCorrect, controls, children, disabled = false }: {
+export function PracticeQuestion({ track, part, number, displayedNumber, step, onBack, onCorrect, controls, footer, onSelectLevel, children, disabled = false }: {
   track: PracticeTrack;
   part: PracticePart;
   number: number;
@@ -23,12 +23,14 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, p
   onCorrect: () => void;
   disabled?: boolean;
   controls?: ReactNode;
+  footer?: ReactNode;
+  onSelectLevel?: (level: 1 | 2 | 3) => void;
   children?: ReactNode;
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const partKey = `${number}:${step}`;
-  const level = practiceLevel(displayedNumber);
-  const [openHint, setOpenHint] = useState('');
+  const level = worksheetLevel(track.source, displayedNumber);
+  const visibleLevel = questionLevel(track.source, displayedNumber);
   const pageKey = number * 1024 + step * 64;
   const [focusedQuestion, setFocusedQuestion] = useState<{ key: string; text: string } | null>(null);
   const [detail, setDetail] = useState<{ key: string; text: string; page: number } | null>(null);
@@ -66,18 +68,17 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, p
 
   return <DetailLayout title={track.title} badge={domain ? `${domain} · ${fraction}` : fraction}
     description={prompt} questionAudio={currentDetail?.text ?? audio} questionPage={pageKey + (currentDetail?.page ?? 0)}
-    questionResetKey={disabled ? 'saving' : null} onBack={onBack} scrollToTopKey={pageKey + (track.domain === 'spatial' ? currentDetail?.page ?? 0 : 0)}>
+    questionResetKey={disabled ? 'saving' : null} onBack={onBack} footer={footer}
+    scrollToTopKey={pageKey + (track.domain === 'spatial' ? currentDetail?.page ?? 0 : 0)}>
     {controls}
-    <View style={styles.guidance}>
-      <Text style={styles.level} accessibilityLabel={`난이도 ${level}단계`}>난이도 {level}단계</Text>
-      {level === 2 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: openHint === partKey }}
-        onPress={() => setOpenHint(openHint === partKey ? '' : partKey)}>
-        <Text style={styles.hintButton}>{openHint === partKey ? '힌트 닫기' : '힌트 보기'}</Text>
-      </Pressable>}
-    </View>
-    {(level === 1 || level === 2 && openHint === partKey) && <Text style={styles.hint}>{practiceHint(part)}</Text>}
-    {['spatial', 'sequence', 'reminiscence'].includes(track.domain) && partCount > 1 &&
-      <Text style={styles.progress} accessibilityLiveRegion="polite">이번 회차 · {partCount}개 중 {step + 1}번째</Text>}
+    {visibleLevel && <View style={styles.levels} accessibilityLabel="난이도 선택">
+      {([1, 2, 3] as const).map(choice => <Pressable key={choice} accessibilityRole="button"
+        accessibilityLabel={`난이도 ${choice}단계 선택`} accessibilityState={{ selected: choice === visibleLevel }}
+        disabled={!onSelectLevel || disabled} onPress={() => onSelectLevel?.(choice)}
+        style={[styles.levelButton, choice === visibleLevel && styles.activeLevel]}>
+        <Text style={[styles.levelText, choice === visibleLevel && styles.activeLevelText]}>{choice}단계</Text>
+      </Pressable>)}
+    </View>}
     <QuestionDetailContext.Provider value={updateDetail}>
       <PracticeBoard key={partKey} part={part} source={track.source} seed={number} level={level} disabled={disabled} onQuestionChange={updateFocus} onCorrect={onCorrect} />
     </QuestionDetailContext.Provider>
@@ -86,9 +87,9 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, p
 }
 
 const sheet = StyleSheet.create({
-  guidance: { flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 8 },
-  level: { fontFamily: fonts.bold, fontSize: 17, color: '#28583A' },
-  hintButton: { minHeight: 44, textAlignVertical: 'center', lineHeight: 44, color: '#28583A', fontFamily: fonts.bold, fontSize: 17, textDecorationLine: 'underline' },
-  hint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EDF3E9', color: '#344D39', fontFamily: fonts.medium, fontSize: 19, lineHeight: 30 },
-  progress: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink, marginBottom: 12 },
+  levels: { flexDirection: 'row', gap: 8, marginBottom: 15 },
+  levelButton: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderRadius: 13, borderWidth: 1, borderColor: '#B9CDBA', backgroundColor: '#F5F8F0' },
+  activeLevel: { borderColor: '#286335', backgroundColor: '#286335' },
+  levelText: { fontFamily: fonts.bold, fontSize: 18, color: '#28583A' },
+  activeLevelText: { color: '#FFFFFF' },
 });

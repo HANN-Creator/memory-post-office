@@ -1,6 +1,6 @@
 import type { PracticeLevel } from './practiceSequence';
 
-export const colorWordHues = ['빨강', '주황', '노랑', '초록', '파랑', '보라', '분홍'] as const;
+export const colorWordHues = ['빨강', '주황', '노랑', '초록', '파랑', '보라', '분홍', '검정'] as const;
 export type ColorWordHue = typeof colorWordHues[number];
 export type ColorWordTile = { word: ColorWordHue; ink: ColorWordHue };
 

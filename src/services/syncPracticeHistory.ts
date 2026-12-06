@@ -19,7 +19,8 @@ async function uploadPending(owner: string) {
     const upload = (await pendingPracticeUploads(owner)).find(item => !deferred.has(item.requestId));
     if (!upload || getSession()?.user.id !== owner) return;
     try {
-      await dataService.submitExercise(upload.requestId, upload.id, `practice:${upload.completed}`, upload.createdAt);
+      await dataService.submitExercise(upload.requestId, upload.id,
+        upload.question === undefined ? `practice:${upload.completed}` : `question:${upload.question}`, upload.createdAt);
       await acknowledgePracticeUpload(owner, upload);
     } catch (error) {
       // An older backend can reject a particular activity. Keep it queued while sending the others.

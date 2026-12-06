@@ -100,7 +100,7 @@ export function CelebrationStamp() {
     </Animated.View>
     <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
       {confetti.map(({ x, y, spin, color }, index) =>
-        <Animated.View key={x} style={[styles.piece, index % 3 === 0 && styles.roundPiece, {
+        <Animated.View key={`${x}:${y}`} style={[styles.piece, index % 3 === 0 && styles.roundPiece, {
           backgroundColor: color,
           opacity: confettiOpacity,
           transform: [

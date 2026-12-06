@@ -9,6 +9,7 @@ import { AppIcon } from './AppIcon';
 
 const speechUnavailable = '문제를 읽어드리지 못했어요. 기기의 한국어 음성 설정을 확인해 주세요.';
 const automaticSpeechBlocked = '브라우저에서 자동 읽기를 시작할 수 없어요. 문제 듣기를 눌러 주세요.';
+let automaticReadingEnabled = true;
 
 export const QuestionDetailContext = createContext<((text: string, page?: number) => void) | null>(null);
 
@@ -75,10 +76,11 @@ export function QuestionAudio({ text, resetKey }: { text: string; resetKey?: str
   useFocusEffect(useCallback(() => {
     setReading(false);
     setError('');
+    if (!automaticReadingEnabled) return cancel;
     // Wait until the worksheet has supplied the details for the visible question.
     pending.current = requestAnimationFrame(() => {
       pending.current = null;
-      read(false);
+      if (automaticReadingEnabled) read(false);
     });
     return cancel;
   }, [cancel, read]));
@@ -93,7 +95,10 @@ export function QuestionAudio({ text, resetKey }: { text: string; resetKey?: str
   function toggle() {
     const wasReading = current.current !== null;
     cancel();
-    if (wasReading) setReading(false);
+    if (wasReading) {
+      automaticReadingEnabled = false;
+      setReading(false);
+    }
     else read(true);
   }
 

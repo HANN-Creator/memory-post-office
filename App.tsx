@@ -30,6 +30,7 @@ import { hasKakaoFamilyWebCallback, hasKakaoWebCallback, warmKakaoLoginServer, t
 import { getSession, setSession, useSession } from './src/services/session';
 import { readStoredSession } from './src/services/sessionStorage';
 import { syncPracticeHistory } from './src/services/syncPracticeHistory';
+import { configureReminderPresentation } from './src/services/dailyReminder';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -130,6 +131,7 @@ export default function App() {
   const [fontsLoaded, fontError] = useFonts({ NotoSansKR_400Regular, NotoSansKR_500Medium, NotoSansKR_700Bold });
   const practiceTest = Platform.OS === 'web' && typeof window !== 'undefined' && isLocalPracticeTest(window.location);
   useEffect(startSounds, []);
+  useEffect(() => { void configureReminderPresentation().catch(() => {}); }, []);
   useEffect(() => {
     if (practiceTest || hasKakaoWebCallback() || readStoredSession()) return;
     return warmKakaoLoginServer();

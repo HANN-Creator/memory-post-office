@@ -78,6 +78,8 @@ const proverbs: readonly ProverbEntry[] = [
   ['', '낙숫물', '이 ', '댓돌', '을 뚫는다.', ['눈송이', '먼지'], ['장작', '흙벽'], ['💧', '🪨']],
 ];
 
+export const proverbSentences = proverbs.map(([before, first, middle, second, after]) => before + first + middle + second + after);
+
 function blank(answer: string, distractors: readonly string[], order: number): Blank {
   const options = [...distractors];
   options.splice(order % (options.length + 1), 0, answer);
@@ -85,10 +87,10 @@ function blank(answer: string, distractors: readonly string[], order: number): B
 }
 
 export function proverbRound(number: number, level: PracticeLevel = practiceLevel(number)): WordChoiceRound {
-  const index = (number - 1) % proverbs.length;
+  const index = Math.floor((number - 1) / 2) % proverbs.length;
   const [before, first, middle, second, after, firstWrong, secondWrong, pictures] = proverbs[index];
-  const firstBlank = level !== 2 || index < 2;
-  const secondBlank = index < 2 || level > 1;
+  const firstBlank = number % 2 === 1;
+  const secondBlank = !firstBlank;
   return {
     kind: 'word-choices',
     topic: 'proverb',

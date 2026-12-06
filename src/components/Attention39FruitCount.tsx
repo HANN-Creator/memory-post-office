@@ -1,16 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Ellipse, Path } from 'react-native-svg';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Ellipse, Path, Polygon, Rect } from 'react-native-svg';
 import { colors, fonts } from '../theme';
 import { useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { useQuestionDetail } from './QuestionAudio';
-import { attentionFruitLabels as labels, type AttentionFruit as Fruit } from '../data/attentionFruit';
+import { type AttentionFruit as Fruit } from '../data/attentionFruit';
+import { countLabels, mailCountKinds, withSubject, withTopic, type CountKind } from '../data/countingIllustrations';
 import type { FruitCountRound } from '../data/practiceRounds';
 import { NumericAnswerChoices } from './NumericAnswerChoices';
-import { playSound } from '../features/sound/sounds';
 
-const order: Fruit[] = ['watermelon', 'grapes', 'strawberry', 'banana', 'mango', 'avocado', 'pomegranate', 'apple'];
-const answers: Record<Fruit, number> = { watermelon: 7, grapes: 4, strawberry: 7, banana: 5, mango: 2, avocado: 1, pomegranate: 3, apple: 2 };
+const answers: Partial<Record<Fruit, number>> = { watermelon: 7, grapes: 4, strawberry: 7, banana: 5, mango: 2, avocado: 1, pomegranate: 3, apple: 2 };
 
 // Six rows follow the kinds and counts of the source picture; the spaced cards
 // make each fruit large enough to recognize and optionally mark while counting.
@@ -23,8 +22,53 @@ const rows: Fruit[][] = [
   ['watermelon', 'banana', 'strawberry', 'strawberry'],
 ];
 
+function CountIcon({ kind, size }: { kind: CountKind; size: number }) {
+  if (!(mailCountKinds as readonly string[]).includes(kind)) return <AttentionFruitIcon kind={kind as Fruit} size={size} />;
+  return <Svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
+    {kind === 'letter' && <>
+      <Rect x={4} y={11} width={40} height={27} rx={4} fill="#FFE6B7" stroke="#B56E4A" strokeWidth={2} />
+      <Path d="M5 14L24 28L43 14M5 36L18 25M43 36L30 25" fill="none" stroke="#C9845E" strokeWidth={2} />
+      <Circle cx={24} cy={26} r={3} fill="#E96A59" />
+    </>}
+    {kind === 'postcard' && <>
+      <Rect x={5} y={7} width={38} height={34} rx={3} fill="#FFF6DB" stroke="#B8895B" strokeWidth={2} />
+      <Rect x={31} y={12} width={7} height={8} rx={1} fill="#D9E9BE" stroke="#8DB08A" />
+      <Path d="M11 15H24M11 22H25M11 30H36M11 35H28" stroke="#B89470" strokeWidth={2} strokeLinecap="round" />
+    </>}
+    {kind === 'flower' && <>
+      <Path d="M24 25V43M24 35Q16 29 11 33Q16 39 24 37M24 34Q31 28 37 31Q34 38 24 37" fill="#77B67A" stroke="#4F8E56" strokeWidth={2} />
+      {[[24,12],[34,19],[30,29],[18,29],[14,19]].map(([x,y],i)=><Circle key={i} cx={x} cy={y} r={8} fill="#F69AB4" stroke="#E77897" strokeWidth={1.2} />)}
+      <Circle cx={24} cy={21} r={7} fill="#F9D55E" />
+    </>}
+    {kind === 'star' && <>
+      <Polygon points="24,4 29,17 43,18 32,27 35,42 24,34 13,42 16,27 5,18 19,17" fill="#F8CC58" stroke="#DDA43C" strokeWidth={2} strokeLinejoin="round" />
+      <Circle cx={20} cy={23} r={1.3} fill="#6E5947" /><Circle cx={28} cy={23} r={1.3} fill="#6E5947" />
+      <Path d="M21 28Q24 31 27 28" fill="none" stroke="#6E5947" strokeWidth={1.5} strokeLinecap="round" />
+    </>}
+    {kind === 'butterfly' && <>
+      <Ellipse cx={15} cy={16} rx={10} ry={12} fill="#F3A4CF" stroke="#D97BAA" strokeWidth={1.4} />
+      <Ellipse cx={33} cy={16} rx={10} ry={12} fill="#F3A4CF" stroke="#D97BAA" strokeWidth={1.4} />
+      <Ellipse cx={16} cy={31} rx={8} ry={9} fill="#F6C3DC" stroke="#D97BAA" strokeWidth={1.4} />
+      <Ellipse cx={32} cy={31} rx={8} ry={9} fill="#F6C3DC" stroke="#D97BAA" strokeWidth={1.4} />
+      <Path d="M24 15Q16 1 12 3M24 15Q32 1 36 3" fill="none" stroke="#73576A" strokeWidth={1.5} />
+      <Ellipse cx={24} cy={25} rx={3} ry={15} fill="#73576A" />
+    </>}
+    {kind === 'bird' && <>
+      <Path d="M8 30Q4 18 17 12Q31 6 38 19Q44 31 33 38Q18 44 8 30Z" fill="#9DD5DC" stroke="#5FA3AC" strokeWidth={2} />
+      <Path d="M8 24L2 20L9 19M27 28Q18 17 13 29Q19 36 27 28Z" fill="#64B7C3" />
+      <Circle cx={33} cy={20} r={2} fill="#33515A" /><Polygon points="40,24 47,27 40,29" fill="#F3A951" />
+    </>}
+    {kind === 'heart' && <Path d="M24 42C15 34 4 27 5 17C6 7 18 5 24 14C30 5 42 7 43 17C44 27 33 34 24 42Z" fill="#F47F84" stroke="#D85D68" strokeWidth={2} />}
+    {kind === 'parcel' && <>
+      <Path d="M6 17L24 7L42 17V39L24 45L6 38Z" fill="#E3B67E" stroke="#A9764A" strokeWidth={2} strokeLinejoin="round" />
+      <Path d="M6 17L24 27L42 17M24 27V44M14 12L33 22M33 12L14 22" fill="none" stroke="#A9764A" strokeWidth={2} />
+      <Path d="M17 10L35 20V26L17 16Z" fill="#F6DFAB" opacity={0.8} />
+    </>}
+  </Svg>;
+}
+
 export function AttentionFruitIcon({ kind, size = 42, tone = 'red' }: { kind: Fruit; size?: number; tone?: 'red' | 'green' }) {
-  return <Svg width={size} height={size} viewBox="0 0 48 48" accessible={false}>
+  return <Svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
     {kind === 'watermelon' && <>
       <Path d="M 4 12 Q 26 39 44 10 Q 31 46 12 36 Z" fill="#5CA45B" stroke="#315F43" strokeWidth={1.5} />
       <Path d="M 5 12 Q 24 30 43 10 Q 32 36 14 32 Z" fill="#EE6671" />
@@ -64,77 +108,73 @@ export function AttentionFruitIcon({ kind, size = 42, tone = 'red' }: { kind: Fr
       <Path d="M 24 14 Q 22 5 26 3 M 25 12 Q 32 3 39 7 Q 36 15 25 12 Z" fill="#62AA5E" stroke="#4D7A45" strokeWidth={1.5} />
       <Ellipse cx={16} cy={24} rx={3} ry={6} fill="#FFB3A0" opacity={0.75} />
     </>}
+    {kind === 'pear' && <>
+      <Path d="M24 12C19 11 17 16 17 20C17 24 9 28 9 35C9 44 39 44 39 35C39 28 31 24 31 20C31 16 29 11 24 12Z" fill="#D5CF63" stroke="#8E9449" strokeWidth={1.7} />
+      <Path d="M24 13Q22 7 25 3M25 10Q31 3 38 7Q34 14 25 10Z" fill="#72A75C" stroke="#54844C" strokeWidth={1.5} />
+      <Ellipse cx={17} cy={31} rx={3} ry={5} fill="#F5EAA7" opacity={0.8} />
+    </>}
+    {kind === 'peach' && <>
+      <Path d="M24 13C9 5 5 20 9 32C13 44 22 45 24 41C26 45 36 44 40 32C44 20 39 5 24 13Z" fill="#F7A899" stroke="#D77976" strokeWidth={1.6} />
+      <Path d="M24 15Q22 8 25 4M24 13Q33 4 40 8Q37 16 24 13ZM24 19Q27 29 24 40" fill="none" stroke="#CC7778" strokeWidth={1.5} />
+      <Path d="M24 13Q33 4 40 8Q37 16 24 13Z" fill="#77AC64" />
+    </>}
+    {kind === 'kiwi' && <>
+      <Ellipse cx={23} cy={27} rx={17} ry={15} fill="#9F7651" stroke="#704C38" strokeWidth={1.7} />
+      <Ellipse cx={23} cy={27} rx={13} ry={11} fill="#91C96C" />
+      <Ellipse cx={23} cy={27} rx={5} ry={4} fill="#F6EABD" />
+      {Array.from({ length: 10 }, (_, i) => <Ellipse key={i} cx={23 + 9 * Math.cos(i * Math.PI / 5)} cy={27 + 7 * Math.sin(i * Math.PI / 5)} rx={0.8} ry={1.8} fill="#3D4439" />)}
+    </>}
+    {kind === 'pineapple' && <>
+      <Path d="M16 15L10 7L22 12L24 2L27 12L39 7L32 16" fill="#6DA65D" stroke="#497E48" strokeWidth={1.4} />
+      <Path d="M15 15C8 22 11 40 23 44C37 41 42 23 33 15Z" fill="#F2C457" stroke="#BE8C36" strokeWidth={1.7} />
+      <Path d="M13 20L34 40M11 29L27 43M20 15L39 31M35 19L13 40M26 15L11 30M39 25L22 43" stroke="#D79739" strokeWidth={1.3} />
+    </>}
+    {kind === 'lemon' && <>
+      <Path d="M8 27L3 24L9 20C14 8 37 8 41 20L46 23L41 27C37 40 14 42 8 27Z" fill="#F8DB57" stroke="#C7A638" strokeWidth={1.7} />
+      <Path d="M13 18Q24 12 34 17" fill="none" stroke="#FFF4AE" strokeWidth={3} strokeLinecap="round" />
+    </>}
+    {kind === 'orange' && <>
+      <Circle cx={24} cy={26} r={18} fill="#F3A34C" stroke="#C67936" strokeWidth={1.8} />
+      <Path d="M23 11Q24 5 27 3M25 10Q32 3 39 8Q36 14 25 10" fill="#67A562" stroke="#4C814B" strokeWidth={1.5} />
+      <Path d="M31 21L43 21M31 27L40 32M29 32L35 40" stroke="#FBD99B" strokeWidth={1.5} />
+    </>}
+    {kind === 'cherry' && <>
+      <Path d="M16 23Q15 7 27 7Q23 15 32 24M26 9Q32 3 39 7Q35 13 26 9" fill="none" stroke="#618B51" strokeWidth={2} />
+      <Path d="M26 9Q32 3 39 7Q35 13 26 9" fill="#72AB61" />
+      <Circle cx={16} cy={31} r={10} fill="#E95867" stroke="#B83348" strokeWidth={1.5} />
+      <Circle cx={33} cy={32} r={10} fill="#E95867" stroke="#B83348" strokeWidth={1.5} />
+    </>}
   </Svg>;
 }
 
 export function Attention39FruitCount({ disabled = false, onResponseChange, round }: { disabled?: boolean; onResponseChange: (value: string) => void; round?: FruitCountRound }) {
-  const { contentWidth, fontScale, tablet } = useActivityLayout();
+  const { tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
-  const singleColumn = contentWidth < 360 || fontScale > 1.25;
-  const [counts, setCounts] = useState<Partial<Record<Fruit, string>>>({});
-  const [marked, setMarked] = useState<Record<string, boolean>>({});
-  const [activeFruit, setActiveFruit] = useState<Fruit | null>(order[0]);
-  const glowOpacity = useRef(new Animated.Value(0.5)).current;
-  const shownRows = round?.rows ?? rows;
-  const shownAnswers = round?.answers ?? answers;
-  const answered = order.every(kind => counts[kind]?.trim());
-  const correct = order.filter(kind => Number(counts[kind]) === shownAnswers[kind]).length;
-  useQuestionDetail('과일이 각각 몇 개 있는지 세어 보세요.');
+  const target = round?.target ?? 'watermelon';
+  const shownRows: CountKind[][] = round?.rows ?? rows;
+  const answer = round?.answers[target] ?? answers[target as Fruit] ?? 7;
+  const [selected, setSelected] = useState('');
+  const correct = Number(selected) === answer;
+  useQuestionDetail(`${withSubject(countLabels[target])} 몇 개인지 세어 보세요.`);
 
   useEffect(() => {
-    if (!activeFruit) return;
-    const pulse = Animated.loop(Animated.sequence([
-      Animated.timing(glowOpacity, { toValue: 1, duration: 650, useNativeDriver: true }),
-      Animated.timing(glowOpacity, { toValue: 0.5, duration: 650, useNativeDriver: true }),
-    ]));
-    pulse.start();
-    return () => pulse.stop();
-  }, [activeFruit, glowOpacity]);
-
-  useEffect(() => {
-    onResponseChange(correct === order.length ? order.map(kind => `${labels[kind]}:${counts[kind]}`).join(', ') : '');
-  }, [correct, counts, onResponseChange]);
+    onResponseChange(correct ? `${countLabels[target]} ${answer}개` : '');
+  }, [answer, correct, onResponseChange, target]);
 
   return <View style={styles.container}>
-    <Text style={styles.heading}>그림 속 과일을 세어 보세요</Text>
-    <Text style={styles.help}>과일을 세고 아래 과일 이름을 누른 뒤 보기에서 개수를 골라보세요.</Text>
+    <Text style={styles.heading}>그림의 개수를 세어 보세요</Text>
     <View style={styles.fruitBoard}>
-      {shownRows.map((row, rowIndex) => <View key={rowIndex} style={styles.fruitRow}>{row.map((kind, index) => {
-        const id = `${rowIndex}-${index}`;
-        return <Pressable key={id} accessibilityRole="button" accessibilityLabel={`${labels[kind]} ${marked[id] ? '셈 표시됨' : '셈 표시하기'}`} disabled={disabled}
-          onPress={() => setMarked(previous => ({ ...previous, [id]: !previous[id] }))} style={[styles.fruitTile, marked[id] && styles.marked, activeFruit === kind && styles.activeFruitTile]}>
-          {activeFruit === kind && <Animated.View pointerEvents="none" style={[styles.fruitGlow, { opacity: glowOpacity }]} />}
-          <AttentionFruitIcon kind={kind} size={tablet ? 54 : 42} />
-          {marked[id] && <Text style={styles.check}>✓</Text>}
-        </Pressable>;
-      })}</View>)}
+      {shownRows.map((row, rowIndex) => <View key={rowIndex} style={styles.fruitRow}>{row.map((kind, index) =>
+        <View key={`${rowIndex}-${index}`} accessible accessibilityLabel={countLabels[kind]} style={styles.fruitTile}>
+          <CountIcon kind={kind} size={tablet ? 54 : 42} />
+        </View>)}</View>)}
     </View>
-    <Text style={styles.answerTitle}>과일마다 몇 개 있나요? 보기를 눌러 고르세요.</Text>
-    {activeFruit && <Text accessibilityLiveRegion="polite" style={styles.focusHint}>지금은 {labels[activeFruit]}{activeFruit === 'watermelon' ? '을' : '를'} 세고 있어요.</Text>}
-    <View style={styles.answerGrid}>{order.map(kind => <Pressable key={kind} accessibilityRole="button"
-      accessibilityLabel={`${labels[kind]} 개수 ${counts[kind] || '선택 전'}`} disabled={disabled}
-      onPress={() => setActiveFruit(kind)} style={[styles.answerCard, singleColumn && styles.fullCard, activeFruit === kind && styles.activeAnswerCard]}>
-      <View style={styles.answerIconWrap}>
-        {activeFruit === kind && <Animated.View pointerEvents="none" style={[styles.answerGlow, { opacity: glowOpacity }]} />}
-        <AttentionFruitIcon kind={kind} size={43} />
-      </View>
-      <Text style={styles.answerLabel}>{labels[kind]}</Text>
-      <Text style={[styles.answerInput, activeFruit === kind && styles.activeAnswerInput]}>{counts[kind] || '?'}</Text>
-    </Pressable>)}</View>
-    {activeFruit && <View style={styles.choiceCard}>
-      <Text style={styles.choiceTitle}>{labels[activeFruit]}은 몇 개인가요?</Text>
-      <NumericAnswerChoices answer={shownAnswers[activeFruit]} seed={order.indexOf(activeFruit)}
-        selected={counts[activeFruit]} disabled={disabled || Number(counts[activeFruit]) === shownAnswers[activeFruit]}
-        onChoose={value => {
-          setCounts(previous => ({ ...previous, [activeFruit]: value }));
-          if (Number(value) === shownAnswers[activeFruit]) void playSound('correct');
-        }} />
-      {!!counts[activeFruit] && <Text accessibilityLiveRegion="polite"
-        style={[styles.choiceFeedback, Number(counts[activeFruit]) !== shownAnswers[activeFruit] && styles.choiceWrong]}>
-        {Number(counts[activeFruit]) === shownAnswers[activeFruit] ? '정답이에요!' : '다시 세고 보기에서 골라보세요.'}
-      </Text>}
-    </View>}
-    {answered && <Text accessibilityLiveRegion="polite" style={styles.score}>8개 중 {correct}개를 맞혔어요. 틀린 칸은 다시 고쳐도 돼요.</Text>}
+    <Text style={styles.choiceTitle}>{withTopic(countLabels[target])} 모두 몇 개인가요?</Text>
+    <NumericAnswerChoices answer={answer} seed={shownRows.length + countLabels[target].length} selected={selected}
+      disabled={disabled || correct} onChoose={setSelected} />
+    {!!selected && <Text accessibilityLiveRegion="polite" style={[styles.choiceFeedback, !correct && styles.choiceWrong]}>
+      {correct ? '정답이에요!' : '오답이에요. 그림을 다시 세고 골라보세요.'}
+    </Text>}
   </View>;
 }
 

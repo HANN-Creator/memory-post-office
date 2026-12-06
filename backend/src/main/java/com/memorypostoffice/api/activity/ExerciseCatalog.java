@@ -46,7 +46,7 @@ public class ExerciseCatalog {
     }
     public Grade grade(String id, String answer) {
         if (id.equals("daily-memory")) {
-            if (!isPracticeCheckpoint(id, answer)) throw ApiException.badRequest("기억하기 활동의 진행 번호를 확인해 주세요.");
+            if (!isPracticeCheckpoint(id, answer) && !isIndependentQuestion(id, answer)) throw ApiException.badRequest("기억하기 활동의 진행 번호를 확인해 주세요.");
             return new Grade(true, false, "그림 기억하기", "문제를 풀고 활동을 기록했어요.");
         }
         if (isWorksheet(id)) {
@@ -88,6 +88,10 @@ public class ExerciseCatalog {
 
     boolean isPracticeCheckpoint(String id, String answer) {
         return answer.matches("practice:([1-9][0-9]?|100)") && isWorksheet(id);
+    }
+
+    boolean isIndependentQuestion(String id, String answer) {
+        return answer.matches("question:([1-9][0-9]?|100)") && isWorksheet(id);
     }
 
     private static boolean isListed(Exercise exercise) {

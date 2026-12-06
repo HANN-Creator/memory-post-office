@@ -10,7 +10,7 @@ import { worksheetsFor } from '../data/worksheetCatalog';
 import { koreanWordWrap, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
 import type { ActivityStackScreenProps } from '../navigation/types';
-import { openWorksheet } from '../navigation/openWorksheet';
+import { openWorksheet, worksheetDestination } from '../navigation/openWorksheet';
 import { useActivityHistory } from '../services/useActivityHistory';
 
 export function WorksheetLibraryScreen({ navigation, route }: ActivityStackScreenProps<'WorksheetLibrary'>) {
@@ -28,11 +28,11 @@ export function WorksheetLibraryScreen({ navigation, route }: ActivityStackScree
   const completedInDomain = new Set(completedActivities.filter(item => item.activityId === route.params.id).map(item => item.id));
   if (!activity) return <DetailLayout title="활동을 찾을 수 없어요" onBack={() => navigation.goBack()}><Text style={styles.empty}>인지활동 목록에서 다시 골라주세요.</Text></DetailLayout>;
   if (activity.id === 'memory') {
-    const checkpoint = worksheetProgress.get(memoryPracticeId)?.practiceDone ?? 0;
-    const done = Math.max(progress.records[memoryPracticeId]?.completed ?? 0, checkpoint);
+    const saved = worksheetProgressAt(memoryPracticeId, progress.records[memoryPracticeId], worksheetProgress.get(memoryPracticeId));
+    const done = saved.practiceDone;
     return <DetailLayout title='기억력' badge='' description='그림을 기억하고 처음에 없었던 그림을 찾아보세요.' onBack={navigation.goBack}>
       <PrimaryButton title={done >= practiceCount ? '그림 기억하기 다시 보기' : done > 0 ? '그림 기억하기 이어 풀기' : '그림 기억하기 시작하기'}
-        disabled={loading} onPress={() => navigation.navigate('DailyPractice', { id: memoryPracticeId, checkpoint })} />
+        disabled={loading} onPress={() => navigation.navigate('DailyPractice', worksheetDestination(memoryPracticeId, saved).params)} />
     </DetailLayout>;
   }
   return <DetailLayout title={activity.domain} badge={`활동 ${lessons.length}개`} description="하고 싶은 활동을 골라보세요." onBack={() => navigation.goBack()}>

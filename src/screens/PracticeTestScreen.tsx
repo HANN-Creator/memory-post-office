@@ -5,10 +5,9 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { PracticeQuestion } from '../components/PracticeQuestion';
-import { useAfterRoundFeedback } from '../components/useAfterRoundFeedback';
 import { activities, type ActivityId } from '../data/activities';
-import { practiceParts, worksheetStarterParts } from '../data/practiceRounds';
-import { nextPracticePartLabel, practiceCount, roundCompletionMessage, type PracticeTrack } from '../data/practiceSequence';
+import { practiceCount, type PracticeTrack } from '../data/practiceSequence';
+import { singlePracticeQuestion } from '../data/singlePracticeQuestion';
 import { practiceTestFirstQuestion, practiceTestMinimum, practiceTestRound, practiceTracks } from '../data/practiceTest';
 import { koreanWordWrap, useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
@@ -35,7 +34,6 @@ function TestList({ navigation }: NativeStackScreenProps<TestStack, 'PracticeTes
   const [domain, setDomain] = useState<ActivityId>('attention');
   const [number, setNumber] = useState(String(practiceTestFirstQuestion));
   const tracks = practiceTracks.filter(track => track.domain === domain);
-  const startsAtOne = tracks.some(track => practiceTestMinimum(track.source) === 1);
   const valid = tracks.some(track => practiceTestRound(track.id, number));
 
   function open(track: PracticeTrack) {
@@ -50,8 +48,7 @@ function TestList({ navigation }: NativeStackScreenProps<TestStack, 'PracticeTes
       <TextInput accessibilityLabel="테스트할 문항 번호" value={number} onChangeText={setNumber}
         inputMode="numeric" maxLength={3} selectTextOnFocus style={styles.numberInput} />
       <Text accessibilityLiveRegion="polite" style={[styles.help, !valid && styles.invalid]}>
-        {startsAtOne && valid ? domain === 'spatial' || domain === 'sequence' ? '1/100부터 100/100까지 골라 볼 수 있어요.' : '일부 활동은 1번부터 테스트할 수 있어요.' : valid
-          ? '2/100부터 100/100까지 골라 볼 수 있어요.' : '2부터 100 사이의 번호를 입력해 주세요.'}
+        {valid ? '1/100부터 100/100까지 골라 볼 수 있어요.' : '1부터 100 사이의 번호를 입력해 주세요.'}
       </Text>
     </View>
     <Text style={styles.label}>활동 영역</Text>
@@ -95,46 +92,27 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const { track, number, displayedNumber } = selection;
-  const parts = useMemo(() => {
-    const starter = displayedNumber === 1 ? worksheetStarterParts(track.source) : undefined;
-    return starter ?? practiceParts(track.source, number, displayedNumber);
-  }, [track.source, number, displayedNumber]);
-  const [step, setStep] = useState(0);
+  const part = useMemo(() => singlePracticeQuestion(track.source, displayedNumber), [track.source, displayedNumber]);
   const [correct, setCorrect] = useState(false);
   const [complete, setComplete] = useState(false);
-  const finalPart = step === parts.length - 1;
   const onCorrect = useCallback(() => setCorrect(true), []);
-  const nextPart = useCallback(() => {
-    setCorrect(false);
-    setStep(value => value + 1);
-  }, []);
 
-  useAfterRoundFeedback(correct && !complete && (finalPart || track.source === '79'), () => {
-    if (finalPart) setComplete(true);
-    else nextPart();
-  });
-
-  if (complete) return <ActivityCompletionPage title={track.title} summary={roundCompletionMessage(displayedNumber)} saved={false}
+  if (complete) return <ActivityCompletionPage title={track.title} summary={`${displayedNumber}번 문제를 풀었어요.`} saved={false}
     onPractice={displayedNumber < practiceCount ? () => onChange(displayedNumber + 1) : undefined}
     onHome={onBack} homeLabel="활동 고르기" />;
 
-  return <PracticeQuestion track={track} part={parts[step]} number={number} displayedNumber={displayedNumber} step={step}
-    partCount={parts.length} onBack={onBack} onCorrect={onCorrect} controls={<View style={styles.controls}>
-      <Text style={styles.help}>테스트 중 · 활동 기록에 저장되지 않아요.</Text>
+  return <PracticeQuestion track={track} part={part} number={number} displayedNumber={displayedNumber} step={0}
+    onBack={onBack} onCorrect={onCorrect} onSelectLevel={level => onChange(level === 1 ? 1 : level === 2 ? track.source === '8' ? 31 : 36 : track.source === '8' ? 66 : 71)}
+    controls={<Text style={styles.help}>테스트 중 · 활동 기록에 저장되지 않아요.</Text>}
+    footer={<View style={styles.testFooter}>
       <View style={styles.row}>
-        <TestButton title="이전 문항" disabled={displayedNumber <= practiceTestMinimum(track.source)} onPress={() => onChange(displayedNumber - 1)} />
-        <TestButton title="다음 문항" disabled={displayedNumber >= practiceCount || (correct && finalPart)} onPress={() => onChange(displayedNumber + 1)} />
+        <TestButton title="이전 문제로 돌아가기" disabled={displayedNumber <= 1} onPress={() => onChange(displayedNumber - 1)} />
+        <TestButton title="처음으로 돌아가기" disabled={displayedNumber <= 1} onPress={() => onChange(1)} />
         <TestButton title="다시 풀기" onPress={onReset} />
-        <TestButton title="활동 고르기" onPress={onBack} />
       </View>
-      {track.domain !== 'spatial' && track.domain !== 'sequence' && parts.length > 1 && <Text style={styles.help}>이 문항의 풀이 {step + 1}/{parts.length}</Text>}
-    </View>}>
-    <View style={styles.section}>
-      {correct && !finalPart && track.source !== '79' &&
-        <PrimaryButton title={nextPracticePartLabel(track.source, track.domain)} onPress={nextPart} />}
-      {correct && finalPart && <PrimaryButton title="완료 화면 보기" onPress={() => setComplete(true)} />}
-    </View>
-  </PracticeQuestion>;
+      <PrimaryButton title="다음 문제 풀기" disabled={!correct || displayedNumber >= practiceCount} onPress={() => onChange(displayedNumber + 1)} />
+      <PrimaryButton title="오늘의 활동 마치기" onPress={() => setComplete(true)} style={styles.testFinish} />
+    </View>} />;
 }
 
 function TestButton({ title, onPress, disabled = false, selected }: {
@@ -148,6 +126,8 @@ function TestButton({ title, onPress, disabled = false, selected }: {
 }
 
 const sheet = StyleSheet.create({
+  testFooter: { width: '100%', maxWidth: 700, alignSelf: 'center', gap: 8 },
+  testFinish: { backgroundColor: '#EAF3E7', borderWidth: 1, borderColor: '#96B89A' },
   section: { gap: 8, marginBottom: 18, marginTop: 6 },
   controls: { padding: 13, gap: 9, marginBottom: 16, borderWidth: 1, borderColor: '#D8E4D4', backgroundColor: '#F2F7EF', borderRadius: 15 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },

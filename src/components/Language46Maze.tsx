@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
-import Svg, { Line, Path } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import { useQuestionDetail } from './QuestionAudio';
@@ -43,12 +43,7 @@ const berrySize = 66;
 
 function Strawberry({ colored }: { colored: boolean }) {
   return <Svg width="100%" height="100%" viewBox="0 0 66 70" accessible={false}>
-    <Path d="M 32 18 L 22 6 L 21 18 L 10 12 L 15 25 L 23 25 L 32 20 L 41 25 L 51 22 L 56 11 L 44 17 L 44 5 Z"
-      fill="#7DBB65" stroke="#405F3A" strokeWidth={2} strokeLinejoin="round" />
-    <Path d="M 15 23 C 7 29 9 44 23 60 Q 32 70 40 60 C 56 43 57 28 49 23 Q 34 16 15 23 Z"
-      fill={colored ? '#F04E9D' : '#FFFDF7'} stroke={colored ? '#A62466' : '#4E514D'} strokeWidth={2.5} />
-    {colored && <Path d="M 19 29 L 17 34 M 29 28 L 27 33 M 41 30 L 39 35 M 24 41 L 22 46 M 37 43 L 35 48"
-      stroke="#FFE0F0" strokeWidth={2} strokeLinecap="round" />}
+    <Circle cx={33} cy={35} r={29} fill={colored ? '#F5C6D7' : '#FFFDF7'} stroke={colored ? '#A62466' : '#6F7E72'} strokeWidth={2.5} />
   </Svg>;
 }
 
@@ -65,7 +60,7 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
   const scale = boardWidth / boardBaseWidth;
   const boardHeight = boardBaseHeight * scale;
   const finished = path.length === solution.length;
-  useQuestionDetail('선으로 연결된 딸기를 차례대로 눌러 속담을 만들어 보세요.');
+  useQuestionDetail('선으로 연결된 글자를 차례대로 눌러 속담을 만들어 보세요.');
 
   useEffect(() => { onResponseChange(''); }, [onResponseChange]);
 
@@ -112,8 +107,8 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
   }
 
   return <View style={styles.card} onLayout={event => setAvailableWidth(event.nativeEvent.layout.width)}>
-    <Text style={styles.title}>딸기 글자 미로</Text>
-    <Text style={styles.instruction}>분홍색 ‘{nodes[first].syllable}’에서 시작해 선으로 이어진 딸기를 차례로 눌러 문장을 만드세요. 지나간 딸기는 분홍색으로 칠해져요.</Text>
+    <Text style={styles.title}>속담 만들기</Text>
+    <Text style={styles.instruction}>‘{nodes[first].syllable}’에서 시작해 선으로 이어진 글자를 차례로 눌러 속담을 만드세요.</Text>
     <View style={[styles.board, { width: boardWidth, height: boardHeight }]}>
       <Svg width={boardWidth} height={boardHeight} viewBox={`0 0 ${boardBaseWidth} ${boardBaseHeight}`} style={styles.connectionLines} pointerEvents="none" accessible={false}>
         {edges.map(([first, second]) => <Line key={`${first}-${second}`} x1={nodes[first].x} y1={nodes[first].y} x2={nodes[second].x} y2={nodes[second].y}
@@ -123,7 +118,7 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
       </Svg>
       <Text style={[styles.startLabel, { top: Math.max(8, nodes[first].y - 62) * scale, left: Math.min(nodes[first].x - 22, 280) * scale }]}>시작 ↓</Text>
       {nodes.map((node, index) => <Pressable key={index} accessibilityRole="button"
-        accessibilityLabel={`${node.syllable} 딸기${index === first ? ', 시작' : index === last ? ', 도착' : ''}`}
+        accessibilityLabel={`${node.syllable} 글자${index === first ? ', 시작' : index === last ? ', 도착' : ''}`}
         accessibilityState={{ selected: path.includes(index), disabled: disabled || finished }}
         disabled={disabled || finished} onPress={() => choose(index)}
         style={[styles.berry, { left: (node.x - berrySize / 2) * scale, top: (node.y - berrySize / 2) * scale,
@@ -134,7 +129,7 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
       <Text style={[styles.finishLabel, { left: Math.min(nodes[last].x - 22, 280) * scale, top: (nodes[last].y + 39) * scale }]}>도착 ↑</Text>
     </View>
     <View style={styles.statusCard}>
-      <Text style={styles.progress}>{path.length} / {solution.length}개 딸기</Text>
+      <Text style={styles.progress}>{path.length} / {solution.length}개 글자</Text>
       <Text style={styles.currentSentence}>{finished ? sentence : path.map(index => nodes[index].syllable).join('')}</Text>
       {!!feedback && <Text accessibilityLiveRegion="polite" style={[styles.feedback, finished && styles.success]}>{feedback}</Text>}
     </View>

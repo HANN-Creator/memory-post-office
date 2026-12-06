@@ -8,7 +8,7 @@ import { ActivityCalendar, ActivityProgress } from '../components/HistoryOvervie
 import { PrimaryButton } from '../components/PrimaryButton';
 import { returnToWelcome } from '../navigation/returnToWelcome';
 import { ServiceNotice } from '../components/ServiceNotice';
-import { activityRecordDetail, activityRecordTitle, shiftMonth } from '../data/activityHistory';
+import { activityRecordDetail, activityRecordTitle, latestActivityAttempts, shiftMonth } from '../data/activityHistory';
 import type { MainTabScreenProps } from '../navigation/types';
 import { useActivityHistory } from '../services/useActivityHistory';
 import { colors, fonts } from '../theme';
@@ -26,7 +26,8 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
   const [recordLimit, setRecordLimit] = useState(recordBatchSize);
   const thisMonth = shiftMonth(today, 0);
   const month = selectedMonth ?? thisMonth;
-  const haveRecords = attempts.length > 0;
+  const recordAttempts = latestActivityAttempts(attempts);
+  const haveRecords = recordAttempts.length > 0;
 
   useFocusEffect(useCallback(() => {
     setToday(new Date());
@@ -58,7 +59,7 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
           <Text style={styles.note}>로그인하면 저장한 활동 기록을 볼 수 있어요.</Text>
           <PrimaryButton title="로그인하러 가기" onPress={() => returnToWelcome(navigation)} />
         </> : haveRecords ? <>
-          {attempts.slice(0, recordLimit).map(attempt => {
+          {recordAttempts.slice(0, recordLimit).map(attempt => {
             const title = activityRecordTitle(attempt);
             return <View key={attempt.id} style={[styles.record, shareBesideRecord && styles.recordRow]}>
               <View style={styles.recordCopy}>
@@ -72,7 +73,7 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
               }} />
             </View>;
           })}
-          {attempts.length > recordLimit && <PrimaryButton title="이전 기록 더 보기" onPress={() => setRecordLimit(limit => limit + recordBatchSize)} />}
+          {recordAttempts.length > recordLimit && <PrimaryButton title="이전 기록 더 보기" onPress={() => setRecordLimit(limit => limit + recordBatchSize)} />}
         </> : !history ? <Text style={styles.note}>기록을 불러오고 있어요.</Text>
           : !history.error && <Text style={styles.note}>아직 저장한 기록이 없어요.</Text>}
         {!!history?.error && <>

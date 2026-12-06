@@ -5,8 +5,8 @@ import type { ActivityId } from '../data/activities';
 import { localDayKey } from '../data/todayDate';
 import { practiceCount, practiceLimit } from '../data/practiceSequence';
 
-type Progress = { completed: number; originalDone?: boolean; lastDay: string; domain: ActivityId; id: string };
-export type PracticeUpload = { requestId: string; id: string; completed: number; createdAt: string };
+type Progress = { completed: number; solved?: number[]; originalDone?: boolean; lastDay: string; domain: ActivityId; id: string };
+export type PracticeUpload = { requestId: string; id: string; completed: number; question?: number; createdAt: string };
 type AccountProgress = { records: Record<string, Progress>; recent?: string; uploads: PracticeUpload[]; synced: Record<string, number> };
 const empty: AccountProgress = { records: {}, uploads: [], synced: {} };
 const accounts = new Map<string, AccountProgress>();
@@ -26,10 +26,13 @@ function loadProgress(owner: string) {
     const stored = JSON.parse(raw) as AccountProgress;
     const records = Object.fromEntries(Object.entries(stored.records ?? {}).filter(([id, record]) =>
       record?.id === id && Number.isInteger(record.completed) &&
-      record.completed >= (record.originalDone === true ? 0 : 1) && record.completed <= practiceCount));
+      record.completed >= 0 && record.completed <= practiceCount &&
+      (record.completed > 0 || record.originalDone === true || Array.isArray(record.solved))));
     const uploads = Array.isArray(stored.uploads) ? stored.uploads.filter(item => item &&
       typeof item.id === 'string' && typeof item.requestId === 'string' && Number.isInteger(item.completed) &&
-      item.completed > 0 && item.completed <= practiceLimit(item.id) && Number.isFinite(Date.parse(item.createdAt))) : [];
+      item.completed >= 0 && item.completed <= practiceLimit(item.id) &&
+      (item.question === undefined || Number.isInteger(item.question) && item.question >= 1 && item.question <= practiceCount) &&
+      Number.isFinite(Date.parse(item.createdAt))) : [];
     accounts.set(owner, { records, recent: records[stored.recent ?? '']?.id, uploads, synced: stored.synced ?? {} });
   }).catch(() => { accounts.set(owner, empty); }).finally(() => { loads.delete(owner); notify(); });
   loads.set(owner, job);
@@ -63,7 +66,8 @@ export function recordOriginal(owner: string, id: string, domain: ActivityId) {
   return updateAccount(owner, current => {
     const previous = current.records[id];
     if (previous?.originalDone) return current;
-    const record = { id, domain, originalDone: true, completed: previous?.completed ?? 0, lastDay: localDayKey(new Date()) };
+    const record = { id, domain, originalDone: true, completed: previous?.completed ?? 0,
+      solved: [...new Set([...(previous?.solved ?? []), 1])].sort((a, b) => a - b), lastDay: localDayKey(new Date()) };
     return { ...current, records: { ...current.records, [id]: record }, recent: id };
   });
 }
@@ -79,6 +83,31 @@ export function recordPractice(owner: string, id: string, domain: ActivityId, nu
     const record = { id, domain, originalDone: previous?.originalDone, completed: number, lastDay: localDayKey(now) };
     const uploads = owner === 'local' ? current.uploads
       : [...current.uploads, { requestId: randomUUID(), id, completed: number, createdAt: now.toISOString() }];
+    return { ...current, records: { ...current.records, [id]: record }, recent: id, uploads };
+  });
+}
+
+/** A chosen level may be answered before earlier questions. Keep it distinct from contiguous progress. */
+export function recordQuestion(owner: string, id: string, domain: ActivityId, displayedNumber: number) {
+  return updateAccount(owner, current => {
+    const previous = current.records[id];
+    const offset = id === 'daily-memory' ? 0 : 1;
+    const solved = new Set(previous?.solved ?? []);
+    if (previous?.originalDone && offset) solved.add(1);
+    for (let n = 1; n <= (previous?.completed ?? 0) + offset; n++) {
+      if (n === 1 && offset && !previous?.originalDone && !previous?.completed) continue;
+      solved.add(n);
+    }
+    if (solved.has(displayedNumber)) return current;
+    solved.add(displayedNumber);
+    let contiguous = 0;
+    while (solved.has(contiguous + 1)) contiguous++;
+    const now = new Date();
+    const completed = Math.max(previous?.completed ?? 0, Math.max(0, contiguous - offset));
+    const record = { id, domain, originalDone: previous?.originalDone, completed, solved: [...solved].sort((a, b) => a - b),
+      lastDay: localDayKey(now) };
+    const uploads = owner === 'local' ? current.uploads
+      : [...current.uploads, { requestId: randomUUID(), id, completed, question: displayedNumber, createdAt: now.toISOString() }];
     return { ...current, records: { ...current.records, [id]: record }, recent: id, uploads };
   });
 }

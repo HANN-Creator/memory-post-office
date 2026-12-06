@@ -11,7 +11,7 @@ export type RecallArt =
 
 export type RecallChoice = {
   kind: 'recall-choice'; prompt: string; options: readonly string[]; answer: string;
-  art?: RecallArt; heading?: string; story?: string; song?: string; initials?: string;
+  art?: RecallArt; secondArt?: RecallArt; heading?: string; story?: string; song?: string; initials?: string;
   places?: readonly [string, string]; spokenPrompt?: string;
 };
 
@@ -106,6 +106,25 @@ function initials(name: string, visiblePosition: number) {
 }
 
 function singerRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): RecallChoice[] {
+  if (index >= 0) {
+    const songPairs = shuffle(pairs(singerBank), 34119);
+    return Array.from({ length: 5 }, (_, part) => {
+      const [first, second] = songPairs[(index * 5 + part) % songPairs.length];
+      const answer = `${first.name} · ${second.name}`;
+      const alternatives = singerBank.filter(item => item.name !== first.name && item.name !== second.name);
+      return {
+        kind: 'recall-choice', prompt: '두 노래를 부른 가수를 왼쪽부터 순서대로 골라보세요.',
+        song: `① ${first.song}     ② ${second.song}`,
+        spokenPrompt: `첫 번째 노래는 ${first.song}, 두 번째 노래는 ${second.song}. 두 가수를 순서대로 골라보세요.`,
+        answer,
+        options: answerOptions(answer, [
+          `${second.name} · ${first.name}`,
+          `${first.name} · ${alternatives[(index + part) % alternatives.length].name}`,
+          `${alternatives[(index + part + 7) % alternatives.length].name} · ${second.name}`,
+        ], seed + part * 79, shuffle),
+      };
+    });
+  }
   const ordered = shuffle(singerBank, 1134 + Math.floor(Math.max(index, 0) / singerBank.length) * 13);
   const entries: readonly (readonly [string, string, string])[] = index < 0 ? firstSingers
     : Array.from({ length: 5 }, (_, part) => {
@@ -148,14 +167,30 @@ const objects = [
 ] as const;
 
 function objectRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): RecallChoice[] {
-  const prompts = pairs(objects).slice(1);
-  const items = index < 0 ? [objects[0], objects[1]] : shuffle(prompts, 17059)[index % prompts.length];
-  return items.map(([answer, group], part) => ({
+  if (index < 0) return [objects[0], objects[1]].map(([answer, group], part) => ({
     kind: 'recall-choice', prompt: '이 물건의 이름을 골라보세요.', answer,
-    options: answerOptions(answer, objects.filter(([, category]) => index < 0 || level === 3 ? category === group : level === 2 || category !== group)
-      .map(([name]) => name), seed + part * 79, shuffle),
-    art: index < 0 ? { kind: 'atlas', source: '59', index: part } : { kind: 'object', item: answer, variant: (index + part) % 4 },
+    options: answerOptions(answer, objects.filter(([, category]) => category === group).map(([name]) => name), seed + part * 79, shuffle),
+    art: { kind: 'atlas', source: '59', index: part },
   }));
+  const objectPairs = shuffle(pairs(objects), 17059);
+  return Array.from({ length: 2 }, (_, part) => {
+    const [first, second] = objectPairs[(index * 2 + part) % objectPairs.length];
+    const answer = `${first[0]} · ${second[0]}`;
+    const alternatives = objects.filter(([name]) => name !== first[0] && name !== second[0] &&
+      (level !== 3 || objects.find(item => item[0] === name)?.[1] === second[1]));
+    const wrong = alternatives.length ? alternatives : objects.filter(([name]) => name !== first[0] && name !== second[0]);
+    return {
+      kind: 'recall-choice', prompt: '두 그림의 이름을 왼쪽부터 순서대로 골라보세요.', answer,
+      spokenPrompt: '왼쪽 그림과 오른쪽 그림의 이름을 차례대로 골라보세요.',
+      options: answerOptions(answer, [
+        `${second[0]} · ${first[0]}`,
+        `${first[0]} · ${wrong[(index + part) % wrong.length][0]}`,
+        `${wrong[(index + part + 3) % wrong.length][0]} · ${second[0]}`,
+      ], seed + part * 79, shuffle),
+      art: { kind: 'object', item: first[0], variant: (index + part) % 4 },
+      secondArt: { kind: 'object', item: second[0], variant: (index + part + 1) % 4 },
+    };
+  });
 }
 
 type Places = { answer: string; scenery: 'yard' | 'forest' | 'water'; glyphs: readonly string[]; end?: string; names: readonly string[] };
@@ -224,11 +259,6 @@ function yutLanes(spaces: number): YutLane[] {
   return [...unique.values()];
 }
 
-const originalLanes: [YutLane, YutLane] = [
-  { cells: yutRoutes[0].slice(7), move: [7, 8] },
-  { cells: yutRoutes[1].slice(4), move: [25, 26] },
-];
-
 const yutSetups = yutNames.map((_, index) => {
   const lanes = yutLanes(index + 1);
   return lanes.flatMap(white => lanes.filter(black => !black.move.some(cell => white.move.includes(cell)) &&
@@ -237,12 +267,12 @@ const yutSetups = yutNames.map((_, index) => {
 });
 
 function yutRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): YutRound {
-  const spaces = index < 0 ? 1 : level + index % 3;
+  const spaces = index < 0 ? 3 : level + index % 3;
   const setups = yutSetups[spaces - 1];
-  const [white, black] = index < 0 ? originalLanes : setups[(index * 67 + 93) % setups.length];
+  const [white, black] = setups[(Math.max(index, 0) * 67 + 93) % setups.length];
   return {
     kind: 'yut-board', prompt: '윷 이름을 고른 뒤 흰 말과 검은 말을 옮겨보세요.',
-    sticks: index < 0 ? [true, false, false, false] : shuffle(Array.from({ length: 4 }, (_, stick) => spaces !== 5 && stick < spaces), seed),
+    sticks: index < 0 ? [true, true, true, false] : shuffle(Array.from({ length: 4 }, (_, stick) => spaces !== 5 && stick < spaces), seed),
     result: yutNames[spaces - 1], spaces,
     moves: [white.move, black.move],
     lanes: [white.cells, black.cells],

@@ -139,6 +139,12 @@ function ObjectDrawing({ item, variant }: { item: string; variant: number }) {
       <Path d="M 57 78 Q 74 54 89 74 Q 105 94 121 72" fill="none" stroke={trim} />
       <Line x1={130} y1={138} x2={149} y2={63} stroke={gold} strokeWidth={7} />
     </>;
+    case '꽹과리': return <>
+      <Path d="M58 51Q63 28 89 27Q111 28 119 51" fill="none" stroke={trim} strokeWidth={6} />
+      <Circle cx={89} cy={94} r={52} fill="#B57439" /><Circle cx={89} cy={94} r={43} fill={gold} />
+      <Circle cx={89} cy={94} r={21} fill="#E2AA4C" stroke="#A97034" />
+      <Path d="M141 144L111 105" stroke={wood} strokeWidth={7} /><Circle cx={111} cy={105} r={8} fill={trim} />
+    </>;
     case '붕어빵': return <>
       <Path d="M43 71 Q73 39 118 61 L147 51 Q156 73 143 89 Q153 103 141 121 L116 110 Q76 134 39 106 Q24 94 43 71Z" fill="#D99C50" />
       <Path d="M47 74 Q75 51 115 68 Q125 75 125 98 Q74 127 42 103 Q32 90 47 74Z" fill="#F5CA78" />
@@ -178,9 +184,9 @@ const glyphAtlases = [
   { source: '92-word-icons', glyphs: initialSoundIconData.glyphs as Record<string, number> },
 ];
 
-export function RecallGlyph({ glyph, size }: { glyph: string; size: number }) {
+export function RecallGlyph({ glyph, size, cropBorder = false }: { glyph: string; size: number; cropBorder?: boolean }) {
   const atlas = glyphAtlases.find(entry => Object.hasOwn(entry.glyphs, glyph));
-  if (atlas) return <WorksheetAtlasPiece atlas={worksheetAtlases[atlas.source]} index={atlas.glyphs[glyph]} size={size} label="" />;
+  if (atlas) return <WorksheetAtlasPiece atlas={worksheetAtlases[atlas.source]} index={atlas.glyphs[glyph]} size={size} label="" cropBorder={cropBorder} />;
   return <Svg width={size} height={size} viewBox="0 0 92 92">
     {glyph === '🐢' && <G stroke="#435935" strokeWidth={2}>
       <Ellipse cx={71} cy={49} rx={15} ry={13} fill="#8FAC5F" /><Circle cx={77} cy={47} r={2} fill="#253E25" />

@@ -13,7 +13,7 @@ import { activities } from '../data/activities';
 import { displayName } from '../data/displayName';
 import { nextPracticeRound } from '../data/practiceSequence';
 import { useResponsiveTextStyles } from '../layout';
-import type { ActivityStackScreenProps, HomeStackScreenProps } from '../navigation/types';
+import type { ActivityStackScreenProps } from '../navigation/types';
 import { authErrorMessage } from '../services/auth';
 import { dataService } from '../services/data';
 import { recordOriginal, recordPractice } from '../services/practiceProgress';
@@ -75,11 +75,6 @@ export function ActivityCompleteScreen({ navigation, route }: ActivityStackScree
     onFamilySettings={() => navigation.navigate('FamilySharing')} />;
 }
 
-export function DanceCompleteScreen({ navigation }: HomeStackScreenProps<'DanceComplete'>) {
-  return <ActivityCompletionPage title="율동 따라하기" summary="오늘도 음악과 함께 즐겁게 움직였어요."
-    onHome={() => navigation.popToTop()} onFamilySettings={() => navigation.navigate('FamilySharing')} />;
-}
-
 export function ActivityCompletionPage({
   title, summary, score, saved, saving, notice, onRetry, onPractice, practiceDisabled, onHome, homeLabel = '홈으로 돌아가기', onFamilySettings,
 }: {
@@ -119,9 +114,9 @@ export function ActivityCompletionPage({
       <View style={styles.center}>
         <CelebrationStamp />
         <Text aria-hidden style={styles.celebrationEmoji}>🎉</Text>
-        <View accessible accessibilityRole="header" accessibilityLabel={`${salutation} 최고예요!`} style={styles.titleRow}>
+        <View accessible accessibilityRole="header" accessibilityLabel={`${salutation} 참 잘했어요!`} style={styles.titleRow}>
           <Text style={styles.title}>{salutation}</Text>
-          <Text style={styles.title}>최고예요!</Text>
+          <Text style={styles.title}>참 잘했어요!</Text>
         </View>
         <Text style={styles.subtitle}>{title} 활동을 마쳤어요!</Text>
         {!!summary && <Text style={styles.details}>{summary}</Text>}
@@ -135,7 +130,7 @@ export function ActivityCompletionPage({
       <View style={styles.actions}>
         {!!notice && <ServiceNotice message={notice} />}
         {onRetry && <PrimaryButton title="활동 기록 다시 저장하기" onPress={onRetry} />}
-        {onPractice && <PrimaryButton title="다음 회차 풀기" onPress={onPractice} disabled={practiceDisabled} style={styles.practiceButton} />}
+        {onPractice && <PrimaryButton title="다음 문제 풀기" onPress={onPractice} disabled={practiceDisabled} style={styles.practiceButton} />}
         {onFamilySettings && <ActivityFamilyShare activityTitle={title} onSettings={onFamilySettings} />}
         <Pressable accessibilityRole="button" accessibilityLabel={homeLabel}
           onPress={onHome} style={({ pressed }) => [styles.button, styles.homeButton, pressed && styles.pressed]}>

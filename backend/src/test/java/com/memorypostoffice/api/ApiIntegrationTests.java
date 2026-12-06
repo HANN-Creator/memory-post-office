@@ -132,6 +132,13 @@ class ApiIntegrationTests {
         assertThat(history.body.path("items").size()).isEqualTo(1);
         assertThat(history.body.path("items").get(0).path("answer").asText()).isEqualTo("practice:2");
     }
+    @Test void chosenDifficultyQuestionSavesWithoutPretendingEarlierQuestionsWereSolved() throws Exception {
+        var owner = signup();
+        var payload = Map.of("requestId", UUID.randomUUID(), "exerciseId", "daily-memory", "answer", "question:36");
+        assertThat(call("POST", "/api/v1/activity-attempts", payload, owner.token).status).isEqualTo(201);
+        var history = call("GET", "/api/v1/activity-attempts", null, owner.token);
+        assertThat(history.body.path("items").get(0).path("answer").asText()).isEqualTo("question:36");
+    }
     @Test void latestActivitiesAreGroupedByDomainAndOwnedByUser() throws Exception {
         var owner = signup(); var other = signup();
         String path = "/api/v1/activity-attempts/latest-by-activity";

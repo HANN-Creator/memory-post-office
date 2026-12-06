@@ -38,27 +38,24 @@ export function Attention49ColorGrid({ disabled = false, onResponseChange, grids
     }
     const next = [...currentFilled, index];
     setFilled(previous => ({ ...previous, [gridIndex]: next }));
-    setFeedback(next.length === 9 ? (gridIndex === lastGrid ? '아홉 칸을 모두 색칠했어요. 9개의 표를 완성했어요!' : `${gridIndex}번째 표를 완성했어요!`) : `좋아요! ${next.length} / 9칸 칠했어요.`);
+    setFeedback(next.length === 9 ? (gridIndex === lastGrid ? '아홉 칸을 모두 색칠했어요!' : `${gridIndex}번째 표를 완성했어요!`) : `좋아요! ${next.length} / 9칸 칠했어요.`);
     if (next.length === 9) {
       void playSound('correct');
-      if (gridIndex === lastGrid) onResponseChange('숫자 색칠: 예시 1개와 문제 8개를 모두 완성함');
+      if (gridIndex === lastGrid) onResponseChange('숫자 색칠 문제를 완성함');
     }
   }
 
   return <View style={styles.container}>
     <Text style={styles.heading}>숫자를 색으로 칠해요</Text>
-    <Text style={styles.help}>예시를 보고 나머지 표도 숫자에 맞는 색으로 칠해 보세요.</Text>
     <View style={styles.legend}>{palette.map(item => <Pressable key={item.number} accessibilityRole="button" accessibilityLabel={`${item.number}번 ${item.name}색 선택`} accessibilityState={{ selected: selected === item.number }} disabled={disabled || complete}
       onPress={() => setSelected(item.number)} style={[styles.swatch, tablet && contentWidth >= 800 && styles.tabletSwatch, selected === item.number && styles.selectedSwatch]}>
       <View style={[styles.swatchColor, { backgroundColor: item.color }]}><Text style={[styles.swatchNumber, { color: item.text }]}>{item.number}</Text></View>
       <Text style={styles.swatchName}>{item.name}</Text>
     </Pressable>)}</View>
-    <Text accessibilityLiveRegion="polite" style={styles.selectedLabel}>선택한 색: {palette[selected - 1].name}</Text>
     <View style={styles.exampleRow}>
       <Text style={styles.exampleTitle}>색칠 예시</Text>
       <View style={styles.exampleGrid}>{grids[0].map((number, index) => <View key={index} style={[styles.exampleCell, { backgroundColor: palette[number - 1].color }]}><Text style={[styles.exampleNumber, { color: palette[number - 1].text }]}>{number}</Text></View>)}</View>
     </View>
-    <Text style={styles.progress}>{complete ? '모든 표를 완성했어요!' : `${gridIndex} / ${lastGrid}번째 표 · 색칠한 칸 ${currentFilled.length} / 9개`}</Text>
     <View style={[styles.grid, { width: gridWidth }]}>{grids[gridIndex].map((number, index) => {
       const isFilled = currentFilled.includes(index);
       const color = palette[number - 1];

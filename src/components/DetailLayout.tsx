@@ -9,11 +9,11 @@ import { colors, fonts } from '../theme';
 import { QuestionAudio } from './QuestionAudio';
 import { DrawingNativeScrollContext, DrawingScrollContext, type DrawingScrollController } from './DrawingScrollLock';
 
-type Props = { title: string; description?: string; badge?: string; onBack?: () => void; children: ReactNode; scrollToTopKey?: number; drawingGestures?: boolean; questionAudio?: string; questionPage?: number; questionResetKey?: string | null };
+type Props = { title: string; description?: string; badge?: string; onBack?: () => void; children: ReactNode; footer?: ReactNode; scrollToTopKey?: number; drawingGestures?: boolean; questionAudio?: string; questionPage?: number; questionResetKey?: string | null };
 
 export const DetailScrollToContext = createContext<((target: View) => void) | null>(null);
 
-export function DetailLayout({ title, description, badge = '미리보기', onBack, children, scrollToTopKey = 0, drawingGestures = true,
+export function DetailLayout({ title, description, badge = '미리보기', onBack, children, footer, scrollToTopKey = 0, drawingGestures = true,
   questionAudio, questionPage, questionResetKey }: Props) {
   const insets = useSafeAreaInsets();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
@@ -45,8 +45,8 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
     scrollRef.current?.setNativeProps({ scrollEnabled: !isLocked });
     setScrollEnabled(!isLocked);
   }, []);
-  const content = (
-    <ScrollView ref={scrollRef} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled" style={styles.screen} contentContainerStyle={{ paddingTop, paddingBottom: insets.bottom + 32 }}>
+  const content = <View style={styles.screen}>
+    <ScrollView ref={scrollRef} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={{ paddingTop, paddingBottom: footer ? 20 : insets.bottom + 32 }}>
       <StatusBar style="dark" />
       <View ref={frameRef} collapsable={false} style={styles.frame}>
         {onBack && <Pressable accessibilityRole="button" accessibilityLabel="뒤로 가기" onPress={onBack} style={styles.back}>
@@ -65,7 +65,8 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
         </View>
       </View>
     </ScrollView>
-  );
+    {footer && <View style={[styles.footer, { paddingBottom: Math.max(12, insets.bottom + 8) }]}>{footer}</View>}
+  </View>;
 
   if (!drawingGestures) return content;
 
@@ -82,6 +83,8 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
 
 const baseStyles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FFFDF8' },
+  scroll: { flex: 1 },
+  footer: { width: '100%', paddingHorizontal: 16, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#D9E2D5', backgroundColor: '#FFFDF8' },
   frame: { width: '100%', maxWidth: detailFrame.compact.maxWidth, alignSelf: 'center' },
   back: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48, alignSelf: 'flex-start', paddingHorizontal: 20 },
   backText: { fontFamily: fonts.medium, color: colors.ink, fontSize: 18 },

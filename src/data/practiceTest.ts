@@ -1,9 +1,8 @@
-import { isContinuousWorksheet, memoryPracticeId, practiceCount, practiceOffset, type PracticeTrack } from './practiceSequence';
+import { memoryPracticeId, practiceCount, practiceOffset, type PracticeTrack } from './practiceSequence';
 import { worksheets } from './worksheetCatalog';
 
-export const practiceTestFirstQuestion = 2;
-export const practiceTestMinimum = (source: string) =>
-  isContinuousWorksheet(source) || ['13', '68', '82'].includes(source) ? 1 : practiceTestFirstQuestion;
+export const practiceTestFirstQuestion = 1;
+export const practiceTestMinimum = (_source: string) => 1;
 export const practiceTracks: readonly PracticeTrack[] = [
   ...worksheets.map(({ id, sourceNumber, activityId, title }) => ({
     id, source: sourceNumber, domain: activityId, title,

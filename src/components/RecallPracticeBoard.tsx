@@ -44,7 +44,10 @@ export function RecallChoiceBoard({ part, disabled, onCorrect }: { part: RecallC
   const artSize = part.art?.kind === 'scene' ? Math.min(size, (contentWidth - 48) / 1.45) : size;
   return <View style={styles.card}>
     {part.heading && <Text style={styles.heading}>{part.heading}</Text>}
-    {part.art && <RecallIllustration art={part.art} size={artSize} />}
+    {part.art && (part.secondArt ? <View style={styles.artPair}>
+      <View style={styles.artItem}><Text style={styles.artLabel}>①</Text><RecallIllustration art={part.art} size={Math.min(artSize, (contentWidth - 56) / 2)} /></View>
+      <View style={styles.artItem}><Text style={styles.artLabel}>②</Text><RecallIllustration art={part.secondArt} size={Math.min(artSize, (contentWidth - 56) / 2)} /></View>
+    </View> : <RecallIllustration art={part.art} size={artSize} />)}
     {part.story && <Text style={[styles.story, koreanWordWrap]}>{part.story}</Text>}
     {part.initials && <View accessibilityLabel="가수 이름의 글자 힌트" style={styles.initials}>
       {part.initials.split(' ').map((letter, index) => <Text key={index} style={styles.letter}>{letter}</Text>)}
@@ -173,6 +176,9 @@ export function RecallYutBoard({ part, disabled, onCorrect }: { part: YutRound; 
 
 const sheet = StyleSheet.create({
   card: { gap: 16, padding: 15, borderRadius: 20, borderWidth: 1, borderColor: '#E0D6BF', backgroundColor: '#FFF9EA' },
+  artPair: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  artItem: { flex: 1, alignItems: 'center', gap: 4 },
+  artLabel: { color: colors.ink, fontFamily: fonts.bold, fontSize: 19 },
   heading: { color: colors.ink, fontFamily: fonts.bold, fontSize: 24, lineHeight: 34, textAlign: 'center' },
   story: { maxWidth: 740, alignSelf: 'center', color: colors.ink, fontFamily: fonts.medium, fontSize: 23, lineHeight: 35 },
   initials: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 },

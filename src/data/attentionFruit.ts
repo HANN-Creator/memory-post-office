@@ -7,6 +7,13 @@ export const attentionFruitLabels = {
   avocado: '아보카도',
   pomegranate: '석류',
   apple: '사과',
+  pear: '배',
+  peach: '복숭아',
+  kiwi: '키위',
+  pineapple: '파인애플',
+  lemon: '레몬',
+  orange: '오렌지',
+  cherry: '체리',
 } as const;
 
 export type AttentionFruit = keyof typeof attentionFruitLabels;

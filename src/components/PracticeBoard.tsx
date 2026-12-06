@@ -6,7 +6,7 @@ import { fonts } from '../theme';
 import { attentionFruitLabels } from '../data/attentionFruit';
 import { drawingFeedback } from '../data/practiceDrawing';
 import { worksheetFor } from '../data/worksheetCatalog';
-import { scramble, type LanguageGroup, type Line, type Match, type Pick, type Point, type PracticePart, type Sudoku, type Tile } from '../data/practiceRounds';
+import { scramble, type GostopBreakdown, type LanguageGroup, type Line, type Match, type Pick, type Point, type PracticePart, type Sudoku, type Tile } from '../data/practiceRounds';
 import { playSound } from '../features/sound/sounds';
 import { AttentionFruitIcon } from './Attention39FruitCount';
 import { AdditionWorksheet } from './AdditionWorksheet';
@@ -26,6 +26,7 @@ import { Spatial27TreeShadow } from './Spatial27TreeShadow';
 import { Spatial32ClockReading } from './Spatial32ClockReading';
 import { Spatial33DotTracing } from './Spatial33DotTracing';
 import { NumberWorksheetPractice } from './NumberWorksheetPractice';
+import { NumericAnswerChoices } from './NumericAnswerChoices';
 import { ColorWheelPractice } from './PracticePictureBoards';
 import { RecallChoiceBoard, RecallYutBoard } from './RecallPracticeBoard';
 import { RecallGlyph, RecallIllustration } from './RecallIllustrations';
@@ -150,8 +151,8 @@ function PipePiece({ symbol }: { symbol: string }) {
     <Path d={paths[symbol]} fill="none" stroke="#57A094" strokeWidth={10} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>;
 }
-function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, fruitSize = 55 }: {
-  tile: Tile; showText?: boolean; showHandColor?: boolean; handSize?: number; fruitSize?: number;
+function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, fruitSize = 55, cropBorder = false }: {
+  tile: Tile; showText?: boolean; showHandColor?: boolean; handSize?: number; fruitSize?: number; cropBorder?: boolean;
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   if(tile.symbol==='piece'||tile.symbol==='cavity') return <Blocks tile={tile}/>;
@@ -182,10 +183,10 @@ function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, f
   const art = tile.illustration;
   return <View style={styles.tokens}>
     {art?.kind === 'hand' && <View aria-hidden><RpsHandImage hand={art.hand} size={handSize} tintColor={showHandColor ? tile.color : undefined} /></View>}
-    {art?.kind === 'atlas' && <WorksheetAtlasPiece atlas={worksheetAtlases[art.source]} index={art.index} label={showText ? tile.text : '제시 그림'} size={handSize} />}
+    {art?.kind === 'atlas' && <WorksheetAtlasPiece atlas={worksheetAtlases[art.source]} index={art.index} label={showText ? tile.text : '제시 그림'} size={handSize} cropBorder={cropBorder} />}
     {art?.kind === 'garden-picture' && <GardenPicture index={art.index} size={handSize} />}
     {art?.kind === 'recall-object' && <RecallIllustration art={{ kind: 'object', item: art.item, variant: 1 }} size={handSize} />}
-    {art?.kind === 'custom-glyph' && <RecallGlyph glyph={art.glyph} size={handSize} />}
+    {art?.kind === 'custom-glyph' && <RecallGlyph glyph={art.glyph} size={handSize} cropBorder={cropBorder} />}
     {art?.kind === 'food-plate' && <FoodPlate art={art.art} size={handSize} />}
     {art?.kind === 'sign' && <WorksheetNoSign kind={art.index} size={handSize} />}
     {art?.kind === 'juice' && <Svg width={handSize} height={handSize} viewBox="0 0 80 80" accessible={false}>
@@ -207,8 +208,8 @@ function isFoodTile(tile: Tile) {
   return tile.illustration?.kind === 'food-plate' || tile.illustration?.kind === 'atlas' && tile.illustration.source === '42';
 }
 
-function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel, hint, paired }: {
-  tile: Tile; selected?: boolean; correct?: boolean; wrong?: boolean; disabled?: boolean; onPress: () => void; hiddenLabel?: boolean; hint?: string; paired?: boolean;
+function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel, hint, paired, cropBorder }: {
+  tile: Tile; selected?: boolean; correct?: boolean; wrong?: boolean; disabled?: boolean; onPress: () => void; hiddenLabel?: boolean; hint?: string; paired?: boolean; cropBorder?: boolean;
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   const { tablet: largeScreen } = useActivityLayout();
@@ -217,7 +218,7 @@ function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel
   return <Pressable accessibilityRole="button" accessibilityLabel={hint ?? tile.text}
     accessibilityState={{ selected: !!selected, disabled }} disabled={disabled} onPress={onPress}
     style={({pressed})=>[styles.action,paired && styles.pairedChoice,food && styles.foodChoice,selected && styles.selected,correct && styles.correct,wrong && styles.badChoice,pressed && styles.pressed]}>
-    <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} handSize={food ? 115 : pictureChoice ? largeScreen ? 102 : 80 : 64}
+    <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} cropBorder={cropBorder} handSize={food ? 115 : pictureChoice ? largeScreen ? 102 : 80 : 64}
       fruitSize={pictureChoice ? largeScreen ? 85 : 68 : undefined} />
   </Pressable>;
 }
@@ -251,6 +252,43 @@ function HwatuPracticeGroup({ title, cards }: { title: string; cards: readonly n
             </View>)}
         </View>)}
     </View>
+  </View>;
+}
+
+function GostopBreakdownBoard({ part, disabled, onCorrect }: { part: GostopBreakdown; disabled?: boolean; onCorrect: () => void }) {
+  const styles = useResponsiveTextStyles(sheet, tablet);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [wrong, setWrong] = useState<number | null>(null);
+  return <View style={styles.stack}>
+    {part.groups.map((group, index) => <View key={group.label} style={styles.panel}>
+      <HwatuPracticeGroup title={`${group.label} ${group.cards.length}장`} cards={group.cards} />
+      <Text style={styles.label}>{group.label}의 점수는 몇 점일까요?</Text>
+      <NumericAnswerChoices answer={group.points} seed={group.cards.length + index * 17}
+        selected={answers[index]} disabled={disabled || Number(answers[index]) === group.points}
+        onChoose={value => {
+          setAnswers(previous => ({ ...previous, [index]: value }));
+          setWrong(Number(value) === group.points ? null : index);
+          if (Number(value) === group.points && part.groups.every((item, step) =>
+            step === index || Number(answers[step]) === item.points)) onCorrect();
+        }} />
+      {wrong === index && <Text accessibilityLiveRegion="polite" style={styles.wrong}>오답이에요. 패의 수를 다시 세어보세요.</Text>}
+    </View>)}
+  </View>;
+}
+
+function ArithmeticChoiceBoard({ part, disabled, onCorrect }: { part: Extract<PracticePart, { kind: 'fruit-equations' }>; disabled?: boolean; onCorrect: () => void }) {
+  const styles = useResponsiveTextStyles(sheet, tablet);
+  const [selected, setSelected] = useState('');
+  const equation = part.equations[0];
+  const correct = Number(selected) === equation.answer;
+  return <View style={styles.panel}>
+    <Text style={styles.label}>{equation.text} = ?</Text>
+    <NumericAnswerChoices answer={equation.answer} selected={selected} disabled={disabled || correct}
+      onChoose={value => {
+        setSelected(value);
+        if (Number(value) === equation.answer) onCorrect();
+      }} />
+    {!!selected && <Result status={correct ? 'correct' : 'wrong'} />}
   </View>;
 }
 
@@ -331,7 +369,7 @@ function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorre
       {difference && <Text style={styles.label}>보기 그림</Text>}
       <View style={styles.tiles}>
         {part.display.map((tile,i)=><View key={i} style={[styles.displayTile, tile.count !== undefined && styles.countTile]}>
-          <Tokens tile={tile} showText={!difference && !coloring && !memory && tile.text!=='제시 그림' && tile.text!=='제시 국기'}
+          <Tokens tile={tile} cropBorder={memory} showText={!difference && !coloring && !memory && tile.text!=='제시 그림' && tile.text!=='제시 국기'}
             showHandColor={referenceHand} handSize={actionScene ? fitActivityBoard(cardWidth ?? contentWidth, largeScreen ? 300 : 240, 44) : 122} />
           {tile.count!==undefined && !tile.text.endsWith('점') && <Text style={styles.label}>{tile.count}</Text>}
         </View>)}
@@ -345,7 +383,7 @@ function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorre
         <View style={styles.options}>{part.display?.map((tile,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={`${i+1}번째 칸`}
           onPress={()=>choose(i)} style={[styles.paintCell,marked.includes(i) && {backgroundColor:tile.color},wrongIndex===i && styles.badCell]}>
           </Pressable>)}</View>
-      </> : <View accessibilityLabel={pairedChoices ? '정답 보기' : undefined} style={styles.options}>{part.options.map((tile,i)=><Choice key={i} tile={tile} paired={pairedChoices} hiddenLabel={difference||memory||!fishChoices&&!!tile.shape||!!tile.symbol&&/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(tile.symbol)}
+      </> : <View accessibilityLabel={pairedChoices ? '정답 보기' : undefined} style={styles.options}>{part.options.map((tile,i)=><Choice key={i} tile={tile} paired={pairedChoices} cropBorder={memory} hiddenLabel={difference||memory||!fishChoices&&!!tile.shape||!!tile.symbol&&/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(tile.symbol)}
         hint={memory ? `${i+1}번 그림` : undefined} selected={answerIndex === i || marked.includes(i)}
         correct={marked.includes(i) || (done && answerIndex === i)} wrong={(status === 'wrong' && answerIndex === i) || wrongIndex === i}
         disabled={disabled || done || marked.includes(i)}
@@ -413,6 +451,31 @@ function WrittenAnswer({ part, disabled, onCorrect, fruitCard = false, initialSo
   </View>;
 }
 
+function InitialSoundWritingBoard({ part, disabled, onCorrect }: { part: Pick; disabled?: boolean; onCorrect: () => void }) {
+  const styles = useResponsiveTextStyles(sheet, tablet);
+  const { contentWidth } = useActivityLayout();
+  const [drawn, setDrawn] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const width = fitActivityBoard(contentWidth, 430, 20);
+  return <View style={styles.stack}>
+    {!!part.display?.length && <View style={styles.panel}><View style={styles.tiles}>{part.display.map((tile, index) =>
+      <Tokens key={index} tile={tile} showText={false} handSize={180} />)}</View></View>}
+    {!!part.caption && <Text style={[styles.caption, styles.initialSoundCaption]}>{part.caption}</Text>}
+    <Text style={styles.label}>손가락으로 낱말을 써 보세요.</Text>
+    <WorksheetDrawingBoard width={width} height={190} guide={null} accessibilityLabel="낱말을 손으로 쓰는 칸"
+      disabled={disabled || finished} onChanged={setDrawn} />
+    {drawn && !revealed && <Choice tile={{ text: '정답 확인하기' }} disabled={disabled} onPress={() => setRevealed(true)} />}
+    {revealed && <View style={styles.panel}>
+      <Text style={styles.label}>정답: {part.answer}</Text>
+      <Choice tile={{ text: finished ? '잘했어요!' : '맞게 썼어요' }} disabled={disabled || finished} onPress={() => {
+        setFinished(true);
+        onCorrect();
+      }} />
+    </View>}
+  </View>;
+}
+
 function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect: () => void; seed: number; disabled?: boolean }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   const right=scramble(part.pairs.map((_,i)=>i),seed);
@@ -439,6 +502,7 @@ function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect:
 
 function SudokuBoard({ part, onCorrect, disabled, level }: { part: Sudoku; onCorrect: () => void; disabled?: boolean; level: PracticeLevel }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
+  const size = Math.sqrt(part.result.length);
   const showBoxes = part.boxes !== false;
   const [filled,setFilled]=useState<number[]>([]);
   const [selected,setSelected]=useState<number|null>(part.blanks[0]);
@@ -459,15 +523,11 @@ function SudokuBoard({ part, onCorrect, disabled, level }: { part: Sudoku; onCor
     <Text style={styles.label}>{filled.length} / {part.blanks.length}칸 완성</Text>
     <View style={styles.sudoku}>{part.result.map((value,i)=>{
       const empty=isEmpty(i);
-      return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${Math.floor(i/4)+1}줄 ${i%4+1}칸 ${empty ? '빈칸' : part.symbols[value].text}`}
-        disabled={!empty || disabled} onPress={()=>{setSelected(i);setStatus(null);}} style={[styles.square,showBoxes&&i%4===1&&styles.dividerRight,showBoxes&&Math.floor(i/4)===1&&styles.dividerBottom,filled.includes(i) && styles.correct,selected===i&&styles.selected,selected===i && status==='wrong' && styles.badChoice]}>
+      return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${Math.floor(i/size)+1}줄 ${i%size+1}칸 ${empty ? '빈칸' : part.symbols[value].text}`}
+        disabled={!empty || disabled} onPress={()=>{setSelected(i);setStatus(null);}} style={[styles.square,{width:`${100/size}%`},showBoxes&&i%size===1&&styles.dividerRight,showBoxes&&Math.floor(i/size)===1&&styles.dividerBottom,filled.includes(i) && styles.correct,selected===i&&styles.selected,selected===i && status==='wrong' && styles.badChoice]}>
         <Tokens tile={empty?{text:'빈칸',symbol:'□'}:part.symbols[value]} showText={false} handSize={42}/>
       </Pressable>;
     })}</View>
-    {selected !== null && level < 3 && <View style={styles.sudokuHelp}>
-      <Text style={styles.targetLabel}>가로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => Math.floor(selected / 4) * 4 + i))}</Text>
-      {level === 1 && <Text style={styles.targetLabel}>세로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => selected % 4 + i * 4))}</Text>}
-    </View>}
     <View style={styles.options}>{part.symbols.map((item,i)=><Choice key={i} tile={item} disabled={disabled || selected === null} onPress={()=>put(i)} />)}</View>
     <Result status={status}/>
   </View>;
@@ -612,10 +672,12 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
   if (part.kind === 'scene-differences') return <AttentionSceneDifferences variant={part.variant} detailIndices={part.detailIndices} disabled={disabled} onResponseChange={handleResponse} />;
   if (part.kind === 'clock-reading') return <Spatial32ClockReading clocks={part.clocks} disabled={disabled} onResponseChange={handleResponse} />;
   if (part.kind === 'number-worksheet') return <NumberWorksheetPractice round={part} seed={seed} disabled={disabled} onCorrect={onPass} />;
+  if (part.kind === 'gostop-breakdown') return <GostopBreakdownBoard part={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind === 'color-wheel') return <ColorWheelPractice part={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind === 'yut-board') return <RecallYutBoard part={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind === 'recall-choice') return <RecallChoiceBoard part={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind==='fruit-equations') {
+    if (part.equations.length === 1) return <ArithmeticChoiceBoard part={part} disabled={disabled} onCorrect={onPass} />;
     return part.variant === '24'
       ? <Attention24Matching round={part} disabled={disabled} onResponseChange={handleResponse} />
       : <AttentionAppleMatching round={part} variant={part.variant} disabled={disabled} onResponseChange={handleResponse} />;
@@ -624,7 +686,7 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
     onResponseChange={answer => { if (answer) onPass(); }} />;
   if (part.kind==='number-color-grid') return <Attention49ColorGrid grids={part.grids} disabled={disabled}
     onResponseChange={answer => { if (answer) onPass(); }} />;
-  if (part.kind==='color-word-grid') return <Attention74ColorWords rows={part.rows} disabled={disabled}
+  if (part.kind==='color-word-grid') return <Attention74ColorWords rows={part.rows} targets={part.targets} disabled={disabled}
     onResponseChange={answer => { if (answer) onPass(); }} />;
   if (part.kind==='weather-table') return <WeatherPracticeBoard round={part} disabled={disabled}
     onCorrect={onPass} onQuestionChange={onQuestionChange} />;
@@ -645,6 +707,7 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
   }
   if (part.kind === 'ingredient-match') return <Language82Matching round={part.round} disabled={disabled} onResponseChange={handleNativeResponse} />;
   if (part.kind === 'word-choices') return <WordChoiceBoard round={part} disabled={disabled} cardWidth={cardWidth} onResponseChange={handleNativeResponse} />;
+  if (part.kind === 'pick' && source === '92') return <InitialSoundWritingBoard part={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind==='pick' && source && writingSources.has(source)) return <WrittenAnswer part={part} disabled={disabled} onCorrect={onPass}
     fruitCard={source === '7'} initialSound={source === '92'} cardWidth={cardWidth} inputLabel={inputLabel} />;
   if (part.kind==='addition') return <AdditionWorksheet problems={part.problems} disabled={disabled} lockCompleted

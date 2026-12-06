@@ -24,9 +24,8 @@ export function useActivityHistory(enabled = true) {
     if (!ownerId || !enabled) return serverAttempts;
     const visible = [...serverAttempts];
     const checkpoints = new Set(serverAttempts.map(item => `${item.exerciseId}:${item.answer}`));
-    function add(id: string, completed: number, createdAt: string) {
-      if (completed < 1 || !Number.isFinite(Date.parse(createdAt))) return;
-      const answer = `practice:${completed}`;
+    function add(id: string, answer: string, createdAt: string) {
+      if (!Number.isFinite(Date.parse(createdAt))) return;
       const key = `${id}:${answer}`;
       if (checkpoints.has(key)) return;
       const title = worksheetFor(id)?.title ?? (id === memoryPracticeId ? '그림 기억하기' : null);
@@ -34,9 +33,12 @@ export function useActivityHistory(enabled = true) {
       checkpoints.add(key);
       visible.push({ id: key, exerciseId: id, answer, createdAt, title, correct: true, scored: false, feedback: '' });
     }
-    for (const upload of progress.uploads) add(upload.id, upload.completed, upload.createdAt);
+    for (const upload of progress.uploads) add(upload.id,
+      upload.question === undefined ? `practice:${upload.completed}` : `question:${upload.question}`, upload.createdAt);
     for (const record of Object.values(progress.records)) {
-      add(record.id, Math.min(record.completed, practiceLimit(record.id)), `${record.lastDay}T12:00:00`);
+      if (record.completed > 0) add(record.id, `practice:${Math.min(record.completed, practiceLimit(record.id))}`,
+        `${record.lastDay}T12:00:00`);
+      for (const number of record.solved ?? []) add(record.id, `question:${number}`, `${record.lastDay}T12:00:00`);
     }
     return visible.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   }, [enabled, ownerId, progress, serverAttempts]);

@@ -49,7 +49,7 @@ const worksheet = (prompt: string, cards: NumberCard[], details?: Omit<NumberWor
 function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const bulbs = source === '30';
   const original = index < 0;
-  const step = bulbs ? [10, 15, 25][level - 1] : level;
+  const step = level === 1 ? 1 : level === 2 ? index % 2 === 0 ? 5 : 10 : index % 2 === 0 ? 50 : 100;
   const object = bulbs ? '전구' : '호박';
   const prompt = `${object}의 수가 ${step}씩 커져요. 빈칸의 숫자를 골라보세요.`;
   const rows = bulbs ? [3, 4, 3] : [5, 5, 5];
@@ -79,10 +79,9 @@ function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffl
 
 function betweenWorksheet(source: '52' | '71', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const originals = source === '52' ? [16, 24, 28, 33, 47, 60, 66, 72] : [88, 94, 98, 103, 107, 120, 126, 132];
-  const start = (source === '52' ? 10 + (index * 13 + 7) % 50 : 82 + (index * 13 + 7) % 99) + (level - 1) * 35;
   const gap = [1, 2, 5][level - 1];
-  const candidates = Array.from({ length: 40 }, (_, i) => start + i);
-  const numbers = index < 0 ? originals : shuffle(candidates, seed).slice(0, 8).sort((a, b) => a - b);
+  const start = level === 1 ? 2 + (index * 13 + 7) % 50 : 1 + (index * 7 + 3) % (91 - 8 * gap);
+  const numbers = index < 0 ? originals : Array.from({ length: 8 }, (_, i) => start + (i + 1) * gap);
   return worksheet(missingPrompt, numbers.map(answer => ({
     tokens: gap === 1 ? [String(answer - 1), '와', String(answer + 1), '사이의 수는', null]
       : [String(answer - gap), '→', null, '→', String(answer + gap)],
@@ -108,13 +107,24 @@ function shapeWorksheet(index: number, seed: number, shuffle: Scramble, level: P
   const pool = Array.from({ length: 9 }, (_, i) => i + 1);
   const cards = original ? originalShapeExpressions.map(([a, op, b, c]) => coloredEquation(a, op, b, c))
     : Array.from({ length: 6 }, (_, row) => {
-      const [a, b, c] = shuffle(level === 1 ? pool.slice(0, 6) : level === 2 ? pool : pool.slice(3), seed + row * 127);
-      const subtract = (row + index) % 4 < level;
-      return subtract ? coloredEquation(Math.max(a, b), '−', Math.min(a, b), c) : coloredEquation(a, '+', b, c);
+      const colors = shuffle(pool, seed + row * 127).slice(0, level + 1);
+      const values = colors.map((color, position) => 1 + (color + index + row + position * 3) % (level === 1 ? 8 : level === 2 ? 9 : 7));
+      const operators = values.slice(1).map((_, position) => (index + row + position) % 3 === 0 ? '−' : '+');
+      let answer = values.reduce((total, value, position) => position === 0 ? value :
+        total + (operators[position - 1] === '−' ? -value : value), 0);
+      if (answer < 1) {
+        operators.fill('+');
+        answer = values.reduce((total, value, position) => position === 0 ? value :
+          total + (operators[position - 1] === '−' ? -value : value), 0);
+      }
+      const tokens: NumberCard['tokens'] = [colors[0] - 1];
+      colors.slice(1).forEach((color, position) => tokens.push(operators[position], color - 1));
+      tokens.push('=', null);
+      return { tokens, answer, prompt: calculationPrompt };
     });
   const [a, b, c] = shuffle(pool, seed + 333);
   const example = original ? coloredEquation(5, '−', 2, 2) : coloredEquation(Math.max(a, b), '−', Math.min(a, b), c);
-  return worksheet(calculationPrompt, cards, { legend: shapeKey, illustration: 'shape', example });
+  return worksheet(calculationPrompt, cards, { legend: shapeKey, illustration: 'shape', example: original ? example : undefined });
 }
 
 const originalDots = ['5374', '7653', '3564', '4631', '1362', '3547', '5137', '1437', '2137'];
@@ -171,6 +181,7 @@ const words = [
   '동네서점', '택시기사', '동네찻집', '놀이동산', '산책공원', '동물병원', '종이상자', '색종이별', '별빛하늘', '달맞이꽃',
   '시계바늘', '빗방울길', '책상서랍', '책갈피끈', '저금통장', '고무장갑', '기차역길', '버스기사', '의자방석', '솜이불보',
 ].filter(word => word.length === 4);
+export const sequenceWordBank = words;
 
 const originalAddition = [[10, 30, 20], [20, 30, 40], [50, 20, 30], [10, 40, 20]] as const;
 // The last printed equation omits +20. The worksheet's code table
@@ -180,8 +191,9 @@ const originalSubtraction = [[97, 7, 10], [82, 2, 20], [93, 3, 20], [78, 8, 20]]
 function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const subtraction = source === '81';
   const original = index < 0;
-  const base = (subtraction ? 50 : 10) + (original ? 0 : (Math.floor(index / 20) % 4) * 10 + (level - 1) * 23);
-  const codes = Array.from({ length: 4 }, (_, i) => base + 10 * i);
+  const cap = level === 1 ? 40 : level === 2 ? 50 : 60;
+  const base = original ? subtraction ? 50 : 10 : 5 + (index * 7 + (subtraction ? 11 : 0)) % (cap - 14);
+  const codes = Array.from({ length: 4 }, (_, i) => base + (original ? 10 : 3) * i);
   if (subtraction) codes.reverse();
   const originalWord = subtraction ? '초코파이' : '채소가게';
   const bank = words.filter(word => word !== originalWord);

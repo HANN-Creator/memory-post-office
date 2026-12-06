@@ -7,8 +7,6 @@ import type { PracticeDestination } from '../data/practiceSequence';
 
 export type HomeStackParamList = {
   HomeOverview: undefined;
-  DanceAlong: undefined;
-  DanceComplete: undefined;
 };
 
 export type ActivityStackParamList = {

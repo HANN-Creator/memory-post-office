@@ -50,7 +50,8 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeOverview'>)
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
   const completed = history && !history.error
-    ? Math.min(dailyGoal, history.attempts.filter(item => Date.parse(item.createdAt) >= dayStart.getTime()).length)
+    ? Math.min(dailyGoal, new Set(history.attempts.filter(item => Date.parse(item.createdAt) >= dayStart.getTime())
+      .map(item => item.exerciseId)).size)
     : null;
   const stackGreeting = width < 370 || fontScale > 1.25;
   const stackCards = width < 335 || fontScale > 1.25;
@@ -165,15 +166,6 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeOverview'>)
             </View>
           </View>
         </View>
-
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('DanceAlong')}
-          style={({ pressed }) => [styles.danceShortcut, pressed && styles.pressed]}>
-          <View style={styles.danceIcon} aria-hidden>
-            <AppIcon name="play" size={tablet ? 27 : 23} color="#884929" />
-          </View>
-          <Text style={styles.danceText}>율동 따라하기</Text>
-          <View aria-hidden><AppIcon name="chevron" size={18} color="#4F5A4F" /></View>
-        </Pressable>
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>

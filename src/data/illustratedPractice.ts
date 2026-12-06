@@ -1,4 +1,5 @@
 import type { PracticeLevel } from './practiceSequence';
+import { proverbSentences } from './wordChoiceRounds';
 
 export type BoardPoint = { x: number; y: number };
 export type WallMaze = { cells: string[]; start: BoardPoint; goal: BoardPoint };
@@ -41,9 +42,10 @@ export function dotPractice(seed: number, shuffle: Scramble, level: PracticeLeve
     y: 77 + Math.floor(index / 4) * 148,
   }));
   return Array.from({ length: 3 }, (_, panel) => {
+    const targetLength = level === 1 ? 7 : level === 2 ? 8 : 10;
     const order = shuffle(points, seed + panel * 197);
     const extend = (line: BoardPoint[]): BoardPoint[] | undefined => {
-      if (line.length === 7) return line;
+      if (line.length === targetLength) return line;
       const start = line.at(-1)!;
       const candidates = shuffle(order, seed + panel * 197 + line.length * 17);
       if (level !== 2) {
@@ -134,16 +136,11 @@ export function shapeDifferencePractice(seed: number, shuffle: Scramble, level: 
   });
 }
 
-const sentences = [
-  '가는 말이 고와야 오는 말이 곱다.', '소 잃고 외양간 고친다.', '낮말은 새가 듣고 밤말은 쥐가 듣는다.',
-  '티끌 모아 태산.', '돌다리도 두들겨 보고 건너라.', '원숭이도 나무에서 떨어진다.',
-  '아니 땐 굴뚝에 연기 나랴.', '윗물이 맑아야 아랫물이 맑다.', '세 살 버릇 여든까지 간다.',
-  '시작이 반이다.', '백지장도 맞들면 낫다.', '가는 날이 장날이다.',
-] as const;
+const sentences = proverbSentences.filter(sentence => [...sentence.replace(/[ .]/g, '')].length <= 16);
 
 export function wordMazePractice(number: number, seed: number, shuffle: Scramble, level: PracticeLevel = 1): WordMaze {
   const byLength = [...sentences].sort((a, b) => a.replace(/[ .]/g, '').length - b.replace(/[ .]/g, '').length);
-  const bank = byLength.slice((level - 1) * 4, level * 4);
+  const bank = byLength;
   const sentence = bank[(number - 1) % bank.length];
   const letters = [...sentence.replace(/[ .]/g, '')];
   const rows = [0, 1, 2, 3];

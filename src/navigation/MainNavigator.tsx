@@ -25,7 +25,7 @@ function MainTabBar({ state, navigation }: BottomTabBarProps) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const focusedRoute = state.routes[state.index];
   const focusedScreen = getFocusedRouteNameFromRoute(focusedRoute);
-  if (focusedScreen === 'ActivityComplete' || focusedScreen === 'DanceComplete') return null;
+  if (focusedScreen === 'ActivityComplete') return null;
 
   return (
     <View accessibilityRole="tablist" style={[styles.bar, rail ? [styles.railBar, { paddingTop: Math.max(24, insets.top + 16), paddingBottom: Math.max(24, insets.bottom + 16) }] : { paddingBottom: Math.max(20, insets.bottom) }]}>

@@ -27,9 +27,9 @@ const definitions: readonly WorksheetDefinition[] = [
   { sourceNumber: '7', order: 7, activityId: 'language', title: '과일 이름 · 한글 단어', instruction: '그림 이름을 보고 빈칸에 알맞은 글자를 적어보세요.', mode: 'write' },
   { sourceNumber: '8', order: 8, activityId: 'spatial', title: '그림 스도쿠', instruction: '빈칸에 들어갈 그림을 보기에서 골라보세요. 가로줄, 세로줄, 작은 네모 안에 같은 그림이 겹치면 안 돼요.', mode: 'draw' },
   { sourceNumber: '12', order: 12, activityId: 'reminiscence', title: '기상예보 회상', instruction: '날씨 표를 보고 질문에 알맞은 날짜를 보기에서 골라보세요.', mode: 'write' },
-  { sourceNumber: '13', order: 13, activityId: 'language', title: '끝말잇기 · 김치', instruction: '마지막 글자로 시작하는 낱말을 보기에서 골라 이어보세요.', mode: 'write' },
+  { sourceNumber: '13', order: 13, activityId: 'language', title: '끝말잇기', instruction: '마지막 글자로 시작하는 낱말을 보기에서 골라 이어보세요.', mode: 'write' },
   { sourceNumber: '14', order: 14, activityId: 'language', title: '낱말 맞추기', instruction: '그림을 보고 글자판에서 두 글자를 골라 이름을 만들어 보세요.', mode: 'write' },
-  { sourceNumber: '15', order: 15, activityId: 'spatial', title: '개미 악단 · 그림자 맞추기', instruction: '개미와 알맞은 그림자 사이에 손가락으로 직선을 그어보세요.', mode: 'draw' },
+  { sourceNumber: '15', order: 15, activityId: 'spatial', title: '그림자 맞추기', instruction: '그림과 알맞은 그림자를 찾아 이어보세요.', mode: 'draw' },
   { sourceNumber: '17', order: 17, activityId: 'attention', title: '덧셈 · 수리 인지', instruction: '그림과 숫자를 보고 보기에서 답을 골라보세요.', mode: 'number' },
   { sourceNumber: '18', order: 18, activityId: 'spatial', title: '미로찾기', instruction: '네 미로를 출발점부터 도착점까지 벽을 피하며 손가락으로 그려보세요.', mode: 'draw' },
   { sourceNumber: '20', order: 20, activityId: 'language', title: '연상 퀴즈 · 주방 도구', instruction: '질문과 답을 보고 알맞은 물건 이름을 보기에서 골라보세요.', mode: 'write' },
@@ -43,12 +43,12 @@ const definitions: readonly WorksheetDefinition[] = [
   { sourceNumber: '33', order: 33, activityId: 'spatial', title: '선 따라 그리기', instruction: '위 예시를 보고 아래 점판에 같은 모양을 그려보세요.', mode: 'draw' },
   { sourceNumber: '34', order: 34, activityId: 'reminiscence', title: '유명 트로트 가수', instruction: '글자와 노래 제목을 보고 가수 이름을 골라보세요.', mode: 'write' },
   { sourceNumber: '35', order: 35, activityId: 'language', title: '음식 · 한글 단어', instruction: foodWordInstruction, mode: 'write' },
-  { sourceNumber: '39', order: 39, activityId: 'attention', title: '과일 개수 세기', instruction: '과일을 하나씩 세고 보기에서 개수를 골라보세요.', mode: 'number' },
+  { sourceNumber: '39', order: 39, activityId: 'attention', title: '개수 세기', instruction: '그림을 하나씩 세고 보기에서 개수를 골라보세요.', mode: 'number' },
   { sourceNumber: '42', order: 42, activityId: 'sequence', title: '다른 재료 음식 찾기', instruction: '음식과 이름을 선으로 잇고, 주재료가 다른 음식을 보기에서 골라보세요.', mode: 'draw' },
   { sourceNumber: '43', order: 43, activityId: 'reminiscence', title: '문학 작품 맞추기', instruction: '그림과 짧은 글을 보고 알맞은 답을 골라보세요.', mode: 'write' },
   { sourceNumber: '44', order: 44, activityId: 'spatial', title: '다른 물고기 찾기', instruction: '줄마다 다른 방향으로 헤엄치는 물고기를 보기에서 골라보세요.', mode: 'draw' },
   { sourceNumber: '45', order: 45, activityId: 'attention', title: '합이 같은 덧셈식 연결하기', instruction: '같은 수를 가진 것끼리 선을 이어주세요.', mode: 'draw' },
-  { sourceNumber: '46', order: 46, activityId: 'language', title: '미로찾기 · 문장 만들기', instruction: '이어진 딸기를 눌러 문장을 만들고 분홍색으로 칠해보세요.', mode: 'draw' },
+  { sourceNumber: '46', order: 46, activityId: 'language', title: '속담 만들기', instruction: '이어진 글자들을 차례로 눌러 속담을 만들어보세요.', mode: 'draw' },
   { sourceNumber: '48', order: 48, activityId: 'sequence', title: '도형 계산', instruction: '색깔에 맞는 숫자를 찾아 계산 결과를 보기에서 골라보세요.', mode: 'number' },
   { sourceNumber: '49', order: 49, activityId: 'attention', title: '숫자를 색으로! 색깔 매칭', instruction: '위 숫자별 색깔을 보고 같은 번호 칸을 알맞게 칠해 보세요.', mode: 'draw' },
   { sourceNumber: '50', order: 50, activityId: 'attention', title: '뺄셈 - 선긋기', instruction: '같은 수를 가진 것끼리 선을 이어주세요.', mode: 'draw' },
@@ -76,7 +76,7 @@ const definitions: readonly WorksheetDefinition[] = [
   { sourceNumber: '85', order: 85, activityId: 'reminiscence', title: '회상하기 · 마을', instruction: '두 장소 이름에 공통으로 들어갈 말을 골라보세요.', mode: 'write' },
   { sourceNumber: '87', order: 87, activityId: 'spatial', title: '파이프 라인 · 게임', instruction: '빈칸에 들어갈 파이프 조각을 보기에서 골라보세요.', mode: 'draw' },
   { sourceNumber: '88', order: 88, activityId: 'attention', title: '틀린 그림 찾기 · 도서관', instruction: '두 그림을 비교하고 다른 곳 5개를 찾아 주세요.', mode: 'draw' },
-  { sourceNumber: '89', order: 89, activityId: 'spatial', title: '테트리스 · 빈자리에 맞는 블록', instruction: '하얀 빈자리에 모양이 맞는 조각을 보기에서 골라보세요.', mode: 'draw' },
+  { sourceNumber: '89', order: 89, activityId: 'spatial', title: '테트리스', instruction: '빈자리에 모양이 맞는 조각을 보기에서 골라보세요.', mode: 'draw' },
   { sourceNumber: '90', order: 90, activityId: 'language', title: '행동 · 한글 단어', instruction: actionInstruction, mode: 'write' },
   { sourceNumber: '92', order: 92, activityId: 'language', title: '첫소리 보고 낱말 쓰기', instruction: initialSoundInstruction, mode: 'write' },
   { sourceNumber: '93', order: 93, activityId: 'reminiscence', title: '윷놀이', instruction: '윷 이름을 고른 뒤 흰 말과 검은 말을 옮겨보세요.', mode: 'draw' },
@@ -90,7 +90,17 @@ function worksheetId(activityId: ActivityId, sourceNumber: string) {
   return `worksheet-${activityId}-${sourceNumber.replace('-', '-part-')}`;
 }
 
-export const worksheets: readonly Worksheet[] = definitions.map(definition => ({
+const retiredSources = new Set([
+  'sequence:42', 'sequence:62',
+  'spatial:27', 'spatial:44', 'spatial:51', 'spatial:75', 'spatial:76', 'spatial:80', 'spatial:97', 'spatial:98',
+  'language:7', 'language:14', 'language:20', 'language:26', 'language:35', 'language:57', 'language:60',
+  'language:68', 'language:82', 'language:90',
+  'attention:24', 'attention:45', 'attention:50', 'attention:88', 'attention:95', 'attention:100',
+  'reminiscence:85',
+]);
+
+export const worksheets: readonly Worksheet[] = definitions.filter(definition =>
+  !retiredSources.has(`${definition.activityId}:${definition.sourceNumber}`)).map(definition => ({
   ...definition,
   id: worksheetId(definition.activityId, definition.sourceNumber),
 }));

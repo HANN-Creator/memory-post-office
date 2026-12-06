@@ -23,6 +23,16 @@ const singlePiCards = [
 ]; // Two ordinary pi per month from January through November.
 
 export function gostopPracticeGroups(index: number) {
+  if (index >= 70) {
+    const brights = [0, 8, 28, 44];
+    const bright = brights.filter((_, position) => position !== index % brights.length);
+    const pi = singlePiCards.filter((_, position) => position !== index % singlePiCards.length);
+    return [
+      { label: '광 패', cards: bright, points: 3 },
+      { label: '고도리', cards: godoriCards, points: 5 },
+      { label: '피 패', cards: pi, points: 12 },
+    ];
+  }
   const bright = brightSets[Math.floor(index / 26)];
   const birds = index % 2 === 0 ? godoriCards : [];
   const pi = singlePiCards.slice(0, 10 + Math.floor(index % 26 / 2));

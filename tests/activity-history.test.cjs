@@ -52,9 +52,13 @@ test('saved original results and additional checkpoints resume independently', (
     attempt('gostop-score-worksheet-6', '20', { correct: false, scored: true }),
     attempt('worksheet-attention-17', 'practice:100', { correct: true, scored: false }),
   ]);
-  assert.deepEqual(history.worksheetProgress.get('worksheet-attention-5'), { practiceDone: 5, originalDone: true });
+  assert.deepEqual(history.worksheetProgress.get('worksheet-attention-5'), {
+    practiceDone: 5, originalDone: true, solved: [1, 2, 3, 4, 5, 6],
+  });
   assert.equal(history.worksheetProgress.has('worksheet-attention-6'), false);
-  assert.deepEqual(history.worksheetProgress.get('worksheet-attention-17'), { practiceDone: 99 });
+  assert.deepEqual(history.worksheetProgress.get('worksheet-attention-17'), {
+    practiceDone: 99, solved: Array.from({ length: 100 }, (_, index) => index + 1),
+  });
 });
 
 test('the calendar spans the entire month, with blanks outside it', () => {

@@ -14,6 +14,7 @@ const guidance: Record<PracticePart['kind'], string> = {
   addition: '한쪽 그림의 개수를 먼저 세고 다른 쪽 개수만큼 더 세어보세요.',
   'fruit-equations': '계산식을 하나씩 풀고, 같은 숫자가 적힌 칸과 이어보세요.',
   'fruit-count': '지금 세는 과일과 같은 그림만 골라, 왼쪽부터 하나씩 짚어 세어보세요.',
+  'gostop-breakdown': '광 패, 고도리, 피 패를 각각 세어 점수를 골라보세요.',
   'recall-choice': '사진이나 글에서 떠오르는 단서를 하나 찾고, 보기와 하나씩 비교해 보세요.',
   'weather-table': '질문에 나온 날씨 그림을 찾아, 그림 바로 위에 있는 날짜를 읽어보세요.',
   'yut-board': '표시가 있는 윷을 세고, 현재 말이 놓인 칸의 바로 다음 칸부터 세어보세요.',

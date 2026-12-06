@@ -78,7 +78,6 @@ function CardTokens({ round, card, index, solved, disabled, onFocus }: {
           ? <Pressable accessibilityRole="button" accessibilityLabel={`${index + 1}번째 빈칸 고르기`}
             disabled={disabled} onPress={onFocus} style={styles.blank}>{contents}</Pressable>
           : <View style={[styles.blank, solved && styles.filled]}>{contents}</View>}
-        {round.decodedWord && <Text style={styles.letter}>{round.decodedWord.letters[index]}</Text>}
       </View>;
       const colorKey = typeof token === 'number' ? round.legend?.[token] : undefined;
       if (colorKey) return <View key={position} accessible accessibilityLabel={colorKey.label}
@@ -132,7 +131,7 @@ function BulbCodes({ round, disabled, onCorrect }: Props) {
 
   return <View style={styles.stack}>
     <Legend legend={round.legend!} />
-    <Text style={styles.progress}>이번 회차 · {row} / {round.cards.length}줄 맞혔어요</Text>
+    {round.cards.length > 1 && <Text style={styles.progress}>{row} / {round.cards.length}줄 맞혔어요</Text>}
     {round.cards.map((card, i) => {
       const active = row === i && !done;
       return <View key={i} ref={view => { rowRefs.current[i] = view; }} collapsable={false}
@@ -173,7 +172,7 @@ function CalculationAndNumberCards({ round, seed, disabled, onCorrect }: Props) 
   const filled = solved.length === round.cards.length;
   const word = round.decodedWord;
   const completed = filled && (!word || wordChoice === word.answer);
-  const wordPrompt = '표의 수 순서대로 놓인 글자를 읽고 알맞은 낱말을 골라보세요.';
+  const wordPrompt = '아래 빈칸에 들어갈 알맞은 단어는 무엇일까요?';
   useQuestionDetail(filled && word ? wordPrompt : round.cards[focus].prompt, focus);
 
   function showCard(index: number) {
@@ -227,7 +226,7 @@ function CalculationAndNumberCards({ round, seed, disabled, onCorrect }: Props) 
         {round.example.tokens.map(token => token === null ? round.example!.answer : typeof token === 'number' ? token + 1 : token).join(' ')}
       </Text>}
     </View>}
-    <Text style={styles.progress}>이번 회차 · {solved.length + (word && completed ? 1 : 0)} / {round.cards.length + (word ? 1 : 0)}개 맞혔어요</Text>
+    {(round.cards.length > 1 || word) && <Text style={styles.progress}>{solved.length + (word && completed ? 1 : 0)} / {round.cards.length + (word ? 1 : 0)}개 맞혔어요</Text>}
     {round.trail ? <>
       <Trail trail={round.trail} solved={solved} focus={focus} wrong={!!wrong} disabled={disabled} onFocus={showCard} />
       {!filled && <View style={styles.card}>{choices(focus)}</View>}
@@ -288,7 +287,6 @@ const sheet = StyleSheet.create({
   value: { fontFamily: fonts.bold, fontSize: 25, lineHeight: 34, color: colors.ink },
   code: { fontSize: 22, lineHeight: 32 },
   joiner: { fontFamily: fonts.medium, fontSize: 18, lineHeight: 27, color: colors.ink },
-  letter: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, color: '#345F51', backgroundColor: '#E2F1EA', borderRadius: 8, paddingHorizontal: 9 },
   prompt: { fontFamily: fonts.bold, fontSize: 19, lineHeight: 29, color: colors.ink },
   feedback: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 27 },
   retry: { fontFamily: fonts.bold, fontSize: 18, lineHeight: 27, color: '#A53C32' },

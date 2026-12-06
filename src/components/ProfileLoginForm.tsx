@@ -6,7 +6,7 @@ import { ServiceNotice } from './ServiceNotice';
 import { authErrorMessage, authService } from '../services/auth';
 import { fonts } from '../theme';
 
-type Props = { onClose: () => void; onSignup: () => void; onRecovery: () => void };
+type Props = { onClose: () => void; onSignup?: () => void; onRecovery?: () => void };
 
 export function ProfileLoginForm({ onClose, onSignup, onRecovery }: Props) {
   const identifierRef = useRef<TextInput>(null);
@@ -42,7 +42,7 @@ export function ProfileLoginForm({ onClose, onSignup, onRecovery }: Props) {
   }
 
   return <View style={styles.form}>
-    <FormField ref={identifierRef} label="이메일 주소 또는 아이디" value={identifier}
+    <FormField ref={identifierRef} label="이메일 주소 또는 아이디" value={identifier} autoCapitalize="none" autoCorrect={false}
       onChangeText={value => { setIdentifier(value); setErrors(current => ({ ...current, identifier: undefined })); setNotice(''); }}
       error={errors.identifier} autoComplete="username" textContentType="username" returnKeyType="next"
       submitBehavior="submit" onSubmitEditing={() => passwordRef.current?.focus()} />
@@ -52,12 +52,12 @@ export function ProfileLoginForm({ onClose, onSignup, onRecovery }: Props) {
     <PrimaryButton title="로그인" busy={busy} onPress={submit} />
     <ServiceNotice message={notice} />
     <View style={styles.links}>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onRecovery} style={styles.link}>
+      {onRecovery && <Pressable accessibilityRole="button" disabled={busy} onPress={onRecovery} style={styles.link}>
         <Text style={styles.linkText}>아이디·비밀번호 찾기</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={onSignup} style={styles.link}>
+      </Pressable>}
+      {onSignup && <Pressable accessibilityRole="button" disabled={busy} onPress={onSignup} style={styles.link}>
         <Text style={styles.linkText}>회원가입</Text>
-      </Pressable>
+      </Pressable>}
       <Pressable accessibilityRole="button" disabled={busy} onPress={() => { Keyboard.dismiss(); onClose(); }} style={styles.link}>
         <Text style={styles.closeText}>닫기</Text>
       </Pressable>

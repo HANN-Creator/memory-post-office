@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { DetailLayout } from '../components/DetailLayout';
 import { PracticeQuestion } from '../components/PracticeQuestion';
@@ -44,6 +44,7 @@ function PracticeSession({ track, initial, checkpoint, review, navigation }: {
   const [number] = useState(initial);
   const [step, setStep] = useState(0);
   const [correct, setCorrect] = useState(false);
+  const finishing = useRef(false);
   const limit = practiceLimit(track.id);
   const offset = practiceOffset(track.id);
   const ended = number > limit;
@@ -61,16 +62,19 @@ function PracticeSession({ track, initial, checkpoint, review, navigation }: {
     setStep(value => value + 1);
   }
 
-  useAfterRoundFeedback(!ended && correct && (finalPart || track.source === '79'), () => {
-    if (!finalPart) {
-      nextPart();
-      return;
-    }
+  function finishRound() {
+    if (finishing.current || !navigation.isFocused()) return;
+    finishing.current = true;
     navigation.replace('ActivityComplete', {
       activityId: track.domain, activityTitle: track.title, count: 0, correct: 0, unscored: true,
       round: { kind: 'practice', id: track.id, number, checkpoint, review },
       summary: roundCompletionMessage(number + offset),
     });
+  }
+
+  useAfterRoundFeedback(!ended && correct && (finalPart || track.source === '79'), () => {
+    if (finalPart) finishRound();
+    else nextPart();
   });
 
   if (ended) return <DetailLayout title={track.title} badge={badge} onBack={navigation.goBack}>
@@ -84,6 +88,9 @@ function PracticeSession({ track, initial, checkpoint, review, navigation }: {
     onBack={navigation.goBack} onCorrect={onCorrect}>
     {correct && !finalPart && track.source !== '79' && <View style={styles.actions}>
       <PrimaryButton title={nextPracticePartLabel(track.source, track.domain)} onPress={nextPart} />
+    </View>}
+    {correct && finalPart && <View style={styles.actions}>
+      <PrimaryButton title="완료 화면 보기" onPress={finishRound} />
     </View>}
   </PracticeQuestion>;
 }

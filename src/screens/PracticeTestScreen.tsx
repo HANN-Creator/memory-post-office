@@ -123,7 +123,7 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
       <Text style={styles.help}>테스트 중 · 활동 기록에 저장되지 않아요.</Text>
       <View style={styles.row}>
         <TestButton title="이전 문항" disabled={displayedNumber <= practiceTestMinimum(track.source)} onPress={() => onChange(displayedNumber - 1)} />
-        <TestButton title="다음 문항" disabled={displayedNumber >= practiceCount} onPress={() => onChange(displayedNumber + 1)} />
+        <TestButton title="다음 문항" disabled={displayedNumber >= practiceCount || (correct && finalPart)} onPress={() => onChange(displayedNumber + 1)} />
         <TestButton title="다시 풀기" onPress={onReset} />
         <TestButton title="활동 고르기" onPress={onBack} />
       </View>
@@ -132,6 +132,7 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
     <View style={styles.section}>
       {correct && !finalPart && track.source !== '79' &&
         <PrimaryButton title={nextPracticePartLabel(track.source, track.domain)} onPress={nextPart} />}
+      {correct && finalPart && <PrimaryButton title="완료 화면 보기" onPress={() => setComplete(true)} />}
     </View>
   </PracticeQuestion>;
 }

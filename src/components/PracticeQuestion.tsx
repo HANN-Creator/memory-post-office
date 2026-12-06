@@ -32,19 +32,16 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, o
   const level = worksheetLevel(track.source, displayedNumber);
   const visibleLevel = questionLevel(track.source, displayedNumber);
   const pageKey = number * 1024 + step * 64;
-  const [focusedQuestion, setFocusedQuestion] = useState<{ key: string; text: string } | null>(null);
   const [detail, setDetail] = useState<{ key: string; text: string; page: number } | null>(null);
   const updateDetail = useCallback((text: string, page = 0) => {
     setDetail(previous => text ? { key: partKey, text, page } : previous?.key === partKey ? null : previous);
   }, [partKey]);
-  const updateFocus = useCallback((text: string) => setFocusedQuestion({ key: partKey, text }), [partKey]);
   const currentDetail = detail?.key === partKey ? detail : null;
-  const currentFocus = focusedQuestion?.key === partKey ? focusedQuestion.text : '';
   const domain = activities.find(item => item.id === track.domain)?.domain;
   const fraction = questionProgress(displayedNumber);
   const prompt = part.kind === 'spatial-original' ? worksheetFor(track.id)?.instruction ?? '' : part.prompt;
   let audio = prompt;
-  if (part.kind === 'weather-table') audio = currentFocus || part.questions[0].prompt;
+  if (part.kind === 'weather-table') audio = part.questions[0].prompt;
   if (part.kind === 'recall-choice') audio = part.spokenPrompt ?? prompt;
   if (part.kind === 'yut-board') audio = '윷 네 개를 보고 알맞은 이름을 골라보세요.';
   if (part.kind === 'pick' && part.clues) {
@@ -80,7 +77,7 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, o
       </Pressable>)}
     </View>}
     <QuestionDetailContext.Provider value={updateDetail}>
-      <PracticeBoard key={partKey} part={part} source={track.source} seed={number} level={level} disabled={disabled} onQuestionChange={updateFocus} onCorrect={onCorrect} />
+      <PracticeBoard key={partKey} part={part} source={track.source} seed={number} level={level} disabled={disabled} onCorrect={onCorrect} />
     </QuestionDetailContext.Provider>
     {children}
   </DetailLayout>;

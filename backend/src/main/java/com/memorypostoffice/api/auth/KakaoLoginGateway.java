@@ -80,9 +80,17 @@ class KakaoLoginGateway {
         }
     }
 
-    void sendFamilyMessage(String token, String receiver, String message, String url) {
-        var template = Map.of("object_type", "text", "text", message, "button_title", "뇌춘시대 열기",
-            "link", Map.of("web_url", url, "mobile_web_url", url));
+    static Map<String, ?> familyMessageTemplate(String message, String url, FamilyShareImages.Reference image) {
+        var link = Map.of("web_url", url, "mobile_web_url", url);
+        if (image == null) return Map.of("object_type", "text", "text", message, "button_title", "뇌춘시대 열기", "link", link);
+        return Map.of("object_type", "feed", "content", Map.of(
+            "title", "뇌춘시대 활동 기록", "description", message, "image_url", image.url(),
+            "image_width", image.width(), "image_height", image.height(), "link", link),
+            "buttons", List.of(Map.of("title", "뇌춘시대 열기", "link", link)));
+    }
+
+    void sendFamilyMessage(String token, String receiver, String message, String url, FamilyShareImages.Reference image) {
+        var template = familyMessageTemplate(message, url, image);
         var response = request(post("https://kapi.kakao.com/v1/api/talk/friends/message/default/send", token,
             "receiver_uuids=" + encode(json.writeValueAsString(List.of(receiver)))
                 + "&template_object=" + encode(json.writeValueAsString(template))), false, true);

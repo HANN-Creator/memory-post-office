@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { Platform, useWindowDimensions, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,6 +11,7 @@ export const detailFrame = {
   compact: { maxWidth: 760, paddingHorizontal: 24 },
   tablet: { maxWidth: 1160, paddingHorizontal: 32 },
 };
+export const ActivityBoardWidth = createContext<number | undefined>(undefined);
 
 export function useAppLayout(withTabs = false) {
   const { width, height, fontScale } = useWindowDimensions();
@@ -31,10 +32,13 @@ export function useAppLayout(withTabs = false) {
 
 export function useActivityLayout() {
   const layout = useAppLayout(true);
+  const boardWidth = useContext(ActivityBoardWidth);
   const frame = layout.tablet ? detailFrame.tablet : detailFrame.compact;
+  const contentWidth = Math.max(1, Math.min(layout.width, frame.maxWidth) - frame.paddingHorizontal * 2);
   return {
     ...layout,
-    contentWidth: Math.max(1, Math.min(layout.width, frame.maxWidth) - frame.paddingHorizontal * 2),
+    tablet: layout.tablet && (boardWidth === undefined || boardWidth >= 640),
+    contentWidth: Math.min(contentWidth, boardWidth ?? contentWidth),
     drawingHeight: layout.width > layout.height ? Math.max(320, layout.height - (layout.rail ? 155 : 205)) : Infinity,
   };
 }

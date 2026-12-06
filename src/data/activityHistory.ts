@@ -3,7 +3,7 @@ import { exercises, lessonFor } from './exercises';
 import { flowerShadowExerciseId } from './flowerShadow';
 import { gostopScoreExerciseId } from './gostopScore';
 import { rpsColoringExerciseId } from './rpsColoring';
-import { memoryPracticeId, practiceCount, practiceLimit, practiceOffset, type WorksheetProgress } from './practiceSequence';
+import { memoryPracticeId, practiceCount, practiceLimit, practiceOffset, type ActivityShareQuestion, type WorksheetProgress } from './practiceSequence';
 import { worksheetFor, worksheets } from './worksheetCatalog';
 import type { Attempt } from '../services/data';
 
@@ -57,6 +57,17 @@ export function activityRecordDetail(
     return (includeReflection && answer.trim()) || '이야기를 나눴어요.';
   }
   return correct ? '활동을 마쳤어요.' : '활동에 참여했어요.';
+}
+
+export function activityRecordQuestion({ exerciseId, answer, correct }: Pick<Attempt, 'exerciseId' | 'answer' | 'correct'>): ActivityShareQuestion | undefined {
+  if (!correct) return undefined;
+  const worksheet = worksheetForExercise(exerciseId);
+  const source = exerciseId === memoryPracticeId ? 'memory' : worksheet?.sourceNumber;
+  if (!source) return undefined;
+  const progress = /^(question|practice):([1-9]\d?|100)$/.exec(answer);
+  if (!progress) return worksheet ? { source, number: 1 } : undefined;
+  const number = Number(progress[2]) + (progress[1] === 'practice' ? practiceOffset(exerciseId) : 0);
+  return { source, number: Math.min(practiceCount, number) };
 }
 
 export function latestActivityAttempts(attempts: readonly Attempt[]): Attempt[] {

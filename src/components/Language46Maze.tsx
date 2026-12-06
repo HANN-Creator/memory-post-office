@@ -38,10 +38,9 @@ const solution = [0, 1, 2, 6, 5, 8, 7, 11, 10, 12, 13] as const;
 const completeSentence = '보기 좋은 떡이 먹기도 좋다.';
 const originalPuzzle: WordMaze = { nodes: [...nodes], edges, solution, sentence: completeSentence };
 const boardBaseWidth = 360;
-const boardBaseHeight = 650;
-const berrySize = 66;
+const nodeSize = 66;
 
-function Strawberry({ colored }: { colored: boolean }) {
+function LetterCircle({ colored }: { colored: boolean }) {
   return <Svg width="100%" height="100%" viewBox="0 0 66 70" accessible={false}>
     <Circle cx={33} cy={35} r={29} fill={colored ? '#F5C6D7' : '#FFFDF7'} stroke={colored ? '#A62466' : '#6F7E72'} strokeWidth={2.5} />
   </Svg>;
@@ -58,6 +57,7 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
   const [feedback, setFeedback] = useState('');
   const boardWidth = fitActivityBoard(Math.min(availableWidth || contentWidth, contentWidth), tablet ? 650 : 460, 32);
   const scale = boardWidth / boardBaseWidth;
+  const boardBaseHeight = Math.max(...nodes.map(node => node.y)) + 60;
   const boardHeight = boardBaseHeight * scale;
   const finished = path.length === solution.length;
   useQuestionDetail('선으로 연결된 글자를 차례대로 눌러 속담을 만들어 보세요.');
@@ -84,11 +84,11 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
     if (index === previous) return;
     if (index === path[path.length - 2]) { undo(); return; }
     if (!edges.some(([a, b]) => (a === previous && b === index) || (b === previous && a === index))) {
-      setFeedback('선으로 연결된 딸기를 눌러주세요.');
+      setFeedback('선으로 연결된 글자를 눌러주세요.');
       return;
     }
     if (path.includes(index)) {
-      setFeedback('이미 지나온 딸기예요. 다른 글자를 골라보세요.');
+      setFeedback('이미 지나온 칸이에요. 다른 글자를 골라보세요.');
       return;
     }
     if (index !== solution[path.length]) {
@@ -121,10 +121,10 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
         accessibilityLabel={`${node.syllable} 글자${index === first ? ', 시작' : index === last ? ', 도착' : ''}`}
         accessibilityState={{ selected: path.includes(index), disabled: disabled || finished }}
         disabled={disabled || finished} onPress={() => choose(index)}
-        style={[styles.berry, { left: (node.x - berrySize / 2) * scale, top: (node.y - berrySize / 2) * scale,
-          width: berrySize * scale, height: (berrySize + 4) * scale }]}>
-        <Strawberry colored={path.includes(index)} />
-        <Text style={[styles.berryText, { top: 28 * scale, fontSize: Math.max(19, 24 * scale), lineHeight: 30 * scale }]}>{node.syllable}</Text>
+        style={[styles.letter, { left: (node.x - nodeSize / 2) * scale, top: (node.y - nodeSize / 2) * scale,
+          width: nodeSize * scale, height: (nodeSize + 4) * scale }]}>
+        <LetterCircle colored={path.includes(index)} />
+        <Text style={[styles.letterText, { fontSize: Math.max(19, 24 * scale), lineHeight: 30 * scale }]}>{node.syllable}</Text>
       </Pressable>)}
       <Text style={[styles.finishLabel, { left: Math.min(nodes[last].x - 22, 280) * scale, top: (nodes[last].y + 39) * scale }]}>도착 ↑</Text>
     </View>
@@ -148,8 +148,8 @@ const baseStyles = StyleSheet.create({
   instruction: { alignSelf: 'stretch', marginTop: 6, marginBottom: 14, fontFamily: fonts.regular, fontSize: 23, lineHeight: 35, color: colors.body, includeFontPadding: false },
   board: { position: 'relative', overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: '#E5E0D4', backgroundColor: '#FFFFFF' },
   connectionLines: { position: 'absolute', top: 0, left: 0 },
-  berry: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-  berryText: { position: 'absolute', width: '100%', textAlign: 'center', fontFamily: fonts.bold, color: '#262523', includeFontPadding: false },
+  letter: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  letterText: { position: 'absolute', width: '100%', textAlign: 'center', fontFamily: fonts.bold, color: '#262523', includeFontPadding: false },
   startLabel: { position: 'absolute', fontFamily: fonts.bold, fontSize: 14, color: '#A62466' },
   finishLabel: { position: 'absolute', fontFamily: fonts.bold, fontSize: 14, color: colors.ink, pointerEvents: 'none' },
   statusCard: { alignSelf: 'stretch', marginTop: 14, padding: 14, borderRadius: 15, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#EEE5CF' },

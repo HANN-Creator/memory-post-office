@@ -36,6 +36,7 @@ import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
 import { countryHintGlyphs, worksheetAtlases } from '../data/worksheetAtlases';
 import { WeatherPracticeBoard } from './WeatherPracticeBoard';
 import { FlowerShadowPracticeBoard } from './FlowerShadowPracticeBoard';
+import { GostopBoard } from './GostopBoard';
 import { ShapeConnectPracticeBoard } from './ShapeConnectPracticeBoard';
 import { RpsHandImage } from './RpsHandImage';
 import { WorksheetDrawingBoard } from './WorksheetDrawingBoard';
@@ -48,7 +49,7 @@ import { WorksheetPipePuzzle } from './WorksheetPipePuzzle';
 import { FoodPlate, GardenPicture } from './ExecutionWorksheetArt';
 
 type BoardProps = {
-  part: PracticePart; source?: string; onCorrect: () => void; onQuestionChange?: (question: string) => void;
+  part: PracticePart; source?: string; onCorrect: () => void;
   disabled?: boolean; seed: number; cardWidth?: number; inputLabel?: string; level?: PracticeLevel;
 };
 
@@ -361,7 +362,11 @@ function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorre
         })}
       </View>
     </View>}
-    {hwatu && part.display?.map(({ illustration, text }) => illustration?.kind === 'gostop'
+    {part.fullGostopBoard && <View style={[styles.panel, styles.fullGostopBoard]} accessible accessibilityRole="image"
+      accessibilityLabel="고스톱 판. 위에는 바닥 패와 뒤집힌 더미, 아래에는 영희가 모은 광 패 5장, 고도리 3장, 피 패 10장이 있어요.">
+      <GostopBoard width={fitActivityBoard(cardWidth ?? contentWidth, largeScreen ? 620 : 460, 26)} />
+    </View>}
+    {hwatu && !part.fullGostopBoard && part.display?.map(({ illustration, text }) => illustration?.kind === 'gostop'
       ? <HwatuPracticeGroup key={text} title={(part.hwatuHints === 3 || part.hwatuHints === 2 && text.startsWith('피 패'))
         ? text.split(' · ')[0] : text} cards={illustration.cards} /> : null)}
     {!hwatu && !targetFruit && part.display && !(memory && hidden) && <View style={[styles.panel, referenceHand && styles.handPanel]}>
@@ -653,7 +658,7 @@ function LanguageGroupCard({ part, index, onSolve, ...props }: Omit<BoardProps, 
   </View>;
 }
 
-export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disabled, seed, cardWidth, inputLabel, level = 1 }: BoardProps) {
+export function PracticeBoard({ part, source, onCorrect, disabled, seed, cardWidth, inputLabel, level = 1 }: BoardProps) {
   const [passed,setPassed]=useState(false);
   useEffect(()=>{if(passed) {void playSound('correct');onCorrect();}},[passed,onCorrect]);
   const onPass=()=>setPassed(true);
@@ -688,8 +693,7 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
     onResponseChange={answer => { if (answer) onPass(); }} />;
   if (part.kind==='color-word-grid') return <Attention74ColorWords rows={part.rows} targets={part.targets} disabled={disabled}
     onResponseChange={answer => { if (answer) onPass(); }} />;
-  if (part.kind==='weather-table') return <WeatherPracticeBoard round={part} disabled={disabled}
-    onCorrect={onPass} onQuestionChange={onQuestionChange} />;
+  if (part.kind==='weather-table') return <WeatherPracticeBoard round={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind==='flower-shadow') return <FlowerShadowPracticeBoard round={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind==='shape-connect') return <ShapeConnectPracticeBoard round={part} disabled={disabled} onCorrect={onPass} />;
   if (part.kind === 'literature') return <SourceWorksheetActivity worksheet={worksheetFor('worksheet-language-26')!}
@@ -730,6 +734,7 @@ const sheet=StyleSheet.create({
   writeInput:{minHeight:68,borderRadius:16,borderWidth:2,borderColor:'#B8CCB7',backgroundColor:'#FFFFFF',paddingHorizontal:18,fontFamily:fonts.bold,fontSize:25,color:'#273B31'},
   writeCorrect:{borderColor:'#4E8D5B',backgroundColor:'#EAF5E7'},
   panel:{backgroundColor:'#F4F7ED',borderColor:'#D7E0CE',borderWidth:1,borderRadius:19,padding:12,gap:8},
+  fullGostopBoard:{backgroundColor:'#FFFFFF',alignItems:'center',padding:0,overflow:'hidden'},
   clueCard: { paddingHorizontal: 16, paddingVertical: 13 },
   clueQuestion: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 31, color: '#25442C' },
   clueReply: { fontFamily: fonts.regular, fontSize: 20, lineHeight: 31, color: '#273B31' },

@@ -2,6 +2,7 @@ import type { ActivityId } from './activities';
 
 export const practiceCount = 100;
 export const memoryPracticeId = 'daily-memory';
+export type ActivityShareQuestion = { source: string; number: number };
 export const roundFeedbackDelayMs = 1400;
 export type PracticeLevel = 1 | 2 | 3;
 

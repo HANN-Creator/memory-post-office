@@ -136,31 +136,39 @@ export function shapeDifferencePractice(seed: number, shuffle: Scramble, level: 
   });
 }
 
-const sentences = proverbSentences.filter(sentence => [...sentence.replace(/[ .]/g, '')].length <= 16);
+const firstMazeProverb = '꿩 대신 닭.';
+const mazeSentences = [firstMazeProverb, ...proverbSentences.filter(sentence => sentence !== firstMazeProverb)];
+const fillerLetters = [...new Set('강하늘마음사람바다노래별꽃바람구름학교웃음감사건강친구')];
 
 export function wordMazePractice(number: number, seed: number, shuffle: Scramble, level: PracticeLevel = 1): WordMaze {
-  const byLength = [...sentences].sort((a, b) => a.replace(/[ .]/g, '').length - b.replace(/[ .]/g, '').length);
-  const bank = byLength;
-  const sentence = bank[(number - 1) % bank.length];
+  const sentence = mazeSentences[(number - 1) % mazeSentences.length];
   const letters = [...sentence.replace(/[ .]/g, '')];
-  const rows = [0, 1, 2, 3];
-  const variant = Math.floor((number - 1) / bank.length) % 8;
-  const ordered = rows.flatMap(row => rows.map(col => {
-    let x = row % 2 ? 3 - col : col;
-    let y = row;
-    if (variant >= 4) x = 3 - x;
-    for (let turn = 0; turn < variant % 4; turn++) [x, y] = [3 - y, x];
-    return y * 4 + x;
-  }));
-  const solution = ordered.slice(0, letters.length);
-  const filler = shuffle([...new Set('강하늘마음사람바다노래별꽃바람구름학교웃음감사건강친구')].filter(letter => !letters.includes(letter)), seed);
-  const nodes = rows.flatMap(row => rows.map(col => {
-    const index = row * 4 + col;
-    return { x: 43 + col * 91, y: 98 + row * 145, syllable: letters[solution.indexOf(index)] ?? filler[index] };
+  const columns = 4;
+  const rows = Math.max(4, Math.ceil((letters.length + level - 1) / columns));
+  const variant = (number - 1) % 8;
+  const vertical = variant % 2 === 1;
+  const sweepLength = vertical ? rows : columns;
+  const ordered = Array.from({ length: columns * rows }, (_, index) => {
+    const line = Math.floor(index / sweepLength);
+    const along = index % sweepLength;
+    const position = line % 2 ? sweepLength - 1 - along : along;
+    const column = vertical ? line : position;
+    const row = vertical ? position : line;
+    const x = variant & 2 ? columns - 1 - column : column;
+    const y = variant & 4 ? rows - 1 - row : row;
+    return y * columns + x;
+  });
+  const start = (seed >>> 0) % (1 + ordered.length - letters.length);
+  const solution = ordered.slice(start, start + letters.length);
+  const filler = shuffle(fillerLetters.filter(letter => !letters.includes(letter)), seed);
+  const nodes = ordered.map((_, index) => ({
+    x: 43 + (index % columns) * 91,
+    y: 98 + Math.floor(index / columns) * 112,
+    syllable: letters[solution.indexOf(index)] ?? filler[index % filler.length],
   }));
   const edges = nodes.flatMap((_, index): [number, number][] => [
-    ...(index % 4 < 3 ? [[index, index + 1] as [number, number]] : []),
-    ...(index < 12 ? [[index, index + 4] as [number, number]] : []),
+    ...(index % columns < columns - 1 ? [[index, index + 1] as [number, number]] : []),
+    ...(index + columns < nodes.length ? [[index, index + columns] as [number, number]] : []),
   ]);
   return { sentence, nodes, edges, solution };
 }

@@ -16,7 +16,7 @@ function load(file) {
   return module.exports;
 }
 
-const { activityHistory, activityRecordDetail, activityRecordTitle, calendarWeeks, localDateKey, shiftMonth } = load(resolve(__dirname, '../src/data/activityHistory.ts'));
+const { activityHistory, activityRecordDetail, activityRecordQuestion, activityRecordTitle, calendarWeeks, localDateKey, shiftMonth } = load(resolve(__dirname, '../src/data/activityHistory.ts'));
 
 test('record titles hide worksheet numbers from legacy API records', () => {
   assert.equal(activityRecordTitle({ exerciseId: 'worksheet-attention-5', title: '학습지 활동 · 5번' }), '가위바위보 색칠하기');
@@ -39,6 +39,16 @@ test('family sharing keeps progress summaries and omits written reflections', ()
     { exerciseId, answer, scored: false, correct: true }, { includeReflection: false });
   assert.equal(detail('worksheet-attention-17', 'practice:1'), '2번까지 완료했어요.');
   assert.equal(detail('reminiscence-town-v1', '개인 메모'), '이야기를 나눴어요.');
+});
+
+test('family photos resolve the actual worksheet and question number for current and legacy records', () => {
+  const question = (exerciseId, answer, correct = true) => activityRecordQuestion({ exerciseId, answer, correct });
+  assert.deepEqual(question('daily-memory', 'question:32'), { source: 'memory', number: 32 });
+  assert.deepEqual(question('daily-memory', 'practice:32'), { source: 'memory', number: 32 });
+  assert.deepEqual(question('worksheet-attention-17', 'practice:1'), { source: '17', number: 2 });
+  assert.deepEqual(question('gostop-score-worksheet-6', '21'), { source: '6', number: 1 });
+  assert.equal(question('daily-memory', 'question:32', false), undefined);
+  assert.equal(question('reminiscence-town-v1', '개인 메모'), undefined);
 });
 
 test('saved original results and additional checkpoints resume independently', () => {

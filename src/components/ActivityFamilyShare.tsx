@@ -1,25 +1,32 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import type { ActivityShareQuestion } from '../data/practiceSequence';
 import { useResponsiveTextStyles } from '../layout';
+import { captureActivityPicture, shareActivityPicture } from '../services/activityPicture';
 import { ApiError } from '../services/api';
 import { kakaoFamily, type FamilySettings } from '../services/kakaoFamily';
 import { colors, fonts } from '../theme';
 import { AppIcon } from './AppIcon';
+import { ActivityQuestionPicture } from './ActivityQuestionPicture';
 
-type Props = { activityTitle: string } & (
-  | { onSettings: () => void; record?: never }
-  | { record: { createdAt: string; detail: string }; onSettings?: never }
-);
+type Props = {
+  activityTitle: string;
+  question?: ActivityShareQuestion;
+  onSettings: () => void;
+  record?: { createdAt: string; detail: string };
+};
 
-export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props) {
+export function ActivityFamilyShare({ activityTitle, question, onSettings, record }: Props) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const title = activityTitle.trim().slice(0, 120).replace(/[\uD800-\uDBFF]$/, '') || '두뇌 활동';
   const shareTitle = record ? '뇌춘시대 활동 기록' : '뇌춘시대 활동 완료';
   const recordDate = record ? new Date(record.createdAt) : null;
   const date = recordDate && Number.isFinite(recordDate.getTime())
     ? recordDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
-  const message = record
+  const message = question
+    ? [`뇌춘시대에서 ‘${title}’ 활동의 ${question.number}번 문제를 풀었어요!`, date].filter(Boolean).join('\n')
+    : record
     ? [`뇌춘시대에서 ‘${title}’ 활동을 했어요.`, date, record.detail].filter(Boolean).join('\n')
     : `오늘 뇌춘시대에서 ‘${title}’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요.`;
   const [open, setOpen] = useState(false);
@@ -29,14 +36,39 @@ export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props
   const [sendResult, setSendResult] = useState<{ status: 'sent'; name: string } | { status: 'unknown' }>();
   const operation = useRef(false);
   const requestId = useRef<string | null>(null);
+  const pictureRef = useRef<View>(null);
+  const uploadedId = useRef<string | undefined>(undefined);
+  const [pictureSize, setPictureSize] = useState<{ width: number; height: number }>();
+  const [webPicture, setWebPicture] = useState<string>();
   const recipient = settings?.recipient;
   const canSend = !!recipient && !!settings?.canSend && !sendResult;
+
+  useEffect(() => {
+    const view = pictureRef.current;
+    if (Platform.OS !== 'web' || !open || !view || !pictureSize) return;
+    let cancelled = false;
+    void captureActivityPicture(view, pictureSize).then(jpeg => {
+      if (!cancelled) setWebPicture(jpeg);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [open, pictureSize]);
+
+  function layoutPicture(event: LayoutChangeEvent) {
+    const { width, height } = event.nativeEvent.layout;
+    if (width < 1 || height < 1) return;
+    setPictureSize(previous => previous?.height === height && previous.width === width ? previous : { width, height });
+  }
+
+  async function capturePicture() {
+    if (webPicture) return webPicture;
+    if (!pictureRef.current || !pictureSize) throw new Error('Question picture has not been laid out');
+    return captureActivityPicture(pictureRef.current, pictureSize);
+  }
 
   async function showPreview() {
     if (operation.current) return;
     setOpen(true);
     setNotice('');
-    if (record) return;
     operation.current = true;
     setBusy('load');
     setSettings(undefined);
@@ -55,15 +87,22 @@ export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props
     operation.current = true;
     setBusy('send');
     setNotice('');
+    let sendingMessage = false;
     try {
+      if (question && !uploadedId.current) {
+        uploadedId.current = (await kakaoFamily.uploadPicture(await capturePicture())).id;
+      }
       requestId.current ??= randomUUID();
-      await kakaoFamily.send(recipient.id, requestId.current, title);
+      sendingMessage = true;
+      await kakaoFamily.send(recipient.id, requestId.current, title,
+        question && uploadedId.current ? { imageId: uploadedId.current, questionNumber: question.number } : undefined);
       setSendResult({ status: 'sent', name: recipient.name });
     } catch (error) {
-      if (error instanceof ApiError && (error.status === 0 || error.code === 'KAKAO_FAMILY_SEND_UNKNOWN')) {
+      if (sendingMessage && error instanceof ApiError && (error.status === 0 || error.code === 'KAKAO_FAMILY_SEND_UNKNOWN')) {
         setSendResult({ status: 'unknown' });
       } else {
-        setNotice(error instanceof ApiError ? error.message : '소식을 보내지 못했어요. 다시 시도해 주세요.');
+        setNotice(error instanceof ApiError ? error.message : '활동 사진을 준비하지 못했어요. 다시 시도해 주세요.');
+        if (error instanceof ApiError && error.code === 'KAKAO_FAMILY_IMAGE_EXPIRED') uploadedId.current = undefined;
         if (error instanceof ApiError && ['KAKAO_FAMILY_CONSENT_REQUIRED', 'KAKAO_FAMILY_RECIPIENT_CHANGED', 'KAKAO_FAMILY_RECIPIENT_UNAVAILABLE'].includes(error.code)) {
           setSettings(current => current && { ...current, canSend: false });
         }
@@ -80,6 +119,11 @@ export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props
     setBusy('share');
     setNotice('');
     try {
+      if (question) {
+        const jpeg = webPicture ?? await capturePicture();
+        if (!await shareActivityPicture(jpeg, shareTitle, message)) await copyOnWeb(true);
+        return;
+      }
       if (Platform.OS !== 'web') {
         await Share.share({ title: shareTitle, message });
         return;
@@ -91,7 +135,8 @@ export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props
       await copyOnWeb();
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
-      if (Platform.OS === 'web') await copyOnWeb();
+      if (question) setNotice('활동 사진을 공유하지 못했어요. 다시 시도해 주세요.');
+      else if (Platform.OS === 'web') await copyOnWeb();
       else setNotice('위 문구를 복사해 카카오톡 대화창에 붙여넣어 보내세요.');
     } finally {
       setBusy(null);
@@ -99,12 +144,14 @@ export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props
     }
   }
 
-  async function copyOnWeb() {
+  async function copyOnWeb(withPicture = false) {
     try {
       await window.navigator.clipboard.writeText(message);
-      setNotice('문구를 복사했어요. 카카오톡에서 보낼 대화창을 열고 붙여넣어 주세요.');
+      setNotice(withPicture ? '사진을 내려받고 문구를 복사했어요. 카카오톡에 문구를 붙여넣고 사진을 첨부해 주세요.'
+        : '문구를 복사했어요. 카카오톡에서 보낼 대화창을 열고 붙여넣어 주세요.');
     } catch {
-      setNotice('위 문구를 복사해 카카오톡 대화창에 붙여넣어 보내세요.');
+      setNotice(withPicture ? '사진을 내려받았어요. 위 문구를 복사한 뒤 카카오톡에서 사진과 함께 보내세요.'
+        : '위 문구를 복사해 카카오톡 대화창에 붙여넣어 보내세요.');
     }
   }
 
@@ -140,15 +187,18 @@ export function ActivityFamilyShare({ activityTitle, onSettings, record }: Props
             </View>
             {!!status && <Text accessibilityLiveRegion="polite" style={styles.status}>{status}</Text>}
             {!!notice && <Text accessibilityLiveRegion="polite" style={styles.body}>{notice}</Text>}
-            {canSend && <Pressable accessibilityRole="button" accessibilityState={{ busy: busy === 'send' }} disabled={!!busy}
+            {canSend && <Pressable accessibilityRole="button" accessibilityState={{ busy: busy === 'send' }} disabled={!!busy || (!!question && !pictureSize)}
               onPress={() => void sendToRecipient()} style={({ pressed }) => [styles.button, styles.yellow, pressed && styles.pressed]}>
               <Text style={styles.buttonLabel}>{busy === 'send' ? '보내는 중이에요' : `${recipient.name} 님에게 보내기`}</Text>
             </Pressable>}
-            {(!sendResult || sendResult.status === 'sent') && busy !== 'load' && <Pressable accessibilityRole="button" disabled={!!busy}
+            {(!sendResult || sendResult.status === 'sent') && busy !== 'load' && <Pressable accessibilityRole="button" disabled={!!busy || (!!question && !pictureSize)}
               onPress={() => void shareManually()}
               style={({ pressed }) => [styles.button, canSend || sendResult ? styles.outline : styles.yellow, pressed && styles.pressed]}>
-              <Text style={styles.buttonLabel}>{Platform.OS === 'web' && !window.navigator.share ? '카카오톡에 보낼 문구 복사하기' : '받는 사람 직접 골라 공유하기'}</Text>
+              <Text style={styles.buttonLabel}>{Platform.OS === 'web' && !window.navigator.share
+                ? question ? '사진 내려받고 문구 복사하기' : '카카오톡에 보낼 문구 복사하기'
+                : '받는 사람 직접 골라 공유하기'}</Text>
             </Pressable>}
+            {open && question && <ActivityQuestionPicture title={title} question={question} pictureRef={pictureRef} onLayout={layoutPicture} />}
             {onSettings && !canSend && settings?.available && !sendResult && <Pressable accessibilityRole="button" disabled={!!busy} onPress={() => {
               close();
               onSettings();

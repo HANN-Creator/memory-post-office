@@ -45,7 +45,7 @@ export type Tile = {
   text: string; symbol?: string; color?: string; count?: number; shape?: number[][];
   illustration?: Illustration; pipeGap?: Point; pipeWorksheetPanel?: number;
 };
-export type Pick = { kind: 'pick' | 'memory' | 'difference' | 'colors'; prompt: string; caption?: string; display?: Tile[]; options: Tile[]; answer: string; alternatives?: readonly string[]; letterBank?: string[]; positions?: number[]; countingFruit?: AttentionFruit; clues?: readonly KitchenClue[]; syllables?: readonly string[]; correctDetail?: string; hwatuHints?: PracticeLevel };
+export type Pick = { kind: 'pick' | 'memory' | 'difference' | 'colors'; prompt: string; caption?: string; display?: Tile[]; options: Tile[]; answer: string; alternatives?: readonly string[]; letterBank?: string[]; positions?: number[]; countingFruit?: AttentionFruit; clues?: readonly KitchenClue[]; syllables?: readonly string[]; correctDetail?: string; hwatuHints?: PracticeLevel; fullGostopBoard?: boolean };
 export type Line = {
   kind: 'trace' | 'maze' | 'clock' | 'connect'; prompt: string; paths: Point[][]; targets?: Tile[][];
   hour?: number; minute?: number; dotGrid?: { columns: number; rows: number; showEnds?: boolean };
@@ -335,13 +335,10 @@ function initialSoundPart(position: number, level: PracticeLevel): Pick {
 function languageGroup(source: string, number: number): LanguageGroup {
   const level = practiceLevel(number);
   const seed = number * 181 + Number(source) * 1821;
-  // Pair different entries from the existing banks. The two passes through the
-  // 50 proverbs use different offsets so no pair of sayings is repeated.
-  const offset = source === '31' ? (number <= 50 ? 17 : 23) : 37;
-  const paired = (number - 1 + offset) % practiceCount + 1;
+  const paired = (number - 1 + 37) % practiceCount + 1;
   let questions: LanguageGroup['questions'];
   switch (source) {
-    case '31': questions = [proverbRound(number, level), proverbRound(paired, level)]; break;
+    case '31': questions = [proverbRound(number), proverbRound(paired)]; break;
     case '35': questions = [foodWordRound(number, level), foodWordRound(paired, level)]; break;
     case '60': questions = [syllableWordPart(number, seed, level), syllableWordPart(paired, seed + 17, level)]; break;
     case '90': questions = [actionPart(number, seed, level), actionPart(paired, seed + 17, level)]; break;
@@ -484,7 +481,7 @@ function vocabularyRounds(source: string, index: number, seed: number, level: Pr
   }
   if (source === '13') return wordChainParts(wordChains[index % wordChains.length], seed, level);
   if (source === '46') {
-    return [{ kind: 'word-maze', prompt: '이어진 딸기를 차례로 눌러 속담을 만들어 보세요.', puzzle: wordMazePractice(index + 1, seed, scramble, level) }];
+    return [{ kind: 'word-maze', prompt: '선으로 연결된 글자를 차례대로 눌러 속담을 만들어 보세요.', puzzle: wordMazePractice(index + 1, seed, scramble, level) }];
   }
   return undefined;
 }
@@ -855,12 +852,13 @@ export function practiceParts(source: string, number: number, displayedNumber = 
       illustration: { kind: 'gostop', cards: group.cards },
     }));
     const answer = groups.reduce((total, group) => total + group.points, 0);
-    return [{ ...numberPick('패의 점수를 모두 더하면 몇 점일까요?', answer, seed, display), hwatuHints: level,
+    return [{ ...numberPick(displayedNumber === 1 ? '영희가 모은 패는 모두 몇 점일까요?' : '패의 점수를 모두 더하면 몇 점일까요?', answer, seed, display), hwatuHints: level,
+      fullGostopBoard: displayedNumber === 1,
       caption: level > 1 ? '광 5장 15점, 광 4장 4점, 광 3장 3점(비광 포함 2점) · 고도리 5점 · 피 10장부터 1점씩' : undefined }];
   }
   if (source === '49') return [{
     kind: 'number-color-grid',
-    prompt: '색깔표와 예시를 보고 숫자에 맞는 색으로 여덟 개의 표를 칠해 보세요.',
+    prompt: '색깔표와 예시를 보고 아래 표의 숫자에 맞는 색을 칠해 보세요.',
     grids: numberColorGridRound(number, level),
   }];
   if (source === '64') return wheelPractice(index, seed, level);

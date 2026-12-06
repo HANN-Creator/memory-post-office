@@ -27,7 +27,6 @@ function decodedWordQuestion(displayedNumber: number): PracticePart {
 function oneFrom(parts: PracticePart[], position: number): PracticePart {
   const part = parts[position % parts.length];
   if (part.kind === 'language-group') return part.questions[position % part.questions.length];
-  if (part.kind === 'weather-table') return { ...part, questions: [part.questions[position % part.questions.length]] };
   if (part.kind === 'number-worksheet') {
     const card = position % part.cards.length;
     return {
@@ -58,7 +57,8 @@ function candidateQuestion(source: string, displayedNumber: number, variant: num
   if (source === 'memory') return practiceParts(source, variant, displayedNumber)[0];
   if (source === '63' && displayedNumber % 5 === 0) return decodedWordQuestion(displayedNumber);
   if (source === '13') return wordChainQuestion(displayedNumber);
-  if (source === '31') return proverbRound(variant, 1);
+  if (source === '31') return proverbRound(displayedNumber);
+  if (source === '46') return practiceParts(source, displayedNumber)[0];
   if (source === '30' && variant % 2 === 0) source = '62';
   if (source === '33') source = (['33', '75', '80'] as const)[(variant - 1) % 3];
   if (source === '17') source = (['17', '24', '45', '50'] as const)[(variant - 1) % 4];
@@ -67,7 +67,7 @@ function candidateQuestion(source: string, displayedNumber: number, variant: num
 
   // A group in the source material is split into visible, countable questions.
   const groupSize: Record<string, number> = {
-    '3': 3, '4': 5, '5': 3, '12': 3, '13': 5, '25': 3, '31': 2,
+    '3': 3, '4': 5, '5': 3, '13': 5, '25': 3,
     '34': 5, '59': 2, '79': 4, '89': 2, '87': 2,
   };
   const size = groupSize[source] ?? 1;
@@ -76,7 +76,7 @@ function candidateQuestion(source: string, displayedNumber: number, variant: num
   // The original worksheet can contain a whole group; later groups use the
   // generated bank. Each result still has its own progress number.
   const starter = group === 0 ? worksheetStarterParts(source) : undefined;
-  const generatedOnly = ['5', '6', '8', '15', '17', '18', '24', '25', '32', '33', '39', '45', '46', '48', '50', '78', '87'].includes(source);
+  const generatedOnly = ['5', '6', '8', '15', '17', '18', '24', '25', '32', '33', '39', '45', '48', '50', '78', '87'].includes(source);
   const parts = generatedOnly ? practiceParts(source, group + 1, displayedNumber)
     : starter ?? practiceParts(source, group, displayedNumber);
   const flattened = parts.flatMap(part => part.kind === 'language-group' ? [...part.questions] : [part]);
@@ -86,6 +86,9 @@ function candidateQuestion(source: string, displayedNumber: number, variant: num
 const questionBanks = new Map<string, { questions: PracticePart[]; keys: Set<string> }>();
 
 function distinctQuestionKey(source: string, part: PracticePart) {
+  if (source === '31' && part.kind === 'word-choices') return part.sentence;
+  if (source === '46' && part.kind === 'word-maze') return part.puzzle.sentence;
+  if (source === '12' && part.kind === 'weather-table') return JSON.stringify([part.month, part.forecast]);
   if (source === '87' && part.kind === 'pick') {
     const board = part.display?.find(tile => tile.symbol === 'pipe-board');
     if (board) return `${part.answer}/${board.pipeGap?.join(':')}/${JSON.stringify(board.shape)}`;
@@ -101,7 +104,7 @@ function distinctQuestionKey(source: string, part: PracticePart) {
   return JSON.stringify(part);
 }
 
-/** Maps each visible 1–100 number to one independently completed, distinct question. */
+/** Maps each visible number to a distinct activity. Weather keeps three questions on the same forecast. */
 export function singlePracticeQuestion(source: string, displayedNumber: number): PracticePart {
   if (!Number.isInteger(displayedNumber) || displayedNumber < 1 || displayedNumber > 100) throw new Error('Invalid question number');
   let bank = questionBanks.get(source);

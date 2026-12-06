@@ -6,24 +6,26 @@ import { useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
 import { Weather12Table } from './Weather12Table';
 import { NumericAnswerChoices } from './NumericAnswerChoices';
+import { useQuestionDetail } from './QuestionAudio';
 
-export function WeatherPracticeBoard({ round, disabled, onCorrect, onQuestionChange }: {
-  round: WeatherRound; disabled?: boolean; onCorrect: () => void; onQuestionChange?: (question: string) => void;
+export function WeatherPracticeBoard({ round, disabled, onCorrect }: {
+  round: WeatherRound; disabled?: boolean; onCorrect: () => void;
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const [step, setStep] = useState(0);
   const [mistake, setMistake] = useState('');
   const [lastAnswer, setLastAnswer] = useState('');
-  const done = step === round.questions.length;
+  const question = round.questions[step];
+  useQuestionDetail((question ?? round.questions.at(-1))?.prompt ?? '', Math.min(step, round.questions.length - 1));
 
   return <View style={styles.card}>
     <Weather12Table days={round.forecast} month={round.month} />
     <Text accessibilityLiveRegion="polite" style={styles.progress}>{step} / {round.questions.length}개 맞혔어요</Text>
-    {!done && <View style={styles.question}>
-      <Text style={styles.prompt}>{round.questions[step].prompt}</Text>
-      <NumericAnswerChoices answer={round.questions[step].answer} options={round.questions[step].options}
+    {question && <View style={styles.question}>
+      <Text style={styles.prompt}>{question.prompt}</Text>
+      <NumericAnswerChoices answer={question.answer} options={question.options}
         incorrect={mistake} disabled={disabled} onChoose={value => {
-          if (value !== round.questions[step].answer) {
+          if (value !== question.answer) {
             setMistake(value);
             return;
           }
@@ -31,14 +33,12 @@ export function WeatherPracticeBoard({ round, disabled, onCorrect, onQuestionCha
           setLastAnswer(value);
           setStep(step + 1);
           if (step + 1 === round.questions.length) onCorrect();
-          else {
-            void playSound('correct');
-            onQuestionChange?.(round.questions[step + 1].prompt);
-          }
+          else void playSound('correct');
         }} />
     </View>}
     {(mistake || lastAnswer) && <Text accessibilityLiveRegion="polite" style={[styles.feedback, !!mistake && styles.incorrect]}>
-      {mistake ? '오답이에요. 날씨 표를 다시 살펴보세요.' : `정답이에요! ${lastAnswer}`}
+      {mistake ? '오답이에요. 날씨 표를 다시 살펴보세요.'
+        : question ? `정답이에요! ${lastAnswer}` : '정답이에요! 이 날씨 표의 문제를 모두 풀었어요.'}
     </Text>}
   </View>;
 }

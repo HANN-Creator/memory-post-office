@@ -124,9 +124,11 @@ function PracticeSession({ track, initial, initialSaved, owner, navigation }: {
     if (correct && !await saveCurrent()) return;
     const finished = new Set(savedNumbers);
     if (correct) finished.add(displayed);
+    const lastQuestion = finished.has(displayed) ? displayed : Math.max(0, ...finished);
     navigation.replace('ActivityComplete', {
       activityId: track.domain, activityTitle: track.title, count: 0, correct: 0, unscored: true,
       saved: finished.size ? owner !== 'local' : undefined, summary: summaryFor(finished, correct ? displayed : 0),
+      shareQuestion: lastQuestion ? { source: track.source, number: lastQuestion } : undefined,
     });
   }
 
@@ -149,6 +151,7 @@ function PracticeSession({ track, initial, initialSaved, owner, navigation }: {
       <PrimaryButton title="오늘의 활동 마치기" onPress={() => navigation.replace('ActivityComplete', {
         activityId: track.domain, activityTitle: track.title, count: 0, correct: 0, unscored: true,
         saved: owner !== 'local', summary: roundCompletionMessage(100),
+        shareQuestion: { source: track.source, number: 100 },
       })} />
       <PrimaryButton title="처음부터 다시 풀기" onPress={() => navigation.replace('DailyPractice', { id: track.id, review: true, reviewRound: first })} />
     </View>

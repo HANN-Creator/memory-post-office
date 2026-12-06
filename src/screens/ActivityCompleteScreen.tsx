@@ -11,7 +11,7 @@ import { PrimaryButton } from '../components/PrimaryButton';
 import { ServiceNotice } from '../components/ServiceNotice';
 import { activities } from '../data/activities';
 import { displayName } from '../data/displayName';
-import { nextPracticeRound } from '../data/practiceSequence';
+import { nextPracticeRound, type ActivityShareQuestion } from '../data/practiceSequence';
 import { useResponsiveTextStyles } from '../layout';
 import type { ActivityStackScreenProps } from '../navigation/types';
 import { authErrorMessage } from '../services/auth';
@@ -22,7 +22,7 @@ import { syncPracticeHistory } from '../services/syncPracticeHistory';
 import { fonts } from '../theme';
 
 export function ActivityCompleteScreen({ navigation, route }: ActivityStackScreenProps<'ActivityComplete'>) {
-  const { activityId, count, correct, saved, activityTitle, summary, unscored, round } = route.params;
+  const { activityId, count, correct, saved, activityTitle, summary, unscored, round, shareQuestion } = route.params;
   const next = round && nextPracticeRound(round);
   const title = activityTitle ?? activities.find(item => item.id === activityId)?.title ?? '두뇌 활동';
   const owner = useSession()?.user.id ?? 'local';
@@ -63,7 +63,7 @@ export function ActivityCompleteScreen({ navigation, route }: ActivityStackScree
     void save();
   }, [save]);
 
-  return <ActivityCompletionPage title={title} summary={summary} saved={requiresSave ? recorded ? owner !== 'local' : undefined : saved}
+  return <ActivityCompletionPage title={title} summary={summary} shareQuestion={shareQuestion} saved={requiresSave ? recorded ? owner !== 'local' : undefined : saved}
     score={unscored ? undefined : { count, correct }}
     onPractice={next ? () => navigation.replace('DailyPractice', next) : undefined}
     saving={requiresSave && !recorded && !notice} practiceDisabled={requiresSave && !recorded}
@@ -76,10 +76,11 @@ export function ActivityCompleteScreen({ navigation, route }: ActivityStackScree
 }
 
 export function ActivityCompletionPage({
-  title, summary, score, saved, saving, notice, onRetry, onPractice, practiceDisabled, onHome, homeLabel = '홈으로 돌아가기', onFamilySettings,
+  title, summary, shareQuestion, score, saved, saving, notice, onRetry, onPractice, practiceDisabled, onHome, homeLabel = '홈으로 돌아가기', onFamilySettings,
 }: {
   title: string;
   summary?: string;
+  shareQuestion?: ActivityShareQuestion;
   score?: { count: number; correct: number };
   saved?: boolean;
   saving?: boolean;
@@ -131,7 +132,7 @@ export function ActivityCompletionPage({
         {!!notice && <ServiceNotice message={notice} />}
         {onRetry && <PrimaryButton title="활동 기록 다시 저장하기" onPress={onRetry} />}
         {onPractice && <PrimaryButton title="다음 문제 풀기" onPress={onPractice} disabled={practiceDisabled} style={styles.practiceButton} />}
-        {onFamilySettings && <ActivityFamilyShare activityTitle={title} onSettings={onFamilySettings} />}
+        {onFamilySettings && <ActivityFamilyShare activityTitle={title} question={shareQuestion} onSettings={onFamilySettings} />}
         <Pressable accessibilityRole="button" accessibilityLabel={homeLabel}
           onPress={onHome} style={({ pressed }) => [styles.button, styles.homeButton, pressed && styles.pressed]}>
           <Text style={styles.homeLabel}>{homeLabel}</Text>

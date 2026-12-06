@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/walk-routing/pedestrian").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/activities", "/api/v1/activities/exercises", "/api/v1/activities/exercises/picture-match-v1", "/api/v1/walk-courses", "/api/v1/membership/plans").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/kakao/callback").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/kakao-family/images/*.jpg").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/recovery", "/api/v1/auth/password/reset",
                     "/api/v1/auth/kakao/start", "/api/v1/auth/kakao/finish").permitAll()
                 .anyRequest().authenticated())

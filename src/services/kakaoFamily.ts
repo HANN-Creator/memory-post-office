@@ -26,6 +26,8 @@ export const kakaoFamily = {
   friends: () => familyApi<FamilyRecipient[]>(`${path}/friends`),
   select: (recipientId: string) => familyApi<FamilySettings>(`${path}/recipient`, { method: 'PUT', body: { recipientId } }),
   remove: () => familyApi<FamilySettings>(`${path}/recipient`, { method: 'DELETE' }),
-  send: (recipientId: string, requestId: string, activityTitle: string) =>
-    familyApi<void>(`${path}/messages`, { method: 'POST', body: { recipientId, requestId, activityTitle } }),
+  uploadPicture: (jpeg: string) =>
+    familyApi<{ id: string }>(`${path}/images`, { method: 'POST', body: { jpeg } }),
+  send: (recipientId: string, requestId: string, activityTitle: string, picture?: { imageId: string; questionNumber: number }) =>
+    familyApi<void>(`${path}/messages`, { method: 'POST', body: { recipientId, requestId, activityTitle, ...picture } }),
 };

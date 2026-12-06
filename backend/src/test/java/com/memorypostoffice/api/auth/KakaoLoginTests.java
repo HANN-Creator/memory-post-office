@@ -2,10 +2,14 @@ package com.memorypostoffice.api.auth;
 
 import java.net.URI;
 import java.net.http.*;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -177,8 +181,40 @@ class KakaoLoginTests {
         assertThat(call("POST", familyApi + "/messages", notification, senderToken).statusCode()).isEqualTo(204);
         assertThat(call("POST", familyApi + "/messages", notification, senderToken).statusCode()).isEqualTo(204);
         verify(kakao, times(1)).sendFamilyMessage("kakao-access", "eligible-kakao-uuid",
-            "오늘 뇌춘시대에서 ‘낱말 맞추기’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요.", "https://app.example.invalid/");
+            "오늘 뇌춘시대에서 ‘낱말 맞추기’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요.", "https://app.example.invalid/", null);
         verify(kakao, times(1)).refresh(expired, "test-client", "test-secret");
+
+        String uploads = familyApi + "/images";
+        try (var bytes = new ByteArrayOutputStream()) {
+            ImageIO.write(new BufferedImage(32, 40, BufferedImage.TYPE_INT_RGB), "jpeg", bytes);
+            var image = Map.of("jpeg", Base64.getEncoder().encodeToString(bytes.toByteArray()));
+            assertThat(call("POST", uploads, image, null).statusCode()).isEqualTo(401);
+            assertThat(call("POST", uploads, Map.of("jpeg", "not-an-image"), senderToken).statusCode()).isEqualTo(400);
+            var uploaded = call("POST", uploads, image, senderToken);
+            assertThat(uploaded.statusCode()).isEqualTo(200);
+            String imageId = json.readTree(uploaded.body()).path("id").asString();
+            String path = "/api/v1/kakao-family/images/" + imageId + ".jpg";
+            var published = call("GET", path, null, null);
+            assertThat(published.statusCode()).isEqualTo(200);
+            assertThat(published.headers().firstValue("Content-Type")).contains("image/jpeg");
+            assertThat(call("GET", "/api/v1/kakao-family/images/" + UUID.randomUUID() + ".jpg", null, null).statusCode()).isEqualTo(404);
+            var wrongOwner = call("POST", uploads, image, recipientToken);
+            assertThat(wrongOwner.statusCode()).isEqualTo(200);
+            var wrongSend = Map.of("recipientId", recipientId, "activityTitle", "그림 기억하기", "requestId", UUID.randomUUID(),
+                "imageId", json.readTree(wrongOwner.body()).path("id").asString(), "questionNumber", 32);
+            assertThat(call("POST", familyApi + "/messages", wrongSend, senderToken).statusCode()).isEqualTo(410);
+            var withPhoto = Map.of("recipientId", recipientId, "activityTitle", "그림 기억하기", "requestId", UUID.randomUUID(),
+                "imageId", imageId, "questionNumber", 32);
+            assertThat(call("POST", familyApi + "/messages", withPhoto, senderToken).statusCode()).isEqualTo(204);
+            assertThat(call("POST", familyApi + "/messages", withPhoto, senderToken).statusCode()).isEqualTo(204);
+            String message = "뇌춘시대에서 ‘그림 기억하기’ 활동의 32번 문제를 풀었어요!";
+            var reference = new FamilyShareImages.Reference("https://api.example.invalid" + path, 32, 40);
+            verify(kakao, times(1)).sendFamilyMessage("kakao-access", "eligible-kakao-uuid", message, "https://app.example.invalid/", reference);
+            var template = json.valueToTree(KakaoLoginGateway.familyMessageTemplate(message, "https://app.example.invalid/", reference));
+            assertThat(template.path("object_type").asString()).isEqualTo("feed");
+            assertThat(template.path("content").path("description").asString()).isEqualTo(message);
+            assertThat(template.path("content").path("image_url").asString()).isEqualTo(reference.url());
+        }
 
         when(kakao.friends("kakao-access")).thenReturn(List.of());
         var newNotification = Map.of("recipientId", recipientId, "activityTitle", "그림 찾기", "requestId", UUID.randomUUID());

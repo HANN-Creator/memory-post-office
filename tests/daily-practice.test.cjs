@@ -19,10 +19,21 @@ const { worksheetDestination } = require('../src/navigation/openWorksheet.ts');
 
 const source = (number, question) => singlePracticeQuestion(number, question);
 
+test('the original Gostop board and single-question directions are used in the daily practice flow', () => {
+  assert.equal(source('6', 1).fullGostopBoard, true);
+  assert.equal(source('6', 1).answer, '21');
+  assert.equal(source('6', 2).fullGostopBoard, false);
+  assert.deepEqual(source('6', 71).groups.map(group => group.cards.length), [3, 3, 21]);
+  assert.match(source('46', 1).prompt, /연결된 글자/);
+  const color = source('49', 1);
+  assert.equal(color.grids.length, 2);
+  assert.match(color.prompt, /아래 표의 숫자/);
+});
+
 function assertOneTask(part, label) {
   assert.notEqual(part.kind, 'language-group', label);
   const fields = {
-    'weather-table': 'questions', 'number-worksheet': 'cards', addition: 'problems',
+    'number-worksheet': 'cards', addition: 'problems',
     'fruit-equations': 'equations', 'wall-maze': 'puzzles', 'numbered-dots': 'puzzles',
     'dot-tracing': 'routes', 'shape-differences': 'puzzles', 'clock-reading': 'clocks',
   };
@@ -57,7 +68,7 @@ test('the active catalog removes the requested activities and retains merged par
   assert.equal(title('89'), '테트리스');
 });
 
-test('each visible activity has 100 separate, answerable questions without an identical repeat', () => {
+test('each visible activity has 100 distinct, independently completed entries', () => {
   assert.equal(practiceCount, 100);
   assert.equal(practiceTracks.length, worksheets.length + 1);
   for (const track of practiceTracks) {
@@ -71,6 +82,43 @@ test('each visible activity has 100 separate, answerable questions without an id
     }
     assert.equal(keys.size, 100, track.source);
   }
+});
+
+test('each of the 100 weather forecasts keeps three answerable questions on the same table', () => {
+  const tables = new Set();
+  for (let number = 1; number <= 100; number++) {
+    const round = source('12', number);
+    const key = JSON.stringify([round.month, round.forecast]);
+    assert.ok(!tables.has(key), `repeated forecast ${number}`);
+    tables.add(key);
+    assert.equal(round.questions.length, 3);
+    assert.equal(new Set(round.questions.map(question => question.prompt)).size, 3);
+    for (const question of round.questions) {
+      assert.ok(question.options.includes(question.answer));
+      assert.ok(question.answer.split(', ').every(day => round.forecast.some(entry => entry.day === day)));
+    }
+  }
+});
+
+test('both proverb activities have 100 unique sayings and every maze path spells its saying', () => {
+  const { glyphs } = require('../src/data/wordChoiceIcons.json');
+  const sentences = { '31': new Set(), '46': new Set() };
+  for (let number = 1; number <= 100; number++) {
+    const choice = source('31', number);
+    sentences['31'].add(choice.sentence);
+    if (choice.pictures.kind === 'symbols') choice.pictures.symbols.forEach(symbol => assert.ok(symbol in glyphs));
+    const { puzzle } = source('46', number);
+    sentences['46'].add(puzzle.sentence);
+    assert.ok(puzzle.nodes.every(node => typeof node.syllable === 'string'));
+    assert.equal(puzzle.solution.map(node => puzzle.nodes[node].syllable).join(''), puzzle.sentence.replace(/[ .]/g, ''));
+    assert.equal(new Set(puzzle.solution).size, puzzle.solution.length);
+    puzzle.solution.slice(1).forEach((to, index) => {
+      const from = puzzle.solution[index];
+      assert.ok(puzzle.edges.some(([a, b]) => a === from && b === to || b === from && a === to));
+    });
+  }
+  assert.equal(sentences['31'].size, 100);
+  assert.equal(sentences['46'].size, 100);
 });
 
 test('levels and problem counts match the requested boundaries', () => {

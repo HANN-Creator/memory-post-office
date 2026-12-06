@@ -21,17 +21,19 @@ class KakaoFamilyService {
     private final UserRepository users;
     private final KakaoLoginGateway kakao;
     private final KakaoFamilyCredentials vault;
+    private final FamilyShareImages images;
     private final String clientId;
     private final String secret;
     private final URI messageUrl;
 
-    KakaoFamilyService(UserRepository users, KakaoLoginGateway kakao, KakaoFamilyCredentials vault,
+    KakaoFamilyService(UserRepository users, KakaoLoginGateway kakao, KakaoFamilyCredentials vault, FamilyShareImages images,
         @Value("${app.kakao.rest-api-key:}") String clientId, @Value("${app.kakao.client-secret:}") String secret,
         @Value("${app.kakao.message-web-url:}") String messageUrl,
         @Value("${app.kakao.web-return-url:http://localhost:8082/}") String webReturn) {
         this.users = users;
         this.kakao = kakao;
         this.vault = vault;
+        this.images = images;
         this.clientId = clientId.trim();
         this.secret = secret.trim();
         this.messageUrl = URI.create(messageUrl.isBlank() ? webReturn.trim() : messageUrl.trim());
@@ -91,7 +93,7 @@ class KakaoFamilyService {
     }
 
     @Transactional(noRollbackFor = ApiException.class)
-    public void send(UUID owner, UUID recipient, UUID requestId, String title) {
+    public void send(UUID owner, UUID recipient, UUID requestId, String title, UUID imageId, Integer questionNumber) {
         var user = locked(owner);
         if (requestId.equals(user.kakaoFamilyLastMessageId)) {
             if (user.kakaoFamilyLastMessageSent) return;
@@ -100,12 +102,15 @@ class KakaoFamilyService {
         if (!recipient.equals(user.kakaoFamilyRecipientId)) {
             throw new ApiException(HttpStatus.CONFLICT, "KAKAO_FAMILY_RECIPIENT_CHANGED", "받을 가족이 바뀌었어요. 누구에게 보낼지 다시 확인해 주세요.");
         }
-        String message = "오늘 뇌춘시대에서 ‘" + title.strip() + "’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요.";
+        if ((imageId == null) != (questionNumber == null)) throw ApiException.badRequest("공유할 활동 사진과 문제 번호를 확인해 주세요.");
+        var image = imageId == null ? null : images.reference(owner, imageId);
+        String message = image == null ? "오늘 뇌춘시대에서 ‘" + title.strip() + "’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요."
+            : "뇌춘시대에서 ‘" + title.strip() + "’ 활동의 " + questionNumber + "번 문제를 풀었어요!";
         var account = recipientAccount(user, recipient);
         try {
             withAccess(user, token -> {
                 var friend = findFriend(account, token);
-                kakao.sendFamilyMessage(token, friend.uuid(), message, messageUrl.toString());
+                kakao.sendFamilyMessage(token, friend.uuid(), message, messageUrl.toString(), image);
                 return null;
             });
             user.kakaoFamilyLastMessageId = requestId;

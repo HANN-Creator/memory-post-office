@@ -44,14 +44,9 @@ npm start
 
 실제 휴대폰에서는 접속 가능한 전체 계정 백엔드의 HTTPS 주소로 콜백을 설정하고 Android 또는 iOS 앱을 다시 빌드합니다. 앱은 인증을 마치면 `memorypostoffice://auth/kakao`로 복귀합니다. 이 앱 복귀 주소 대신 **백엔드 HTTPS 콜백**을 카카오에 등록합니다. Expo Go와 길찾기 전용 Render 서비스는 이 로그인 흐름에 사용하지 않습니다. 배포 웹 주소는 `KAKAO_WEB_RETURN_URL`과 `CORS_ORIGINS`에 설정합니다. 카카오 계정과 기존 이메일 계정은 별도로 관리됩니다. [카카오 로그인 공식 설정 문서](https://developers.kakao.com/docs/latest/ko/kakaologin/prerequisite)
 
-### 카카오톡 가족 알림
+### 활동 공유
 
-1. 카카오디벨로퍼스의 **앱 → 추가 기능 신청**에서 **카카오톡 친구 목록 / 메시지** 사용 권한을 신청합니다. 카카오 로그인 동의항목에서 **카카오 서비스 내 친구 목록**(`friends`)과 **카카오톡 메시지 전송**(`talk_message`)을 사용하도록 설정합니다. [카카오톡 소셜 설정](https://developers.kakao.com/docs/ko/kakaotalk-social/common)
-2. 메시지에 들어갈 앱 주소를 **앱 → 제품 링크 관리 → 웹 도메인**에 등록합니다. `KAKAO_MESSAGE_WEB_URL`로 메시지 버튼 주소를 지정할 수 있으며 기본값은 `KAKAO_WEB_RETURN_URL`입니다. 실제 발송을 테스트할 때는 가족의 기기에서 열 수 있는 주소를 사용합니다. [카카오톡 메시지 기본 템플릿](https://developers.kakao.com/docs/ko/kakaotalk-message/rest-api#send-friend-default)
-3. 가족은 어르신과 카카오톡 친구인 계정으로 로그인한 뒤 **내 정보 → 가족 알림 → 카카오 받기 동의**를 누릅니다. 어르신은 같은 메뉴에서 **카카오로 보내기 연결**을 동의한 뒤 받을 가족을 한 명 고릅니다.
-4. 활동을 마치고 **자식들에게 자랑하기**를 누르면 보낼 내용과 받을 가족이 나옵니다. **○○ 님에게 보내기**를 누른 때에만 실제 메시지를 보냅니다. 가족을 등록하지 않은 경우 기기의 공유 메뉴나 문구 복사를 이용할 수 있습니다.
-
-기존 카카오 로그인 콜백 주소를 그대로 사용합니다. 백엔드를 다시 시작하면 Flyway가 가족 설정을 위한 컬럼을 추가합니다. 카카오 토큰은 서버에서 암호화해 저장하며, 카카오 클라이언트 시크릿을 변경하면 보내기 연결 동의를 다시 받아야 합니다.
+활동을 마치거나 **내 기록 → 활동 내역**에서 **활동 공유하기**를 눌러 사진과 문구를 미리 볼 수 있습니다. 휴대폰에서는 기기의 공유 메뉴에서 앱과 받는 사람을 고릅니다. 파일 공유를 지원하지 않는 브라우저에서는 사진을 내려받고 문구를 복사할 수 있습니다.
 
 ### 3. Android 테스트 APK 만들기
 
@@ -65,7 +60,7 @@ cd android
 ```
 
 - 결과: `android/app/build/outputs/apk/release/app-release.apk`. 앱 코드·이미지·글꼴을 포함하므로 Expo Go나 Metro 서버 없이 실행합니다. Android 7.0 이상 ARM 32/64비트 기기용입니다.
-- 패키지는 `com.hanncreator.memorypostoffice`, 버전은 `1.0.12` / `versionCode: 13`입니다. 생성된 기본 debug keystore로 서명한 **테스트용 release APK**이며 스토어 배포용 서명은 별도로 설정해야 합니다.
+- 패키지는 `com.hanncreator.memorypostoffice`, 버전은 `1.0.13` / `versionCode: 14`입니다. 생성된 기본 debug keystore로 서명한 **테스트용 release APK**이며 스토어 배포용 서명은 별도로 설정해야 합니다.
 - 별도 서버 주소를 설정하지 않은 APK는 **메인 화면 미리보기**로 이용합니다. 휴대폰 로그인·회원가입·DB 저장에는 접근 가능한 백엔드 주소를 `EXPO_PUBLIC_API_URL`로 지정한 재빌드가 필요합니다. 현재 위치 날씨는 계정 서버 없이 이용할 수 있습니다.
 - 별도 Android 앱의 Google 지도에는 Maps SDK 키가 필요합니다. `.env`의 `GOOGLE_MAPS_ANDROID_API_KEY`를 설정하고 위 명령으로 네이티브 프로젝트와 APK를 다시 생성하면 `app.config.ts`가 지도 키를 연결합니다. 키는 패키지 이름과 서명 인증서에 제한하세요. [Expo 지도 설정 안내](https://docs.expo.dev/versions/v57.0.0/sdk/map-view/)
 - Google Cloud 프로젝트에서 결제 계정과 **Maps SDK for Android**가 활성화되어야 합니다. 키의 애플리케이션 제한은 Android 앱의 패키지 이름·서명 인증서 SHA-1로, API 제한은 Maps SDK for Android로 설정합니다. `.env`와 생성된 네이티브 폴더는 Git에서 제외됩니다. 지도 SDK 키는 설치 파일에 포함되므로 Google Cloud의 앱 제한이 필요합니다. [Google 설정 안내](https://developers.google.com/maps/documentation/android-sdk/start)

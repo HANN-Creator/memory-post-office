@@ -3,7 +3,7 @@ import { useAppLayout, useResponsiveTextStyles } from '../layout';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { DetailLayout } from '../components/DetailLayout';
-import { ActivityFamilyShare } from '../components/ActivityFamilyShare';
+import { ActivityShare } from '../components/ActivityShare';
 import { ActivityCalendar, ActivityProgress } from '../components/HistoryOverview';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { returnToWelcome } from '../navigation/returnToWelcome';
@@ -67,8 +67,8 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
                 <Text style={styles.note} numberOfLines={attempt.scored ? undefined : 4}>{activityRecordDetail(attempt)}</Text>
                 <Text style={styles.date}>{new Date(attempt.createdAt).toLocaleString('ko-KR')}</Text>
               </View>
-              <ActivityFamilyShare activityTitle={title} question={activityRecordQuestion(attempt)}
-                onSettings={() => navigation.navigate('FamilySharing')} record={{
+              <ActivityShare activityTitle={title} question={activityRecordQuestion(attempt)}
+                record={{
                 createdAt: attempt.createdAt,
                 detail: activityRecordDetail(attempt, { includeReflection: false }),
               }} />

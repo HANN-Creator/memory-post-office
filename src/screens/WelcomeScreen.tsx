@@ -8,11 +8,11 @@ import { ProfileLoginForm } from '../components/ProfileLoginForm';
 import { ServiceNotice } from '../components/ServiceNotice';
 import { WelcomeWordmark } from '../components/WelcomeWordmark';
 import { authErrorMessage } from '../services/auth';
-import { finishKakaoWebLogin, hasKakaoWebCallback, startKakaoLogin, type KakaoSignIn } from '../services/kakaoAuth';
-import { wasLogoutUnconfirmed } from '../services/session';
+import { finishKakaoWebLogin, hasKakaoWebCallback, startKakaoLogin } from '../services/kakaoAuth';
+import { wasLogoutUnconfirmed, type Session } from '../services/session';
 import { fonts } from '../theme';
 
-export function WelcomeScreen({ onRetrySession, onSignedIn }: { onRetrySession?: () => void; onSignedIn: (result: KakaoSignIn) => void }) {
+export function WelcomeScreen({ onRetrySession, onSignedIn }: { onRetrySession?: () => void; onSignedIn: (session: Session) => void }) {
   const insets = useSafeAreaInsets();
   const { width, height, fontScale, tablet } = useAppLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
@@ -60,7 +60,7 @@ export function WelcomeScreen({ onRetrySession, onSignedIn }: { onRetrySession?:
     setBusy(true);
     setNotice('');
     try {
-      const result = await startKakaoLogin('home');
+      const result = await startKakaoLogin();
       if (result === 'redirecting') return;
       if (typeof result !== 'string') {
         onSignedIn(result);

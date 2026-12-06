@@ -4,8 +4,6 @@ import com.memorypostoffice.api.common.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
-import java.util.UUID;
-import java.util.Objects;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,39 +11,27 @@ import static com.memorypostoffice.api.auth.KakaoLoginAttempt.Status.*;
 
 @Service
 class KakaoLoginAttempts {
-    record Claimed(KakaoLoginAttempt.Client client, UUID ownerId, KakaoLoginAttempt.FamilyPurpose purpose) {}
-
     private final KakaoLoginAttemptRepository attempts;
     private final AuthService auth;
     private final TokenService tokens;
-    private final KakaoFamilyService family;
-    private final KakaoFamilyCredentials credentials;
-
-    KakaoLoginAttempts(KakaoLoginAttemptRepository attempts, AuthService auth, TokenService tokens,
-        KakaoFamilyService family, KakaoFamilyCredentials credentials) {
+    KakaoLoginAttempts(KakaoLoginAttemptRepository attempts, AuthService auth, TokenService tokens) {
         this.attempts = attempts;
         this.auth = auth;
         this.tokens = tokens;
-        this.family = family;
-        this.credentials = credentials;
     }
 
     @Transactional
-    public void create(String state, String verifierHash, KakaoLoginAttempt.Client client,
-        UUID owner, KakaoLoginAttempt.FamilyPurpose purpose) {
+    public void create(String state, String verifierHash, KakaoLoginAttempt.Client client) {
         attempts.deleteExpired(Instant.now());
-        var attempt = new KakaoLoginAttempt(tokens.hash(state), verifierHash, client);
-        attempt.familyOwnerId = owner;
-        attempt.familyPurpose = purpose;
-        attempts.save(attempt);
+        attempts.save(new KakaoLoginAttempt(tokens.hash(state), verifierHash, client));
     }
 
     @Transactional
-    public Claimed claim(String state) {
+    public KakaoLoginAttempt.Client claim(String state) {
         var attempt = activeAttempt(state);
         if (attempt.status != STARTED) throw expired();
         attempt.status = PROCESSING;
-        return new Claimed(attempt.client, attempt.familyOwnerId, attempt.familyPurpose);
+        return attempt.client;
     }
 
     @Transactional
@@ -59,23 +45,9 @@ class KakaoLoginAttempts {
         }
     }
 
-    @Transactional
-    public void completeFamily(String state, KakaoLoginAttempt.Status status, KakaoLoginGateway.Grant grant, String failure) {
-        var attempt = activeAttempt(state);
-        if (attempt.status != PROCESSING || attempt.familyOwnerId == null) throw expired();
-        attempt.status = status;
-        attempt.familyError = failure;
-        if (grant != null) {
-            attempt.kakaoId = grant.kakaoId();
-            if (attempt.familyPurpose == KakaoLoginAttempt.FamilyPurpose.send) {
-                attempt.familyCredentials = credentials.seal(attempt.familyOwnerId, grant.credentials());
-            }
-        }
-    }
-
     @Transactional(noRollbackFor = ApiException.class)
     public AuthDtos.SessionView redeem(String state, String verifier) {
-        var attempt = verify(state, verifier, null);
+        var attempt = verify(state, verifier);
 
         switch (attempt.status) {
             case READY -> {
@@ -94,30 +66,9 @@ class KakaoLoginAttempts {
         }
     }
 
-    @Transactional(noRollbackFor = ApiException.class)
-    public KakaoFamilyService.Settings redeemFamily(String state, String verifier, UUID owner) {
-        var attempt = verify(state, verifier, owner);
-        switch (attempt.status) {
-            case READY -> {
-                attempts.delete(attempt);
-                return family.applyConsent(owner, attempt.kakaoId, attempt.familyPurpose, attempt.familyCredentials);
-            }
-            case CANCELLED -> {
-                attempts.delete(attempt);
-                throw new ApiException(HttpStatus.BAD_REQUEST, "KAKAO_CANCELLED", "가족 알림 연결을 취소했어요.");
-            }
-            case FAILED -> {
-                attempts.delete(attempt);
-                if ("KAKAO_FAMILY_CONSENT_REQUIRED".equals(attempt.familyError)) throw KakaoLoginGateway.consentRequired();
-                throw new ApiException(HttpStatus.BAD_GATEWAY, "KAKAO_FAMILY_CONNECT_FAILED", "카카오 동의를 확인하지 못했어요. 친구 목록·메시지 설정을 확인하고 다시 시도해 주세요.");
-            }
-            default -> throw expired();
-        }
-    }
-
-    private KakaoLoginAttempt verify(String state, String verifier, UUID owner) {
+    private KakaoLoginAttempt verify(String state, String verifier) {
         var attempt = activeAttempt(state);
-        if (!Objects.equals(owner, attempt.familyOwnerId) || !MessageDigest.isEqual(
+        if (!MessageDigest.isEqual(
             attempt.verifierHash.getBytes(StandardCharsets.US_ASCII), tokens.hash(verifier).getBytes(StandardCharsets.US_ASCII))) {
             throw expired();
         }
@@ -126,7 +77,8 @@ class KakaoLoginAttempts {
 
     private KakaoLoginAttempt activeAttempt(String state) {
         return attempts.lockByStateHash(tokens.hash(state))
-            .filter(attempt -> attempt.expiresAt.isAfter(Instant.now())).orElseThrow(KakaoLoginAttempts::expired);
+            .filter(attempt -> attempt.familyOwnerId == null && attempt.expiresAt.isAfter(Instant.now()))
+            .orElseThrow(KakaoLoginAttempts::expired);
     }
 
     private static ApiException expired() {

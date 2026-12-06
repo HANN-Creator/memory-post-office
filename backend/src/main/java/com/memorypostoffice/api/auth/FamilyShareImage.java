@@ -20,12 +20,4 @@ class FamilyShareImage {
     @Column(nullable = false) byte[] jpeg;
 
     protected FamilyShareImage() {}
-
-    FamilyShareImage(UUID ownerId, Instant createdAt, int width, int height, byte[] jpeg) {
-        this.ownerId = ownerId;
-        this.createdAt = createdAt;
-        this.width = width;
-        this.height = height;
-        this.jpeg = jpeg;
-    }
 }

@@ -44,7 +44,6 @@ export type RootStackParamList = {
   Feature: { feature: FeatureKey };
   Account: undefined;
   CompletedActivities: undefined;
-  FamilySharing: { entry: 'receive' } | undefined;
   Help: undefined;
   Checkout: undefined;
   Orders: undefined;

@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { randomUUID } from 'expo-crypto';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AppIcon } from '../components/AppIcon';
-import { ActivityFamilyShare } from '../components/ActivityFamilyShare';
+import { ActivityShare } from '../components/ActivityShare';
 import { CelebrationStamp } from '../components/CelebrationStamp';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { ServiceNotice } from '../components/ServiceNotice';
@@ -72,11 +72,11 @@ export function ActivityCompleteScreen({ navigation, route }: ActivityStackScree
       navigation.popToTop();
       navigation.navigate('Home', { screen: 'HomeOverview' });
     }}
-    onFamilySettings={() => navigation.navigate('FamilySharing')} />;
+    showShare />;
 }
 
 export function ActivityCompletionPage({
-  title, summary, shareQuestion, score, saved, saving, notice, onRetry, onPractice, practiceDisabled, onHome, homeLabel = '홈으로 돌아가기', onFamilySettings,
+  title, summary, shareQuestion, score, saved, saving, notice, onRetry, onPractice, practiceDisabled, onHome, homeLabel = '홈으로 돌아가기', showShare,
 }: {
   title: string;
   summary?: string;
@@ -90,7 +90,7 @@ export function ActivityCompletionPage({
   practiceDisabled?: boolean;
   onHome: () => void;
   homeLabel?: string;
-  onFamilySettings?: () => void;
+  showShare?: boolean;
 }) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const insets = useSafeAreaInsets();
@@ -132,7 +132,7 @@ export function ActivityCompletionPage({
         {!!notice && <ServiceNotice message={notice} />}
         {onRetry && <PrimaryButton title="활동 기록 다시 저장하기" onPress={onRetry} />}
         {onPractice && <PrimaryButton title="다음 문제 풀기" onPress={onPractice} disabled={practiceDisabled} style={styles.practiceButton} />}
-        {onFamilySettings && <ActivityFamilyShare activityTitle={title} question={shareQuestion} onSettings={onFamilySettings} />}
+        {showShare && <ActivityShare activityTitle={title} question={shareQuestion} />}
         <Pressable accessibilityRole="button" accessibilityLabel={homeLabel}
           onPress={onHome} style={({ pressed }) => [styles.button, styles.homeButton, pressed && styles.pressed]}>
           <Text style={styles.homeLabel}>{homeLabel}</Text>

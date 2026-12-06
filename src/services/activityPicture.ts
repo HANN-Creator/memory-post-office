@@ -2,6 +2,13 @@ import { captureRef } from 'react-native-view-shot';
 import { Platform, type View } from 'react-native';
 
 const jpegHeader = 'data:image/jpeg;base64,';
+const pictureName = 'noechun-activity.jpg';
+const pictureType = 'image/jpeg';
+
+export function canShareActivityPictureOnWeb() {
+  return typeof window !== 'undefined' && !!window.navigator.share &&
+    !!window.navigator.canShare?.({ files: [new File([], pictureName, { type: pictureType })] });
+}
 
 export async function captureActivityPicture(view: View, { width, height }: { width: number; height: number }) {
   if (Platform.OS === 'web') {
@@ -20,13 +27,13 @@ export async function shareActivityPicture(jpeg: string, title: string, message:
   if (Platform.OS !== 'web') {
     const { default: nativeShare } = await import('react-native-share');
     await nativeShare.open({
-      url: jpegHeader + jpeg, type: 'image/jpeg', filename: 'noechun-activity',
+      url: jpegHeader + jpeg, type: pictureType, filename: 'noechun-activity',
       title, message, useInternalStorage: true, failOnCancel: false,
     });
     return true;
   }
   const bytes = Uint8Array.from(atob(jpeg), character => character.charCodeAt(0));
-  const file = new File([bytes], 'noechun-activity.jpg', { type: 'image/jpeg' });
+  const file = new File([bytes], pictureName, { type: pictureType });
   if (window.navigator.share && window.navigator.canShare?.({ files: [file] })) {
     await window.navigator.share({ title, text: message, files: [file] });
     return true;

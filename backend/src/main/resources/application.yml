@@ -39,7 +39,6 @@ app:
     client-secret: ${KAKAO_CLIENT_SECRET:}
     redirect-uri: ${KAKAO_REDIRECT_URI:http://localhost:8080/api/v1/auth/kakao/callback}
     web-return-url: ${KAKAO_WEB_RETURN_URL:http://localhost:8082/}
-    message-web-url: ${KAKAO_MESSAGE_WEB_URL:${app.kakao.web-return-url}}
   walk-routing:
     enabled: ${WALK_ROUTING_ENABLED:false}
     key: ${TMAP_APP_KEY:}

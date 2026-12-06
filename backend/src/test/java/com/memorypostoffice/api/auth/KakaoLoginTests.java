@@ -2,14 +2,8 @@ package com.memorypostoffice.api.auth;
 
 import java.net.URI;
 import java.net.http.*;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,8 +12,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -125,124 +117,40 @@ class KakaoLoginTests {
         assertThat(finish(expired, PROOF).statusCode()).isEqualTo(400);
     }
 
-    @Test void onlyTheSignedInSenderCanSaveAndNotifyAnEligibleFriend() throws Exception {
-        when(kakao.exchange("sender", "test-client", "test-secret", REDIRECT))
-            .thenReturn(new KakaoLoginGateway.Profile(130, "보내는 분"));
-        when(kakao.exchange("family", "test-client", "test-secret", REDIRECT))
-            .thenReturn(new KakaoLoginGateway.Profile(131, "받는 분"));
-        var sender = completeWebLogin("sender");
-        var recipient = completeWebLogin("family");
-        String senderToken = sender.path("accessToken").asString();
-        String recipientToken = recipient.path("accessToken").asString();
-        String recipientId = recipient.path("user").path("id").asString();
-        String familyApi = "/api/v1/me/kakao-family";
+    @Test void fixedRecipientApisAreRetiredWithoutBreakingOlderSharePreviews() throws Exception {
+        when(kakao.exchange("ordinary-user", "test-client", "test-secret", REDIRECT))
+            .thenReturn(new KakaoLoginGateway.Profile(130, "공유 테스트"));
+        var signedIn = completeWebLogin("ordinary-user");
+        String token = signedIn.path("accessToken").asString();
+        String settingsPath = "/api/v1/me/kakao-family";
 
-        assertThat(call("GET", familyApi, null, null).statusCode()).isEqualTo(401);
-        assertThat(call("GET", familyApi + "/friends", null, senderToken).statusCode()).isEqualTo(409);
+        assertThat(call("GET", settingsPath, null, null).statusCode()).isEqualTo(401);
+        var response = call("GET", settingsPath, null, token);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        var settings = json.readTree(response.body());
+        assertThat(settings.path("available").asBoolean(true)).isFalse();
+        assertThat(settings.path("receiving").asBoolean(true)).isFalse();
+        assertThat(settings.path("canSend").asBoolean(true)).isFalse();
+        assertThat(settings.path("recipient").isMissingNode()).isTrue();
 
-        Instant now = Instant.now();
-        var expired = new KakaoLoginGateway.Credentials("old-kakao-access", now.minusSeconds(2), "kakao-refresh", now.plusSeconds(7200));
-        var refreshed = new KakaoLoginGateway.Credentials("kakao-access", now.plusSeconds(3600), "kakao-refresh", expired.refreshExpiresAt());
-        when(kakao.authorizeFamily("send-consent", "test-client", "test-secret", REDIRECT, KakaoLoginAttempt.FamilyPurpose.send))
-            .thenReturn(new KakaoLoginGateway.Grant(130, expired));
-        when(kakao.authorizeFamily("receive-consent", "test-client", "test-secret", REDIRECT, KakaoLoginAttempt.FamilyPurpose.receive))
-            .thenReturn(new KakaoLoginGateway.Grant(131, refreshed));
-        String state = makeFamilyCallback("send", "send-consent", senderToken);
+        assertThat(call("GET", settingsPath + "/friends", null, token).statusCode()).isEqualTo(404);
+        assertThat(call("PUT", settingsPath + "/recipient", Map.of(), token).statusCode()).isEqualTo(404);
+        assertThat(call("POST", settingsPath + "/messages", Map.of(), token).statusCode()).isEqualTo(404);
+        assertThat(call("POST", settingsPath + "/images", Map.of(), token).statusCode()).isEqualTo(404);
+        assertThat(call("POST", AUTH + "/family/start", Map.of(), token).statusCode()).isEqualTo(404);
+        assertThat(call("POST", AUTH + "/family/finish", Map.of(), token).statusCode()).isEqualTo(404);
+    }
+
+    @Test void abandonedFamilyAuthorizationCannotBecomeAnOrdinarySignIn() throws Exception {
+        var account = users.saveAndFlush(new UserAccount(131, "기존 사용자"));
+        String state = start("web").path("state").asString();
+        var pending = attempts.findById(tokens.hash(state)).orElseThrow();
+        pending.familyOwnerId = account.id;
+        attempts.saveAndFlush(pending);
+
+        assertThat(call("GET", AUTH + "/callback?state=" + state + "&code=old-code", null, null).statusCode()).isEqualTo(400);
         assertThat(finish(state, PROOF).statusCode()).isEqualTo(400);
-        assertThat(finishFamily(state, recipientToken).statusCode()).isEqualTo(400);
-        var connected = finishFamily(state, senderToken);
-        assertThat(connected.statusCode()).isEqualTo(200);
-        assertThat(json.readTree(connected.body()).path("canSend").asBoolean()).isTrue();
-        assertThat(connected.body()).doesNotContain("old-kakao-access", "kakao-refresh");
-        assertThat(finishFamily(state, senderToken).statusCode()).isEqualTo(400);
-        assertThat(users.findByKakaoId(130).orElseThrow().kakaoFamilyCredentials)
-            .isNotBlank().doesNotContain("old-kakao-access", "kakao-refresh");
-
-        var received = json.readTree(finishFamily(makeFamilyCallback("receive", "receive-consent", recipientToken), recipientToken).body());
-        assertThat(received.path("receiving").asBoolean()).isTrue();
-        assertThat(received.path("canSend").asBoolean()).isFalse();
-        assertThat(users.findByKakaoId(131).orElseThrow().kakaoFamilyCredentials).isNull();
-        assertThat(json.readTree(finishFamily(makeFamilyCallback("receive", "receive-consent", senderToken), senderToken).body())
-            .path("code").asString()).isEqualTo("KAKAO_FAMILY_WRONG_ACCOUNT");
-
-        when(kakao.refresh(expired, "test-client", "test-secret")).thenReturn(refreshed);
-        when(kakao.friends("kakao-access")).thenReturn(List.of(
-            new KakaoLoginGateway.Friend(131, "eligible-kakao-uuid", "민수"),
-            new KakaoLoginGateway.Friend(132, "other-kakao-uuid", "미가입 친구")));
-        var list = call("GET", familyApi + "/friends", null, senderToken);
-        assertThat(list.statusCode()).isEqualTo(200);
-        assertThat(json.readTree(list.body()).size()).isEqualTo(1);
-        assertThat(list.body()).contains(recipientId, "민수").doesNotContain("eligible-kakao-uuid");
-        assertThat(call("PUT", familyApi + "/recipient", Map.of("recipientId", UUID.randomUUID()), senderToken).statusCode()).isEqualTo(409);
-        var saved = call("PUT", familyApi + "/recipient", Map.of("recipientId", recipientId), senderToken);
-        assertThat(saved.statusCode()).isEqualTo(200);
-        assertThat(json.readTree(saved.body()).path("recipient").path("name").asString()).isEqualTo("민수");
-
-        var notification = Map.of("recipientId", recipientId, "activityTitle", "낱말 맞추기", "requestId", UUID.randomUUID());
-        assertThat(call("POST", familyApi + "/messages", notification, recipientToken).statusCode()).isEqualTo(409);
-        assertThat(call("POST", familyApi + "/messages", notification, senderToken).statusCode()).isEqualTo(204);
-        assertThat(call("POST", familyApi + "/messages", notification, senderToken).statusCode()).isEqualTo(204);
-        verify(kakao, times(1)).sendFamilyMessage("kakao-access", "eligible-kakao-uuid",
-            "오늘 뇌춘시대에서 ‘낱말 맞추기’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요.", "https://app.example.invalid/", null);
-        verify(kakao, times(1)).refresh(expired, "test-client", "test-secret");
-
-        String uploads = familyApi + "/images";
-        try (var bytes = new ByteArrayOutputStream()) {
-            ImageIO.write(new BufferedImage(32, 40, BufferedImage.TYPE_INT_RGB), "jpeg", bytes);
-            var image = Map.of("jpeg", Base64.getEncoder().encodeToString(bytes.toByteArray()));
-            assertThat(call("POST", uploads, image, null).statusCode()).isEqualTo(401);
-            assertThat(call("POST", uploads, Map.of("jpeg", "not-an-image"), senderToken).statusCode()).isEqualTo(400);
-            var uploaded = call("POST", uploads, image, senderToken);
-            assertThat(uploaded.statusCode()).isEqualTo(200);
-            String imageId = json.readTree(uploaded.body()).path("id").asString();
-            String path = "/api/v1/kakao-family/images/" + imageId + ".jpg";
-            var published = call("GET", path, null, null);
-            assertThat(published.statusCode()).isEqualTo(200);
-            assertThat(published.headers().firstValue("Content-Type")).contains("image/jpeg");
-            assertThat(call("GET", "/api/v1/kakao-family/images/" + UUID.randomUUID() + ".jpg", null, null).statusCode()).isEqualTo(404);
-            var wrongOwner = call("POST", uploads, image, recipientToken);
-            assertThat(wrongOwner.statusCode()).isEqualTo(200);
-            var wrongSend = Map.of("recipientId", recipientId, "activityTitle", "그림 기억하기", "requestId", UUID.randomUUID(),
-                "imageId", json.readTree(wrongOwner.body()).path("id").asString(), "questionNumber", 32);
-            assertThat(call("POST", familyApi + "/messages", wrongSend, senderToken).statusCode()).isEqualTo(410);
-            var withPhoto = Map.of("recipientId", recipientId, "activityTitle", "그림 기억하기", "requestId", UUID.randomUUID(),
-                "imageId", imageId, "questionNumber", 32);
-            assertThat(call("POST", familyApi + "/messages", withPhoto, senderToken).statusCode()).isEqualTo(204);
-            assertThat(call("POST", familyApi + "/messages", withPhoto, senderToken).statusCode()).isEqualTo(204);
-            String message = "뇌춘시대에서 ‘그림 기억하기’ 활동의 32번 문제를 풀었어요!";
-            var reference = new FamilyShareImages.Reference("https://api.example.invalid" + path, 32, 40);
-            verify(kakao, times(1)).sendFamilyMessage("kakao-access", "eligible-kakao-uuid", message, "https://app.example.invalid/", reference);
-            var template = json.valueToTree(KakaoLoginGateway.familyMessageTemplate(message, "https://app.example.invalid/", reference));
-            assertThat(template.path("object_type").asString()).isEqualTo("feed");
-            assertThat(template.path("content").path("description").asString()).isEqualTo(message);
-            assertThat(template.path("content").path("image_url").asString()).isEqualTo(reference.url());
-        }
-
-        when(kakao.friends("kakao-access")).thenReturn(List.of());
-        var newNotification = Map.of("recipientId", recipientId, "activityTitle", "그림 찾기", "requestId", UUID.randomUUID());
-        assertThat(json.readTree(call("POST", familyApi + "/messages", newNotification, senderToken).body())
-            .path("code").asString()).isEqualTo("KAKAO_FAMILY_RECIPIENT_UNAVAILABLE");
-        assertThat(call("DELETE", familyApi + "/recipient", null, senderToken).statusCode()).isEqualTo(200);
-        assertThat(json.readTree(call("GET", familyApi, null, senderToken).body()).path("recipient").isNull()).isTrue();
-    }
-
-    private String makeFamilyCallback(String purpose, String code, String token) throws Exception {
-        var start = call("POST", AUTH + "/family/start",
-            Map.of("client", "web", "verifierHash", tokens.hash(PROOF), "purpose", purpose), token);
-        assertThat(start.statusCode()).isEqualTo(200);
-        var started = json.readTree(start.body());
-        assertThat(started.path("authorizationUrl").asString()).contains("scope=friends");
-        if (purpose.equals("send")) assertThat(started.path("authorizationUrl").asString()).contains("talk_message");
-        else assertThat(started.path("authorizationUrl").asString()).doesNotContain("talk_message");
-        String state = started.path("state").asString();
-        var callback = call("GET", AUTH + "/callback?state=" + state + "&code=" + code, null, null);
-        assertThat(callback.statusCode()).isEqualTo(303);
-        assertThat(callback.headers().firstValue("Location")).contains("https://app.example.invalid/?kakao_family_state=" + state);
-        return state;
-    }
-
-    private HttpResponse<String> finishFamily(String state, String token) throws Exception {
-        return call("POST", AUTH + "/family/finish", Map.of("state", state, "verifier", PROOF), token);
     }
 
     private JsonNode completeWebLogin(String code) throws Exception {

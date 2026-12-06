@@ -63,7 +63,7 @@ class KakaoAuthTabModule : Module() {
       } catch (_: ActivityNotFoundException) {
         complete(mapOf("type" to "unavailable"))
       } catch (_: RuntimeException) {
-        complete(mapOf("type" to "error"))
+        complete(mapOf("type" to "unavailable"))
       }
     }.runOnQueue(Queues.MAIN)
 

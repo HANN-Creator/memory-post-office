@@ -70,7 +70,9 @@ async function authorize(purpose?: FamilyPurpose, destination?: LoginDestination
   const loginUrl = new URL(authorizationUrl);
   // Kakao does not support prompt=login inside its own in-app browser.
   if (!purpose && (!web || !/KAKAOTALK/i.test(window.navigator.userAgent))) {
-    loginUrl.searchParams.set('prompt', destination === 'family' ? 'select_account' : 'login');
+    // Android can offer a saved Kakao account while still letting the user choose another.
+    const chooseAccount = Platform.OS === 'android' || destination === 'family';
+    loginUrl.searchParams.set('prompt', chooseAccount ? 'select_account' : 'login');
   }
 
   if (web) {

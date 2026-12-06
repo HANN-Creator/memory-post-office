@@ -133,8 +133,21 @@ export default function App() {
   useEffect(startSounds, []);
   useEffect(() => { void configureReminderPresentation().catch(() => {}); }, []);
   useEffect(() => {
-    if (practiceTest || hasKakaoWebCallback() || readStoredSession()) return;
-    return warmKakaoLoginServer();
+    if (practiceTest) return;
+    let cancelWarmup: (() => void) | undefined;
+    const warmup = () => {
+      if (hasKakaoWebCallback() || readStoredSession()) return;
+      cancelWarmup?.();
+      cancelWarmup = warmKakaoLoginServer();
+    };
+    warmup();
+    const appState = Platform.OS === 'android' ? AppState.addEventListener('change', state => {
+      if (state === 'active') warmup();
+    }) : undefined;
+    return () => {
+      appState?.remove();
+      cancelWarmup?.();
+    };
   }, [practiceTest]);
 
   useEffect(() => {

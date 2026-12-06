@@ -1,8 +1,9 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { activities } from '../data/activities';
 import type { PracticePart } from '../data/practiceRounds';
-import { questionProgress, type PracticeTrack } from '../data/practiceSequence';
+import { practiceLevel, questionProgress, type PracticeTrack } from '../data/practiceSequence';
+import { practiceHint } from '../data/practiceGuidance';
 import { questionSpeech } from '../data/questionSpeech';
 import { DetailLayout } from './DetailLayout';
 import { PracticeBoard } from './PracticeBoard';
@@ -26,6 +27,8 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, p
 }) {
   const styles = useResponsiveTextStyles(sheet);
   const partKey = `${number}:${step}`;
+  const level = practiceLevel(displayedNumber);
+  const [openHint, setOpenHint] = useState('');
   const pageKey = number * 1024 + step * 64;
   const [focusedQuestion, setFocusedQuestion] = useState<{ key: string; text: string } | null>(null);
   const [detail, setDetail] = useState<{ key: string; text: string; page: number } | null>(null);
@@ -65,15 +68,27 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, p
     description={prompt} questionAudio={currentDetail?.text ?? audio} questionPage={pageKey + (currentDetail?.page ?? 0)}
     questionResetKey={disabled ? 'saving' : null} onBack={onBack} scrollToTopKey={pageKey + (track.domain === 'spatial' ? currentDetail?.page ?? 0 : 0)}>
     {controls}
+    <View style={styles.guidance}>
+      <Text style={styles.level} accessibilityLabel={`난이도 ${level}단계`}>난이도 {level}단계</Text>
+      {level === 2 && <Pressable accessibilityRole="button" accessibilityState={{ expanded: openHint === partKey }}
+        onPress={() => setOpenHint(openHint === partKey ? '' : partKey)}>
+        <Text style={styles.hintButton}>{openHint === partKey ? '힌트 닫기' : '힌트 보기'}</Text>
+      </Pressable>}
+    </View>
+    {(level === 1 || level === 2 && openHint === partKey) && <Text style={styles.hint}>{practiceHint(part)}</Text>}
     {['spatial', 'sequence', 'reminiscence'].includes(track.domain) && partCount > 1 &&
       <Text style={styles.progress} accessibilityLiveRegion="polite">이번 회차 · {partCount}개 중 {step + 1}번째</Text>}
     <QuestionDetailContext.Provider value={updateDetail}>
-      <PracticeBoard key={partKey} part={part} source={track.source} seed={number} disabled={disabled} onQuestionChange={updateFocus} onCorrect={onCorrect} />
+      <PracticeBoard key={partKey} part={part} source={track.source} seed={number} level={level} disabled={disabled} onQuestionChange={updateFocus} onCorrect={onCorrect} />
     </QuestionDetailContext.Provider>
     {children}
   </DetailLayout>;
 }
 
 const sheet = StyleSheet.create({
+  guidance: { flexDirection: 'row', gap: 12, alignItems: 'center', marginBottom: 8 },
+  level: { fontFamily: fonts.bold, fontSize: 17, color: '#28583A' },
+  hintButton: { minHeight: 44, textAlignVertical: 'center', lineHeight: 44, color: '#28583A', fontFamily: fonts.bold, fontSize: 17, textDecorationLine: 'underline' },
+  hint: { padding: 12, marginBottom: 12, borderRadius: 12, backgroundColor: '#EDF3E9', color: '#344D39', fontFamily: fonts.medium, fontSize: 19, lineHeight: 30 },
   progress: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink, marginBottom: 12 },
 });

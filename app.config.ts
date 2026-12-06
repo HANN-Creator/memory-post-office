@@ -4,7 +4,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const androidGoogleMapsApiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY?.trim();
   return {
     ...config,
-    name: config.name ?? '추억우체국',
+    name: config.name ?? '뇌춘시대',
     slug: config.slug ?? 'memory-post-office',
     plugins: [
       ...(config.plugins ?? []),

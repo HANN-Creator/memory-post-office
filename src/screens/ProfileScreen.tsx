@@ -54,7 +54,6 @@ export function ProfileScreen({ navigation }: MainTabScreenProps<'Profile'>) {
         </View>
         <View style={wide && styles.column}>
           <MenuRow title="내 정보 수정" icon="profile" onPress={() => navigation.navigate('Account')} />
-          <MenuRow title="가족 알림" icon="chat" onPress={() => navigation.navigate('FamilySharing')} />
           <MenuRow title="이용권 안내" icon="ticket" onPress={() => navigation.navigate('Feature', { feature: 'membership' })} />
           <MenuRow title="주문·결제 내역" icon="album" onPress={() => navigation.navigate('Orders')} />
           <MenuRow title="사용 도움말" icon="book" onPress={() => navigation.navigate('Help')} />

@@ -28,6 +28,8 @@ import { Spatial33DotTracing } from './Spatial33DotTracing';
 import { NumberWorksheetPractice } from './NumberWorksheetPractice';
 import { ColorWheelPractice } from './PracticePictureBoards';
 import { RecallChoiceBoard, RecallYutBoard } from './RecallPracticeBoard';
+import { RecallGlyph, RecallIllustration } from './RecallIllustrations';
+import type { PracticeLevel } from '../data/practiceSequence';
 import { WorksheetNoSign } from './WorksheetNoSign';
 import { WorksheetAtlasPiece } from './WorksheetAtlasPiece';
 import { countryHintGlyphs, worksheetAtlases } from '../data/worksheetAtlases';
@@ -46,7 +48,7 @@ import { FoodPlate, GardenPicture } from './ExecutionWorksheetArt';
 
 type BoardProps = {
   part: PracticePart; source?: string; onCorrect: () => void; onQuestionChange?: (question: string) => void;
-  disabled?: boolean; seed: number; cardWidth?: number; inputLabel?: string;
+  disabled?: boolean; seed: number; cardWidth?: number; inputLabel?: string; level?: PracticeLevel;
 };
 
 const hwatuAtlas = require('../../assets/images/attention-gostop/hwatu-atlas.png');
@@ -182,6 +184,8 @@ function Tokens({ tile, showText = true, showHandColor = false, handSize = 64, f
     {art?.kind === 'hand' && <View aria-hidden><RpsHandImage hand={art.hand} size={handSize} tintColor={showHandColor ? tile.color : undefined} /></View>}
     {art?.kind === 'atlas' && <WorksheetAtlasPiece atlas={worksheetAtlases[art.source]} index={art.index} label={showText ? tile.text : '제시 그림'} size={handSize} />}
     {art?.kind === 'garden-picture' && <GardenPicture index={art.index} size={handSize} />}
+    {art?.kind === 'recall-object' && <RecallIllustration art={{ kind: 'object', item: art.item, variant: 1 }} size={handSize} />}
+    {art?.kind === 'custom-glyph' && <RecallGlyph glyph={art.glyph} size={handSize} />}
     {art?.kind === 'food-plate' && <FoodPlate art={art.art} size={handSize} />}
     {art?.kind === 'sign' && <WorksheetNoSign kind={art.index} size={handSize} />}
     {art?.kind === 'juice' && <Svg width={handSize} height={handSize} viewBox="0 0 80 80" accessible={false}>
@@ -207,11 +211,14 @@ function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel
   tile: Tile; selected?: boolean; correct?: boolean; wrong?: boolean; disabled?: boolean; onPress: () => void; hiddenLabel?: boolean; hint?: string; paired?: boolean;
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
+  const { tablet: largeScreen } = useActivityLayout();
   const food = isFoodTile(tile);
+  const pictureChoice = !!hint && !!tile.illustration;
   return <Pressable accessibilityRole="button" accessibilityLabel={hint ?? tile.text}
     accessibilityState={{ selected: !!selected, disabled }} disabled={disabled} onPress={onPress}
     style={({pressed})=>[styles.action,paired && styles.pairedChoice,food && styles.foodChoice,selected && styles.selected,correct && styles.correct,wrong && styles.badChoice,pressed && styles.pressed]}>
-    <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} handSize={food ? 115 : 64} />
+    <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} handSize={food ? 115 : pictureChoice ? largeScreen ? 102 : 80 : 64}
+      fruitSize={pictureChoice ? largeScreen ? 85 : 68 : undefined} />
   </Pressable>;
 }
 
@@ -317,7 +324,8 @@ function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorre
       </View>
     </View>}
     {hwatu && part.display?.map(({ illustration, text }) => illustration?.kind === 'gostop'
-      ? <HwatuPracticeGroup key={text} title={text} cards={illustration.cards} /> : null)}
+      ? <HwatuPracticeGroup key={text} title={(part.hwatuHints === 3 || part.hwatuHints === 2 && text.startsWith('피 패'))
+        ? text.split(' · ')[0] : text} cards={illustration.cards} /> : null)}
     {!hwatu && !targetFruit && part.display && !(memory && hidden) && <View style={[styles.panel, referenceHand && styles.handPanel]}>
       {memory && <Text style={styles.caption}>{part.display.length}개의 그림을 먼저 기억해 보세요.</Text>}
       {difference && <Text style={styles.label}>보기 그림</Text>}
@@ -350,7 +358,7 @@ function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorre
   </View>;
 }
 
-const writingSources = new Set(['7', '14', '57', '92']);
+const writingSources = new Set(['7', '14', '92']);
 const plainAnswer = (value: string) => value.normalize('NFC').replace(/[\s.,!?·‘’'"()/]/g, '').toLowerCase();
 
 function WrittenAnswer({ part, disabled, onCorrect, fruitCard = false, initialSound = false, cardWidth, inputLabel = '정답 입력' }: {
@@ -429,7 +437,7 @@ function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect:
   </View>;
 }
 
-function SudokuBoard({ part, onCorrect, disabled }: { part: Sudoku; onCorrect: () => void; disabled?: boolean }) {
+function SudokuBoard({ part, onCorrect, disabled, level }: { part: Sudoku; onCorrect: () => void; disabled?: boolean; level: PracticeLevel }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   const showBoxes = part.boxes !== false;
   const [filled,setFilled]=useState<number[]>([]);
@@ -456,9 +464,9 @@ function SudokuBoard({ part, onCorrect, disabled }: { part: Sudoku; onCorrect: (
         <Tokens tile={empty?{text:'빈칸',symbol:'□'}:part.symbols[value]} showText={false} handSize={42}/>
       </Pressable>;
     })}</View>
-    {selected !== null && <View style={styles.sudokuHelp}>
+    {selected !== null && level < 3 && <View style={styles.sudokuHelp}>
       <Text style={styles.targetLabel}>가로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => Math.floor(selected / 4) * 4 + i))}</Text>
-      <Text style={styles.targetLabel}>세로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => selected % 4 + i * 4))}</Text>
+      {level === 1 && <Text style={styles.targetLabel}>세로줄에 있는 그림 {namesIn(Array.from({ length: 4 }, (_, i) => selected % 4 + i * 4))}</Text>}
     </View>}
     <View style={styles.options}>{part.symbols.map((item,i)=><Choice key={i} tile={item} disabled={disabled || selected === null} onPress={()=>put(i)} />)}</View>
     <Result status={status}/>
@@ -585,7 +593,7 @@ function LanguageGroupCard({ part, index, onSolve, ...props }: Omit<BoardProps, 
   </View>;
 }
 
-export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disabled, seed, cardWidth, inputLabel }: BoardProps) {
+export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disabled, seed, cardWidth, inputLabel, level = 1 }: BoardProps) {
   const [passed,setPassed]=useState(false);
   useEffect(()=>{if(passed) {void playSound('correct');onCorrect();}},[passed,onCorrect]);
   const onPass=()=>setPassed(true);
@@ -630,7 +638,9 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
     return <SourceWorksheetActivity worksheet={worksheetFor('worksheet-language-68')!}
       taskOverride={part.original ? undefined : task} galleryOverride={part.original ? undefined : {
         atlas: worksheetAtlases['country-hints'],
-        pictures: [flagHint, ...hints].map(([symbol, label]) => ({ index: countryHintGlyphs[symbol], label })),
+        pictures: [flagHint, ...hints].map(([symbol, label], position) => ({
+          index: countryHintGlyphs[symbol], label, showCaption: position === 0 || level === 1 || level === 2 && position <= 2,
+        })),
       }} disabled={!!disabled} onResponseChange={handleNativeResponse} />;
   }
   if (part.kind === 'ingredient-match') return <Language82Matching round={part.round} disabled={disabled} onResponseChange={handleNativeResponse} />;
@@ -640,7 +650,7 @@ export function PracticeBoard({ part, source, onCorrect, onQuestionChange, disab
   if (part.kind==='addition') return <AdditionWorksheet problems={part.problems} disabled={disabled} lockCompleted
     onResultChange={answers => { if (answers) onCorrect(); }} />;
   if (part.kind==='match') return <Matching part={part} onCorrect={onPass} disabled={disabled} seed={seed} />;
-  if (part.kind==='sudoku') return <SudokuBoard part={part} onCorrect={onPass} disabled={disabled} />;
+  if (part.kind==='sudoku') return <SudokuBoard part={part} onCorrect={onPass} disabled={disabled} level={level} />;
   if ('paths' in part) return <LineBoard part={part} onCorrect={onPass} disabled={disabled} />;
   return <Picking part={part} onCorrect={onPass} disabled={disabled} cardWidth={cardWidth} />;
 }

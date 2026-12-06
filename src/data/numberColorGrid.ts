@@ -1,3 +1,5 @@
+import type { PracticeLevel } from './practiceSequence';
+
 export const numberColorPalette = [
   { number: 1, name: '검정', color: '#272727', text: '#FFFFFF' },
   { number: 2, name: '초록', color: '#52AB50', text: '#192A17' },
@@ -25,7 +27,7 @@ export const originalNumberColorGrids = [
 // Each additional question keeps the source worksheet's example and eight 3×3 boards.
 // The six coprime multipliers and nine shifts yield distinct color mappings;
 // mirrored layouts provide the remaining rounds through question 100.
-export function numberColorGridRound(number: number): number[][] {
+export function numberColorGridRound(number: number, level: PracticeLevel = 1): number[][] {
   // Practice number 1 is the app's second question, so start with a new color mapping.
   const index = Math.max(1, number);
   const multipliers = [1, 2, 4, 5, 7, 8];
@@ -33,13 +35,14 @@ export function numberColorGridRound(number: number): number[][] {
   const shift = index % 9;
   const mirror = Math.floor(index / 54) % 2 === 1;
   const boardShift = Math.floor(index / 9) % originalNumberColorGrids.length;
+  const colorCount = 3 + level * 2;
   return Array.from({ length: originalNumberColorGrids.length }, (_, boardIndex) => {
     const source = originalNumberColorGrids[(boardIndex + boardShift) % originalNumberColorGrids.length];
     return source.map((_, cellIndex) => {
       const row = Math.floor(cellIndex / 3);
       const column = mirror ? 2 - cellIndex % 3 : cellIndex % 3;
       const value = source[row * 3 + column];
-      return ((value - 1) * multiplier + shift) % 9 + 1;
+      return ((value - 1) * multiplier + shift) % 9 % colorCount + 1;
     });
   });
 }

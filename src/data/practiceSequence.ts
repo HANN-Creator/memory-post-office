@@ -2,7 +2,12 @@ import type { ActivityId } from './activities';
 
 export const practiceCount = 100;
 export const memoryPracticeId = 'daily-memory';
-export const nextQuestionDelayMs = 1800;
+export const roundFeedbackDelayMs = 1400;
+export type PracticeLevel = 1 | 2 | 3;
+
+export function practiceLevel(displayedNumber: number): PracticeLevel {
+  return displayedNumber <= 50 ? 1 : displayedNumber <= 75 ? 2 : 3;
+}
 
 export function isGroupedLanguageWorksheet(source: string) {
   return ['31', '35', '60', '90', '92'].includes(source);
@@ -36,6 +41,11 @@ export function nextPracticePartLabel(source: string, domain: ActivityId) {
 
 export type PracticeTrack = { id: string; source: string; domain: ActivityId; title: string };
 export type WorksheetProgress = { originalDone?: boolean; practiceDone: number };
+export type PracticeDestination = { id: string; checkpoint?: number; review?: boolean; reviewRound?: number };
+export type RoundCompletion = { id: string } & (
+  | { kind: 'original'; answer: string; exerciseId?: string; requireCorrect?: boolean }
+  | { kind: 'practice'; number: number; checkpoint: number; review?: boolean }
+);
 
 export function practiceOffset(id: string) {
   return id === memoryPracticeId ? 0 : 1;
@@ -43,6 +53,18 @@ export function practiceOffset(id: string) {
 
 export function practiceLimit(id: string) {
   return practiceCount - practiceOffset(id);
+}
+
+export function nextPracticeRound(round: RoundCompletion): PracticeDestination | undefined {
+  const number = round.kind === 'original' ? 0 : round.number;
+  if (number >= practiceLimit(round.id)) return undefined;
+  return round.kind === 'practice' && round.review
+    ? { id: round.id, review: true, reviewRound: number + 1 }
+    : { id: round.id, checkpoint: number };
+}
+
+export function roundCompletionMessage(displayedNumber: number) {
+  return displayedNumber === practiceCount ? '100회차를 모두 완료했어요.' : `${displayedNumber}회차를 완료했어요.`;
 }
 
 export function questionProgress(number: number) {

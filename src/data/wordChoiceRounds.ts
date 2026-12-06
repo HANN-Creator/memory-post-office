@@ -1,4 +1,5 @@
 import { foodWordEntries } from './foodWordEntries';
+import { practiceLevel, type PracticeLevel } from './practiceSequence';
 
 type SymbolPictures = { kind: 'symbols'; symbols: readonly string[] };
 type AtlasPictures = { kind: 'atlas'; source: string; indices: readonly number[] };
@@ -83,23 +84,24 @@ function blank(answer: string, distractors: readonly string[], order: number): B
   return { answer, options };
 }
 
-export function proverbRound(number: number): WordChoiceRound {
+export function proverbRound(number: number, level: PracticeLevel = practiceLevel(number)): WordChoiceRound {
   const index = (number - 1) % proverbs.length;
   const [before, first, middle, second, after, firstWrong, secondWrong, pictures] = proverbs[index];
-  const firstPass = number <= proverbs.length;
+  const firstBlank = level !== 2 || index < 2;
+  const secondBlank = index < 2 || level > 1;
   return {
     kind: 'word-choices',
     topic: 'proverb',
     prompt: proverbInstruction,
     sentence: before + first + middle + second + after,
-    segments: [before, firstPass ? blank(first, firstWrong, number) : first, middle,
-      !firstPass || index < 2 ? blank(second, secondWrong, number + 1) : second, after],
+    segments: [before, firstBlank ? blank(first, firstWrong, number) : first, middle,
+      secondBlank ? blank(second, secondWrong, number + 1) : second, after],
     pictures: index < 2 ? { kind: 'atlas', source: '31', indices: [index * 2, index * 2 + 1] } : { kind: 'symbols', symbols: pictures },
     alternateColor: index % 2 === 1,
   };
 }
 
-export function foodWordRound(number: number): WordChoiceRound {
+export function foodWordRound(number: number, level: PracticeLevel = practiceLevel(number)): WordChoiceRound {
   const index = (number - 1) % foodWordEntries.length;
   const [word, missing, distractors, pictures, hint] = foodWordEntries[index];
   return {
@@ -109,7 +111,7 @@ export function foodWordRound(number: number): WordChoiceRound {
     sentence: word,
     segments: [word.slice(0, missing), blank(word[missing], distractors, number), word.slice(missing + 1)],
     pictures: typeof pictures === 'number' ? { kind: 'atlas', source: '35', indices: [pictures] } : { kind: 'symbols', symbols: pictures },
-    hint,
+    hint: level === 3 ? undefined : level === 2 ? hint?.split(/[.!?]/u)[0] : hint,
     alternateColor: false,
   };
 }

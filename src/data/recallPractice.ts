@@ -1,5 +1,6 @@
 import { recallStories } from './recallStories';
 import { singers } from './practiceVocabulary';
+import type { PracticeLevel } from './practiceSequence';
 
 type Shuffle = <T>(items: readonly T[], seed: number) => T[];
 
@@ -18,7 +19,7 @@ export type WeatherKind = 'partly' | 'sunny' | 'rainy' | 'cloudy' | 'snowy' | 'w
 export type WeatherRound = {
   kind: 'weather-table'; prompt: string; month?: number;
   forecast: readonly { day: string; label: string; icon: WeatherKind }[];
-  questions: readonly { prompt: string; weather: WeatherKind; answer: string; options: readonly string[] }[];
+  questions: readonly { prompt: string; weather: WeatherKind; answer: string; options: readonly string[]; before?: boolean }[];
 };
 
 const weatherLabels = { partly: '구름 낀 맑음', sunny: '맑음', rainy: '비', cloudy: '흐림', snowy: '눈', windy: '바람' };
@@ -35,8 +36,8 @@ function pairs<T>(entries: readonly T[]): [T, T][] {
   return entries.flatMap((entry, index) => entries.slice(index + 1).map(other => [entry, other] as [T, T]));
 }
 
-function weatherRound(index: number, seed: number, shuffle: Shuffle): WeatherRound {
-  const first = index < 0 ? 5 : 1 + Math.floor(index / 12) * 3;
+function weatherRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): WeatherRound {
+  const first = index < 0 ? 5 : 1 + Math.floor(index / 12) * 2;
   const month = 1 + index % 12;
   const seasonal: WeatherKind = [12, 1, 2].includes(month) ? 'snowy' : 'rainy';
   const types: readonly WeatherKind[] = index < 0 ? ['partly', 'rainy', 'sunny'] :
@@ -44,7 +45,7 @@ function weatherRound(index: number, seed: number, shuffle: Shuffle): WeatherRou
   const [firstKind, secondKind, pairKind] = types;
   const icons = [firstKind, pairKind, secondKind, pairKind];
   const forecast = (index < 0 ? icons : shuffle(icons, seed)).map((icon, position) =>
-    ({ day: `${first + position}일`, label: weatherLabels[icon], icon }));
+    ({ day: `${first + position * level}일`, label: weatherLabels[icon], icon }));
   const dates = forecast.map(item => item.day);
   const pairDays = forecast.filter(item => item.icon === pairKind).map(item => item.day).join(', ');
   const otherPairs = pairs(dates).map(pair => pair.join(', ')).filter(pair => pair !== pairDays);
@@ -53,11 +54,15 @@ function weatherRound(index: number, seed: number, shuffle: Shuffle): WeatherRou
     month: index < 0 ? undefined : month,
     forecast,
     questions: [
-      ...[firstKind, secondKind].map((icon, position) => ({
-        prompt: `${weatherClues[icon]} 날은 며칠일까요?`, weather: icon,
-        answer: forecast.find(item => item.icon === icon)!.day,
-        options: shuffle(dates, seed + 15 + position * 22),
-      })),
+      ...[firstKind, secondKind].map((icon, position) => {
+        const indexInTable = forecast.findIndex(item => item.icon === icon);
+        const before = level === 3 && position === 1 && indexInTable > 0;
+        return {
+          prompt: before ? `표에서 ${weatherClues[icon]} 날의 바로 앞 칸은 며칠일까요?` : `${weatherClues[icon]} 날은 며칠일까요?`,
+          weather: icon, before, answer: forecast[indexInTable - (before ? 1 : 0)].day,
+          options: shuffle(dates, seed + 15 + position * 22),
+        };
+      }),
       { prompt: `${weatherClues[pairKind]} 날은 며칠, 며칠일까요?`, weather: pairKind, answer: pairDays,
         options: shuffle([pairDays, ...shuffle(otherPairs, seed + 49).slice(0, 3)], seed + 62) },
     ],
@@ -100,21 +105,21 @@ function initials(name: string, visiblePosition: number) {
     position === visiblePosition ? letter : consonants[Math.floor((letter.charCodeAt(0) - 0xAC00) / 588)]).join(' ');
 }
 
-function singerRound(index: number, seed: number, shuffle: Shuffle): RecallChoice[] {
+function singerRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): RecallChoice[] {
   const ordered = shuffle(singerBank, 1134 + Math.floor(Math.max(index, 0) / singerBank.length) * 13);
   const entries: readonly (readonly [string, string, string])[] = index < 0 ? firstSingers
     : Array.from({ length: 5 }, (_, part) => {
       const { name, song } = ordered[(index * 7 + part) % ordered.length];
-      return [initials(name, (index + part) % name.length), song, name] as const;
+      return [initials(name, level === 3 ? -1 : (index + part) % name.length), song, name] as const;
     });
   return entries.map(([hint, song, answer], part) => ({
     kind: 'recall-choice', prompt: '이 노래를 부른 가수는 누구일까요?',
     song, initials: hint, spokenPrompt: `${song}. 이 노래를 부른 가수는 누구일까요?`, answer,
-    options: answerOptions(answer, singerBank.map(entry => entry.name), seed + part * 79, shuffle),
+    options: answerOptions(answer, singerBank.map(entry => entry.name).filter(name => level === 1 || answer.length === name.length), seed + part * 79, shuffle),
   }));
 }
 
-function storyRound(index: number, seed: number, shuffle: Shuffle): RecallChoice {
+function storyRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): RecallChoice {
   if (index < 0) {
     const prompt = '흥부에게 박씨를 물어다 준 새는 무엇일까요?';
     const story = '흥부는 다리가 부러진 새 한 마리를 정성껏 돌봤어요. 이듬해 봄, 그 새가 흥부에게 박씨를 물어다 주었어요.';
@@ -124,9 +129,10 @@ function storyRound(index: number, seed: number, shuffle: Shuffle): RecallChoice
       options: answerOptions('제비', ['까치', '참새', '기러기'], seed, shuffle),
     };
   }
-  const [heading, story, scenery, glyphs, ...questions] = recallStories[index % recallStories.length];
+  const [heading, passage, scenery, glyphs, ...questions] = recallStories[index % recallStories.length];
   const variant = Math.floor(index / recallStories.length);
   const [prompt, answer, ...alternatives] = questions[variant % questions.length];
+  const story = level === 3 ? passage.split(/(?<=\.)\s/u)[0] : passage;
   return {
     kind: 'recall-choice', prompt, heading, story, spokenPrompt: `${story} ${prompt}`,
     art: { kind: 'scene', scenery, glyphs, variant }, answer,
@@ -141,12 +147,13 @@ const objects = [
   ['장구', '악기'], ['북', '악기'], ['징', '악기'], ['소고', '악기'], ['꽹과리', '악기'],
 ] as const;
 
-function objectRound(index: number, seed: number, shuffle: Shuffle): RecallChoice[] {
+function objectRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): RecallChoice[] {
   const prompts = pairs(objects).slice(1);
   const items = index < 0 ? [objects[0], objects[1]] : shuffle(prompts, 17059)[index % prompts.length];
   return items.map(([answer, group], part) => ({
     kind: 'recall-choice', prompt: '이 물건의 이름을 골라보세요.', answer,
-    options: answerOptions(answer, objects.filter(([, category]) => category === group).map(([name]) => name), seed + part * 79, shuffle),
+    options: answerOptions(answer, objects.filter(([, category]) => index < 0 || level === 3 ? category === group : level === 2 || category !== group)
+      .map(([name]) => name), seed + part * 79, shuffle),
     art: index < 0 ? { kind: 'atlas', source: '59', index: part } : { kind: 'object', item: answer, variant: (index + part) % 4 },
   }));
 }
@@ -163,18 +170,19 @@ const placeGroups: readonly Places[] = [
   { answer: '대교', scenery: 'water', glyphs: ['🌉', '🌊', '🚗'], names: ['한남', '마포', '반포', '성산', '잠실', '동작'] },
 ];
 
-function placeRound(index: number, seed: number, shuffle: Shuffle): RecallChoice {
+function placeRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): RecallChoice {
   const pairsByGroup = placeGroups.flatMap(group => pairs(group.names).map(names => ({ group, names }))).slice(1);
   const { group, names } = index < 0 ? { group: placeGroups[0], names: [placeGroups[0].names[0], placeGroups[0].names[1]] }
     : shuffle(pairsByGroup, 17085)[index % pairsByGroup.length];
-  const blank = '□'.repeat(group.answer.length);
+  const blank = level === 3 ? '□' : '□'.repeat(group.answer.length);
   const suffix = group.end ? ` ${group.end}` : '';
   const places: [string, string] = [`${names[0]} ${blank}${suffix}`, `${names[1]} ${blank}${suffix}`];
   const prompt = '두 이름에 공통으로 들어갈 말을 골라보세요.';
   const alternatives = group.answer === '한옥' ? ['벽화', '어촌', '민속']
     : group.answer === '대교' ? ['댐', '온천', '해수욕장'] : placeGroups.map(other => other.answer);
   return {
-    kind: 'recall-choice', prompt, places, spokenPrompt: `${places.map(name => name.replace(blank, '빈칸')).join('. ')}. ${prompt}`,
+    kind: 'recall-choice', prompt, places, heading: index >= 0 && level === 1 ? `첫 글자 · ${group.answer[0]}` : undefined,
+    spokenPrompt: `${places.map(name => name.replace(blank, '빈칸')).join('. ')}. ${prompt}`,
     answer: group.answer, options: answerOptions(group.answer, alternatives, seed, shuffle),
     art: index < 0 ? { kind: 'atlas', source: '85', index: 0 } : { kind: 'scene', scenery: group.scenery, glyphs: group.glyphs, variant: index % 4 },
   };
@@ -228,10 +236,10 @@ const yutSetups = yutNames.map((_, index) => {
     .map(black => [white, black] as const));
 });
 
-function yutRound(index: number, seed: number, shuffle: Shuffle): YutRound {
-  const spaces = index < 0 ? 1 : 1 + index % 5;
+function yutRound(index: number, seed: number, shuffle: Shuffle, level: PracticeLevel): YutRound {
+  const spaces = index < 0 ? 1 : level + index % 3;
   const setups = yutSetups[spaces - 1];
-  const [white, black] = index < 0 ? originalLanes : setups[(Math.floor(index / 5) * 67 + 93) % setups.length];
+  const [white, black] = index < 0 ? originalLanes : setups[(index * 67 + 93) % setups.length];
   return {
     kind: 'yut-board', prompt: '윷 이름을 고른 뒤 흰 말과 검은 말을 옮겨보세요.',
     sticks: index < 0 ? [true, false, false, false] : shuffle(Array.from({ length: 4 }, (_, stick) => spaces !== 5 && stick < spaces), seed),
@@ -241,14 +249,14 @@ function yutRound(index: number, seed: number, shuffle: Shuffle): YutRound {
   };
 }
 
-export function recallParts(source: string, index: number, seed: number, shuffle: Shuffle): (RecallChoice | WeatherRound | YutRound)[] | undefined {
+export function recallParts(source: string, index: number, seed: number, shuffle: Shuffle, level: PracticeLevel = 1): (RecallChoice | WeatherRound | YutRound)[] | undefined {
   switch (source) {
-    case '12': return [weatherRound(index, seed, shuffle)];
-    case '34': return singerRound(index, seed, shuffle);
-    case '43': return [storyRound(index, seed, shuffle)];
-    case '59': return objectRound(index, seed, shuffle);
-    case '85': return [placeRound(index, seed, shuffle)];
-    case '93': return [yutRound(index, seed, shuffle)];
+    case '12': return [weatherRound(index, seed, shuffle, level)];
+    case '34': return singerRound(index, seed, shuffle, level);
+    case '43': return [storyRound(index, seed, shuffle, level)];
+    case '59': return objectRound(index, seed, shuffle, level);
+    case '85': return [placeRound(index, seed, shuffle, level)];
+    case '93': return [yutRound(index, seed, shuffle, level)];
     default: return undefined;
   }
 }

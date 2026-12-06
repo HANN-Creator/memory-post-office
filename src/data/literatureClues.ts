@@ -115,9 +115,11 @@ type LiteratureQuestion = SourceWorksheetTask & {
   fields: readonly [{ prompt: string; answer: string }];
 };
 
+const orderedWorks = [works[0], ...works.slice(1).sort((left, right) => left[1].length - right[1].length)];
+
 export function literatureQuestion(displayedNumber: number): LiteratureQuestion {
-  const index = (displayedNumber - 1) % works.length;
-  const [work, story, answer, wrongA, wrongB] = works[index];
+  const index = (displayedNumber - 1) % orderedWorks.length;
+  const [work, story, answer, wrongA, wrongB] = orderedWorks[index];
   const sharedBlank = story.indexOf('○○') !== story.lastIndexOf('○○');
   return {
     work,

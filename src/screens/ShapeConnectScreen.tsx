@@ -1,17 +1,12 @@
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { randomUUID } from 'expo-crypto';
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ServiceNotice } from '../components/ServiceNotice';
+import { useAfterRoundFeedback } from '../components/useAfterRoundFeedback';
 import { ShapeConnectBoard } from '../components/ShapeConnectBoard';
 import { exampleConnections, shapePuzzles, type ShapeConnection } from '../data/shapeConnect';
 import { questionProgress } from '../data/practiceSequence';
-import { authErrorMessage } from '../services/auth';
-import { dataService } from '../services/data';
-import { recordOriginal } from '../services/practiceProgress';
-import { useSession } from '../services/session';
 import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 import type { ActivityStackScreenProps } from '../navigation/types';
@@ -19,8 +14,6 @@ import type { ActivityStackScreenProps } from '../navigation/types';
 type Phase = 'example' | 'puzzle';
 
 export function ShapeConnectScreen({ navigation }: ActivityStackScreenProps<'ShapeConnect'>) {
-  const session = useSession();
-  const requestId = useRef('');
   const { contentWidth, tablet, height } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
   const boardSize = fitActivityBoard(contentWidth, Math.min(tablet ? 610 : 460, Math.max(240, height * 0.76)));
@@ -30,8 +23,6 @@ export function ShapeConnectScreen({ navigation }: ActivityStackScreenProps<'Sha
   const [connections, setConnections] = useState<ShapeConnection[]>([]);
   const [boardVersion, setBoardVersion] = useState(0);
   const [hint, setHint] = useState('다른 도형을 피하며 같은 모양까지 손가락으로 선을 그어 주세요.');
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
   const puzzle = shapePuzzles[puzzleIndex];
   const complete = connections.length === puzzle.pairs.length;
   const lastPuzzle = puzzleIndex === shapePuzzles.length - 1;
@@ -48,42 +39,27 @@ export function ShapeConnectScreen({ navigation }: ActivityStackScreenProps<'Sha
   }
 
   function next() {
-    if (!complete) return;
-    if (lastPuzzle) {
-      void finishActivity();
-      return;
-    }
+    if (!complete || lastPuzzle) return;
     setPuzzleIndex(value => value + 1);
     setConnections([]);
     setBoardVersion(value => value + 1);
     setHint('새 그림이에요. 같은 모양 네 쌍을 찾아 연결해 주세요.');
   }
 
-  async function finishActivity() {
-    if (busy || !complete || !lastPuzzle) return;
-    setNotice('');
-    setBusy(true);
-    try {
-      if (session) {
-        if (!requestId.current) requestId.current = randomUUID();
-        await dataService.submitExercise(requestId.current, 'shape-connect-worksheet-3', 'completed');
-      }
-      await recordOriginal(session?.user.id ?? 'local', 'worksheet-spatial-3', 'spatial');
-      if (navigation.isFocused()) navigation.replace('DailyPractice', {
-        id: 'worksheet-spatial-3', checkpoint: 0, originalFinishedThisSession: true,
-      });
-    } catch (error) {
-      setNotice(authErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+  useAfterRoundFeedback(complete && lastPuzzle && phase === 'puzzle', () => {
+    const count = shapePuzzles.slice(1).reduce((total, item) => total + item.pairs.length, 0);
+    navigation.replace('ActivityComplete', {
+      activityId: 'spatial', count, correct: count, activityTitle: '같은 모양 연결하기',
+      summary: '같은 모양을 모두 연결했어요.',
+      round: { kind: 'original', id: 'worksheet-spatial-3', exerciseId: 'shape-connect-worksheet-3', answer: 'completed' },
+    });
+  });
 
   const audio = '다른 도형을 피해 같은 모양끼리 손가락으로 선을 그어 이어 주세요.';
 
   return <DetailLayout title="같은 모양 연결하기" badge={`시공간능력 · ${questionProgress(1)}`} description="같은 모양 두 개를 선으로 이어 보세요."
     questionAudio={audio} questionPage={phase === 'puzzle' ? puzzleIndex : undefined}
-    questionResetKey={busy ? 'saving' : null} onBack={() => navigation.goBack()}>
+    onBack={() => navigation.goBack()}>
     {phase === 'example' && <>
       <View style={styles.noticeCard}>
         <Text style={styles.noticeTitle}>먼저 예시를 살펴봐요</Text>
@@ -103,9 +79,10 @@ export function ShapeConnectScreen({ navigation }: ActivityStackScreenProps<'Sha
       </View>
       <ShapeConnectBoard key={`${puzzle.number}-${boardVersion}`} puzzle={puzzle} connections={connections} size={boardSize} onConnect={connect} onHint={setHint} disabled={complete} />
       <Text accessibilityLiveRegion="polite" style={styles.hint}>{complete ? '네 쌍을 모두 연결했어요!' : hint}</Text>
-      <ServiceNotice message={notice} />
-      {complete ? <PrimaryButton title={lastPuzzle ? '다음 회차 풀기' : '다음 그림으로'} busy={busy} onPress={next} style={styles.primary} /> : <PrimaryButton title="마지막 선 지우기" disabled={!connections.length} onPress={undo} style={styles.secondary} />}
-      <Pressable accessibilityRole="button" disabled={busy} onPress={() => setPhase('example')} style={styles.exampleButton}><Text style={styles.exampleText}>예시 다시 보기</Text></Pressable>
+      {complete
+        ? !lastPuzzle && <PrimaryButton title="다음 그림으로" onPress={next} style={styles.primary} />
+        : <PrimaryButton title="마지막 선 지우기" disabled={!connections.length} onPress={undo} style={styles.secondary} />}
+      <Pressable accessibilityRole="button" disabled={complete && lastPuzzle} onPress={() => setPhase('example')} style={styles.exampleButton}><Text style={styles.exampleText}>예시 다시 보기</Text></Pressable>
     </>}
 
   </DetailLayout>;

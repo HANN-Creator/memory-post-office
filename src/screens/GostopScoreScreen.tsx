@@ -1,34 +1,25 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
-import { randomUUID } from 'expo-crypto';
 import { DetailLayout } from '../components/DetailLayout';
-import { PrimaryButton } from '../components/PrimaryButton';
-import { ServiceNotice } from '../components/ServiceNotice';
+import { useAfterRoundFeedback } from '../components/useAfterRoundFeedback';
 import { gostopCardGroups, gostopScoreAnswer, gostopScoreChoices, gostopScoreExerciseId } from '../data/gostopScore';
 import { GostopBoard } from '../components/GostopBoard';
 import { questionProgress } from '../data/practiceSequence';
 import { playSound } from '../features/sound/sounds';
 import type { ActivityStackScreenProps } from '../navigation/types';
-import { authErrorMessage } from '../services/auth';
-import { dataService } from '../services/data';
-import { useSession } from '../services/session';
 import { colors, fonts } from '../theme';
 
 const problem = '설날 영희네 집에서 가족끼리 고스톱을 쳤어요. 영희가 모은 패는 모두 몇 점일까요?';
 const audio = '영희가 모은 패는 모두 몇 점일까요?';
 
 export function GostopScoreScreen({ navigation }: ActivityStackScreenProps<'GostopScore'>) {
-  const session = useSession();
   const { contentWidth, fontScale, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const sideBySide = contentWidth >= 740 && fontScale <= 1.25;
   const boardWidth = fitActivityBoard(sideBySide ? (contentWidth - 20) * 0.57 : contentWidth, tablet ? 620 : 460, 2);
-  const requestId = useRef('');
   const [selected, setSelected] = useState<number | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
   const correct = selected === gostopScoreAnswer;
 
   function choose(score: number) {
@@ -37,32 +28,13 @@ export function GostopScoreScreen({ navigation }: ActivityStackScreenProps<'Gost
     if (score === gostopScoreAnswer) void playSound('correct');
   }
 
-  async function finishActivity() {
-    if (busy || !correct) return;
-    setNotice('');
-    if (session) {
-      setBusy(true);
-      try {
-        if (!requestId.current) requestId.current = randomUUID();
-        const result = await dataService.submitExercise(requestId.current, gostopScoreExerciseId, String(selected));
-        if (!result.correct) {
-          setNotice('활동 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
-          setBusy(false);
-          return;
-        }
-      } catch (error) {
-        setNotice(authErrorMessage(error));
-        setBusy(false);
-        return;
-      }
-      setBusy(false);
-    }
-    if (navigation.isFocused()) navigation.replace('ActivityComplete', {
-      activityId: 'attention', count: 1, correct: 1, saved: !!session,
+  useAfterRoundFeedback(correct, () => {
+    navigation.replace('ActivityComplete', {
+      activityId: 'attention', count: 1, correct: 1,
       activityTitle: '고스톱 점수 계산하기', summary: `오광 15점, 고도리 5점, 피 1점을 더해 ${gostopScoreAnswer}점이에요.`,
-      practiceId: 'worksheet-attention-6',
+      round: { kind: 'original', id: 'worksheet-attention-6', exerciseId: gostopScoreExerciseId, answer: String(gostopScoreAnswer), requireCorrect: true },
     });
-  }
+  });
 
   return <View style={styles.screen}>
     <DetailLayout title="고스톱 점수 계산하기" badge={`주의집중력 · ${questionProgress(1)}`}
@@ -115,10 +87,6 @@ export function GostopScoreScreen({ navigation }: ActivityStackScreenProps<'Gost
         <View style={styles.totalRow}><Text style={styles.totalLabel}>모두</Text><Text style={styles.totalValue}>{gostopScoreAnswer}점</Text></View>
       </View>}
     </DetailLayout>
-    <View style={styles.footer}>
-      <ServiceNotice message={notice} />
-      <PrimaryButton title="활동 마치기" disabled={!correct} busy={busy} onPress={() => void finishActivity()} />
-    </View>
   </View>;
 }
 
@@ -152,7 +120,6 @@ const baseStyles = StyleSheet.create({
   totalRow: { minHeight: 67, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 15, marginTop: 8, borderRadius: 16, backgroundColor: '#E6F2DF' },
   totalLabel: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink, includeFontPadding: false },
   totalValue: { fontFamily: fonts.bold, fontSize: 27, lineHeight: 40, color: '#3A6938', includeFontPadding: false },
-  footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: '#FFFDF8', borderTopWidth: 1, borderTopColor: '#EBE8DA' },
   pressed: { opacity: 0.78 },
 });
 

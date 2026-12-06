@@ -3,6 +3,7 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ActivityId } from '../data/activities';
 import type { ActivityCompletion } from '../data/exercises';
+import type { PracticeDestination } from '../data/practiceSequence';
 
 export type HomeStackParamList = {
   HomeOverview: undefined;
@@ -15,7 +16,7 @@ export type ActivityStackParamList = {
   ActivityDetail: { id: ActivityId };
   WorksheetLibrary: { id: ActivityId };
   WorksheetPlay: { id: string };
-  DailyPractice: { id: string; review?: boolean; checkpoint?: number; originalFinishedThisSession?: boolean };
+  DailyPractice: PracticeDestination;
   PictureMatch: undefined;
   ActivityPlay: { id: ActivityId; startExerciseId?: string };
   ActivityComplete: ActivityCompletion;

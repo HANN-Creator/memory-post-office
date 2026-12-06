@@ -1,6 +1,7 @@
 import type { Line, Point } from './practiceRounds';
 import type { Scramble } from './illustratedPractice';
 import type { Cell, ShapeKind, ShapePuzzle } from './shapeConnect';
+import type { PracticeLevel } from './practiceSequence';
 
 export const spatialSigns = [
   '수영 금지', '촬영 금지', '흡연 금지', '주차 금지', '자전거 출입 금지',
@@ -56,7 +57,7 @@ function gridPoint([x, y]: GridPoint, columns: number, rows: number): Point {
   return [(x + 0.5) / columns, (y + 0.5) / rows];
 }
 
-export function spatialTrace(source: '75' | '80', index: number, panel: number, shuffle: Scramble): Line {
+export function spatialTrace(source: '75' | '80', index: number, panel: number, shuffle: Scramble, level: PracticeLevel = 1): Line {
   const fish = source === '75';
   const rows = fish ? 6 : 5;
   const bank = fish ? originalFishTraces : [...originalShapeTraces, ...moreShapeTraces];
@@ -66,7 +67,7 @@ export function spatialTrace(source: '75' | '80', index: number, panel: number, 
       // Build a new continuous trail on the grid, with no repeated dots.
       const xy = (node: number): GridPoint => [node % 5, Math.floor(node / 5)];
       const seed = (index + 1) * 193 + panel * 43;
-      const length = 7 + Math.floor(index / 33);
+      const length = 5 + level * 2;
       const build = (nodes: number[]): number[] | undefined => {
         if (nodes.length === length) return nodes;
         const [x, y] = xy(nodes.at(-1)!);
@@ -82,21 +83,24 @@ export function spatialTrace(source: '75' | '80', index: number, panel: number, 
       route = build([shuffle(Array.from({ length: 30 }, (_, i) => i), seed)[0]])!.map(xy);
     } else {
       const variant = index + panel * 31;
-      const turn = Math.floor(variant / bank.length) % 4;
-      const mirror = Math.floor(variant / (bank.length * 4)) % 2 === 1;
-      route = bank[variant % bank.length].map(([x, y]): GridPoint => {
+      const ordered = [...bank].sort((a, b) => a.length - b.length);
+      const group = ordered.slice((level - 1) * 3, level === 3 ? ordered.length : level * 3);
+      const turn = Math.floor(variant / group.length) % 4;
+      const mirror = Math.floor(variant / (group.length * 4)) % 2 === 1;
+      route = group[variant % group.length].map(([x, y]): GridPoint => {
         if (mirror) x = 4 - x;
         for (let i = 0; i < turn; i++) [x, y] = [4 - y, x];
         return [x, y];
       });
       // Vary the placement of lines inside the board as well as the silhouette.
-      if (variant >= bank.length * 8) route = route.map(([x, y]) => [x === 4 ? 3 : x, y]);
+      if (Math.floor(variant / (group.length * 8)) % 2 === 1) route = route.map(([x, y]) => [x === 4 ? 3 : x, y]);
+      if (Math.floor(variant / (group.length * 16)) % 2 === 1) route = route.map(([x, y]) => [x, y === 4 ? 3 : y]);
       route = route.filter(([x, y], position) => position === 0 || x !== route[position - 1][0] || y !== route[position - 1][1]);
     }
   }
   return {
     kind: 'trace', prompt: '보기의 점과 선을 보고 같은 모양을 직접 그려보세요.',
-    paths: [route.map(point => gridPoint(point, 5, rows))], dotGrid: { columns: 5, rows, showEnds: fish },
+    paths: [route.map(point => gridPoint(point, 5, rows))], dotGrid: { columns: 5, rows, showEnds: fish && (index < 0 || level < 3) },
   };
 }
 
@@ -105,7 +109,7 @@ const neighbors = gridCells.map(({ row, col }) => gridCells.flatMap((cell, i) =>
   Math.abs(row - cell.row) + Math.abs(col - cell.col) === 1 ? [i] : []));
 const shapes: readonly ShapeKind[] = ['circle', 'triangle', 'square', 'diamond'];
 
-export function generatedShapePuzzle(number: number, panel: number, shuffle: Scramble): ShapePuzzle {
+export function generatedShapePuzzle(number: number, panel: number, shuffle: Scramble, level: PracticeLevel = 1): ShapePuzzle {
   // Reserve a hidden, non-intersecting path for each pair before publishing
   // its endpoints. Every board therefore has an orthogonal solution.
   const seed = number * 367 + panel * 1129;
@@ -113,7 +117,7 @@ export function generatedShapePuzzle(number: number, panel: number, shuffle: Scr
   const search = (path: number[], left: number): number[] | undefined => {
     if (left === 0) {
       const start = gridCells[path[0]], end = gridCells[path.at(-1)!];
-      return Math.abs(start.row - end.row) + Math.abs(start.col - end.col) >= 2 ? path : undefined;
+      return Math.abs(start.row - end.row) + Math.abs(start.col - end.col) >= Math.min(level + 1, path.length - 1) ? path : undefined;
     }
     for (const next of shuffle(neighbors[path.at(-1)!], seed + left * 41 + path[0])) {
       if (used.has(next) || path.includes(next)) continue;
@@ -124,7 +128,7 @@ export function generatedShapePuzzle(number: number, panel: number, shuffle: Scr
   const fill = (i: number): ShapePuzzle['pairs'] | undefined => {
     if (i === shapes.length) return [];
     const starts = shuffle(gridCells.map((_, index) => index), seed + i * 231);
-    const preferred = 2 + ((number + i + panel) % 3);
+    const preferred = level + 1 + ((number + i + panel) % 2);
     for (const length of [preferred, 2]) {
       for (const start of starts) {
         if (used.has(start)) continue;
@@ -183,7 +187,10 @@ for (const width of [3, 4]) {
   }
 }
 
-export function orthogonalTraces(index: number, shuffle: Scramble): GridPoint[][] {
-  const ordered = shuffle(orthogonalBank, 1816);
-  return [0, 31, 67].map(offset => ordered[(index + offset) % ordered.length]);
+export function orthogonalTraces(index: number, shuffle: Scramble, level: PracticeLevel = 1): GridPoint[][] {
+  const sorted = shuffle(orthogonalBank, 1816).sort((a, b) => a.length - b.length);
+  const size = Math.floor(sorted.length / 3);
+  const group = sorted.slice((level - 1) * size, level === 3 ? sorted.length : level * size);
+  const cycle = Math.floor(index / group.length);
+  return [0, 31, 67].map((offset, panel) => group[(index + offset + cycle * (panel + 1) * 3) % group.length]);
 }

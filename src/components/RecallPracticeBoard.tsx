@@ -39,7 +39,8 @@ export function RecallChoiceBoard({ part, disabled, onCorrect }: { part: RecallC
   const { contentWidth, tablet } = useActivityLayout();
   const [selected, setSelected] = useState<string | null>(null);
   const solved = selected === part.answer;
-  const size = fitActivityBoard(contentWidth, tablet ? 320 : 230, part.art?.kind === 'scene' ? 74 : 52);
+  const wideArtwork = part.art?.kind === 'atlas' && part.art.source === '85';
+  const size = fitActivityBoard(contentWidth, wideArtwork ? tablet ? 500 : 320 : tablet ? 320 : 230, part.art?.kind === 'scene' ? 74 : 52);
   const artSize = part.art?.kind === 'scene' ? Math.min(size, (contentWidth - 48) / 1.45) : size;
   return <View style={styles.card}>
     {part.heading && <Text style={styles.heading}>{part.heading}</Text>}

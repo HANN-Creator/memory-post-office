@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "추억우체국",
+    "name": "뇌춘시대",
     "slug": "memory-post-office",
     "scheme": "memorypostoffice",
-    "version": "1.0.5",
+    "version": "1.0.9",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,12 @@
     },
     "android": {
       "package": "com.hanncreator.memorypostoffice",
-      "versionCode": 6,
+      "versionCode": 10,
+      "adaptiveIcon": {
+        "backgroundColor": "#F7F5E9",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false
     },
@@ -24,9 +29,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#FFF7DC",
-          "image": "./assets/icon.png",
-          "imageWidth": 120
+          "backgroundColor": "#F7F5E9",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160
         }
       ],
       [

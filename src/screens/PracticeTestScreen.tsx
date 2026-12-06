@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { PracticeQuestion } from '../components/PracticeQuestion';
+import { useAfterRoundFeedback } from '../components/useAfterRoundFeedback';
 import { activities, type ActivityId } from '../data/activities';
 import { practiceParts, worksheetStarterParts } from '../data/practiceRounds';
-import { isContinuousWorksheet, nextPracticePartLabel, nextQuestionDelayMs, practiceCount, type PracticeTrack } from '../data/practiceSequence';
+import { nextPracticePartLabel, practiceCount, roundCompletionMessage, type PracticeTrack } from '../data/practiceSequence';
 import { practiceTestFirstQuestion, practiceTestMinimum, practiceTestRound, practiceTracks } from '../data/practiceTest';
 import { koreanWordWrap, useResponsiveTextStyles } from '../layout';
 import { colors, fonts } from '../theme';
+import { ActivityCompletionPage } from './ActivityCompleteScreen';
 
 type TestStack = {
   PracticeTestList: undefined;
@@ -99,7 +101,7 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
   }, [track.source, number, displayedNumber]);
   const [step, setStep] = useState(0);
   const [correct, setCorrect] = useState(false);
-  const continuous = isContinuousWorksheet(track.source);
+  const [complete, setComplete] = useState(false);
   const finalPart = step === parts.length - 1;
   const onCorrect = useCallback(() => setCorrect(true), []);
   const nextPart = useCallback(() => {
@@ -107,13 +109,14 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
     setStep(value => value + 1);
   }, []);
 
-  useEffect(() => {
-    if (!correct) return;
-    const timer = continuous && finalPart && displayedNumber < practiceCount
-      ? setTimeout(() => onChange(displayedNumber + 1), nextQuestionDelayMs)
-      : track.source === '79' && !finalPart ? setTimeout(nextPart, 1400) : undefined;
-    return () => clearTimeout(timer);
-  }, [continuous, correct, displayedNumber, finalPart, nextPart, onChange, track.source]);
+  useAfterRoundFeedback(correct && !complete && (finalPart || track.source === '79'), () => {
+    if (finalPart) setComplete(true);
+    else nextPart();
+  });
+
+  if (complete) return <ActivityCompletionPage title={track.title} summary={roundCompletionMessage(displayedNumber)} saved={false}
+    onPractice={displayedNumber < practiceCount ? () => onChange(displayedNumber + 1) : undefined}
+    onHome={onBack} homeLabel="활동 고르기" />;
 
   return <PracticeQuestion track={track} part={parts[step]} number={number} displayedNumber={displayedNumber} step={step}
     partCount={parts.length} onBack={onBack} onCorrect={onCorrect} controls={<View style={styles.controls}>
@@ -129,8 +132,6 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
     <View style={styles.section}>
       {correct && !finalPart && track.source !== '79' &&
         <PrimaryButton title={nextPracticePartLabel(track.source, track.domain)} onPress={nextPart} />}
-      {correct && finalPart && (!continuous || displayedNumber === practiceCount) &&
-        <Text accessibilityLiveRegion="polite" style={styles.label}>{continuous ? '마지막 문항을 완료했어요.' : '테스트 문항을 완료했어요.'}</Text>}
     </View>
   </PracticeQuestion>;
 }

@@ -1,32 +1,73 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { randomUUID } from 'expo-crypto';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { AppIcon } from '../components/AppIcon';
 import { ActivityFamilyShare } from '../components/ActivityFamilyShare';
 import { CelebrationStamp } from '../components/CelebrationStamp';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { ServiceNotice } from '../components/ServiceNotice';
 import { activities } from '../data/activities';
 import { displayName } from '../data/displayName';
+import { nextPracticeRound } from '../data/practiceSequence';
 import { useResponsiveTextStyles } from '../layout';
 import type { ActivityStackScreenProps, HomeStackScreenProps } from '../navigation/types';
-import { recordOriginal } from '../services/practiceProgress';
+import { authErrorMessage } from '../services/auth';
+import { dataService } from '../services/data';
+import { recordOriginal, recordPractice } from '../services/practiceProgress';
 import { useSession } from '../services/session';
+import { syncPracticeHistory } from '../services/syncPracticeHistory';
 import { fonts } from '../theme';
 
 export function ActivityCompleteScreen({ navigation, route }: ActivityStackScreenProps<'ActivityComplete'>) {
-  const { activityId, count, correct, saved, activityTitle, summary, unscored, practiceId, nextPracticeId } = route.params;
-  const nextId = practiceId ?? nextPracticeId;
+  const { activityId, count, correct, saved, activityTitle, summary, unscored, round } = route.params;
+  const next = round && nextPracticeRound(round);
   const title = activityTitle ?? activities.find(item => item.id === activityId)?.title ?? '두뇌 활동';
   const owner = useSession()?.user.id ?? 'local';
-  useEffect(() => {
-    if (practiceId) void recordOriginal(owner, practiceId, activityId).catch(() => {});
-  }, [owner, practiceId, activityId]);
+  const requiresSave = !!round && (round.kind === 'original' || !round.review);
+  const [recorded, setRecorded] = useState(false);
+  const [notice, setNotice] = useState('');
+  const saving = useRef(false);
+  const requestId = useRef<string | null>(null);
 
-  return <CompletionPage title={title} summary={summary} saved={saved}
+  const save = useCallback(async () => {
+    if (!round || !requiresSave || recorded || saving.current) return;
+    saving.current = true;
+    setNotice('');
+    try {
+      if (round.kind === 'original') {
+        if (owner !== 'local') {
+          requestId.current ??= randomUUID();
+          const attempt = await dataService.submitExercise(requestId.current, round.exerciseId ?? round.id, round.answer);
+          if (round.requireCorrect && !attempt.correct) {
+            setNotice('기록을 확인하지 못했어요. 다시 저장해 주세요.');
+            return;
+          }
+        }
+        await recordOriginal(owner, round.id, activityId);
+      } else {
+        await recordPractice(owner, round.id, activityId, round.number, round.checkpoint);
+        if (owner !== 'local') void syncPracticeHistory(owner).catch(() => {});
+      }
+      setRecorded(true);
+    } catch (error) {
+      setNotice(authErrorMessage(error));
+    } finally {
+      saving.current = false;
+    }
+  }, [activityId, owner, recorded, requiresSave, round]);
+
+  useEffect(() => {
+    void save();
+  }, [save]);
+
+  return <ActivityCompletionPage title={title} summary={summary} saved={requiresSave ? recorded ? owner !== 'local' : undefined : saved}
     score={unscored ? undefined : { count, correct }}
-    onPractice={nextId ? () => navigation.replace('DailyPractice', { id: nextId }) : undefined}
+    onPractice={next ? () => navigation.replace('DailyPractice', next) : undefined}
+    saving={requiresSave && !recorded && !notice} practiceDisabled={requiresSave && !recorded}
+    notice={notice} onRetry={notice ? () => void save() : undefined}
     onHome={() => {
       navigation.popToTop();
       navigation.navigate('Home', { screen: 'HomeOverview' });
@@ -35,18 +76,25 @@ export function ActivityCompleteScreen({ navigation, route }: ActivityStackScree
 }
 
 export function DanceCompleteScreen({ navigation }: HomeStackScreenProps<'DanceComplete'>) {
-  return <CompletionPage title="율동 따라하기" summary="오늘도 음악과 함께 즐겁게 움직였어요."
+  return <ActivityCompletionPage title="율동 따라하기" summary="오늘도 음악과 함께 즐겁게 움직였어요."
     onHome={() => navigation.popToTop()} onFamilySettings={() => navigation.navigate('FamilySharing')} />;
 }
 
-function CompletionPage({ title, summary, score, saved, onPractice, onHome, onFamilySettings }: {
+export function ActivityCompletionPage({
+  title, summary, score, saved, saving, notice, onRetry, onPractice, practiceDisabled, onHome, homeLabel = '홈으로 돌아가기', onFamilySettings,
+}: {
   title: string;
   summary?: string;
   score?: { count: number; correct: number };
   saved?: boolean;
+  saving?: boolean;
+  notice?: string;
+  onRetry?: () => void;
   onPractice?: () => void;
+  practiceDisabled?: boolean;
   onHome: () => void;
-  onFamilySettings: () => void;
+  homeLabel?: string;
+  onFamilySettings?: () => void;
 }) {
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const insets = useSafeAreaInsets();
@@ -81,14 +129,17 @@ function CompletionPage({ title, summary, score, saved, onPractice, onHome, onFa
           {score && <Text style={styles.resultText}>맞힌 문제 {score.correct} / {score.count}</Text>}
           {saved !== undefined && <Text style={styles.resultText}>{saved ? '내 기록에 저장했어요.' : '미리보기 활동이에요.'}</Text>}
         </View>}
+        {saving && <Text accessibilityLiveRegion="polite" style={styles.resultText}>활동 기록을 저장하고 있어요.</Text>}
       </View>
 
       <View style={styles.actions}>
-        {onPractice && <PrimaryButton title="다음 문제 풀기" onPress={onPractice} style={styles.practiceButton} />}
-        <ActivityFamilyShare activityTitle={title} onSettings={onFamilySettings} />
-        <Pressable accessibilityRole="button" accessibilityLabel="홈으로 돌아가기"
+        {!!notice && <ServiceNotice message={notice} />}
+        {onRetry && <PrimaryButton title="활동 기록 다시 저장하기" onPress={onRetry} />}
+        {onPractice && <PrimaryButton title="다음 회차 풀기" onPress={onPractice} disabled={practiceDisabled} style={styles.practiceButton} />}
+        {onFamilySettings && <ActivityFamilyShare activityTitle={title} onSettings={onFamilySettings} />}
+        <Pressable accessibilityRole="button" accessibilityLabel={homeLabel}
           onPress={onHome} style={({ pressed }) => [styles.button, styles.homeButton, pressed && styles.pressed]}>
-          <Text style={styles.homeLabel}>홈으로 돌아가기</Text>
+          <Text style={styles.homeLabel}>{homeLabel}</Text>
           <View aria-hidden><AppIcon name="home" size={24} color="#FFFFFF" /></View>
         </Pressable>
       </View>

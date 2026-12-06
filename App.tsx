@@ -26,7 +26,7 @@ import { colors } from './src/theme';
 import { playTapSound, startSounds } from './src/features/sound/sounds';
 import { APP_MAX_WIDTH } from './src/layout';
 import { restoreSession } from './src/services/auth';
-import { hasKakaoFamilyWebCallback, hasKakaoWebCallback, type KakaoSignIn } from './src/services/kakaoAuth';
+import { hasKakaoFamilyWebCallback, hasKakaoWebCallback, warmKakaoLoginServer, type KakaoSignIn } from './src/services/kakaoAuth';
 import { getSession, setSession, useSession } from './src/services/session';
 import { readStoredSession } from './src/services/sessionStorage';
 import { syncPracticeHistory } from './src/services/syncPracticeHistory';
@@ -128,7 +128,12 @@ function AppContent() {
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ NotoSansKR_400Regular, NotoSansKR_500Medium, NotoSansKR_700Bold });
+  const practiceTest = Platform.OS === 'web' && typeof window !== 'undefined' && isLocalPracticeTest(window.location);
   useEffect(startSounds, []);
+  useEffect(() => {
+    if (practiceTest || hasKakaoWebCallback() || readStoredSession()) return;
+    return warmKakaoLoginServer();
+  }, [practiceTest]);
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync().catch(() => {});
@@ -141,7 +146,7 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
-      {Platform.OS === 'web' && typeof window !== 'undefined' && isLocalPracticeTest(window.location)
+      {practiceTest
         ? <View style={styles.canvas}><View style={styles.app}><PracticeTestScreen /></View></View>
         : <AppContent />}
     </SafeAreaProvider>

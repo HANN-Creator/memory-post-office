@@ -1,18 +1,13 @@
 import { useActivityLayout, useResponsiveTextStyles } from '../layout';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { randomUUID } from 'expo-crypto';
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ServiceNotice } from '../components/ServiceNotice';
+import { useAfterRoundFeedback } from '../components/useAfterRoundFeedback';
 import { flowerShadowAnswer, flowerShadowExerciseId, flowerShadowQuestions, type FlowerShadowQuestion } from '../data/flowerShadow';
 import { questionProgress } from '../data/practiceSequence';
 import { FlowerShape } from '../components/WorksheetShapeIllustrations';
 import { playSound } from '../features/sound/sounds';
-import { authErrorMessage } from '../services/auth';
-import { dataService } from '../services/data';
-import { recordOriginal } from '../services/practiceProgress';
-import { useSession } from '../services/session';
 import { colors, fonts } from '../theme';
 import type { ActivityStackScreenProps } from '../navigation/types';
 
@@ -46,8 +41,6 @@ function ShadowChoices({ question, selected, example, stacked, onSelect }: {
 }
 
 export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'FlowerShadow'>) {
-  const session = useSession();
-  const requestId = useRef('');
   const { contentWidth, fontScale, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const stacked = contentWidth < 310 || fontScale > 1.25;
@@ -55,8 +48,6 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
   const [started, setStarted] = useState(false);
   const [questionIndex, setQuestionIndex] = useState(1);
   const [selected, setSelected] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
   const question = flowerShadowQuestions[phase === 'example' ? 0 : questionIndex];
   const correct = selected === question.correctIndex;
   const lastQuestion = questionIndex === flowerShadowQuestions.length - 1;
@@ -69,44 +60,24 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
   }
 
   function next() {
-    if (!correct) return;
-    if (lastQuestion) {
-      void finishActivity();
-      return;
-    }
+    if (!correct || lastQuestion) return;
     setQuestionIndex(value => value + 1);
     setSelected(null);
   }
 
-  async function finishActivity() {
-    if (busy || !correct || !lastQuestion) return;
-    setNotice('');
-    setBusy(true);
-    try {
-      if (session) {
-        if (!requestId.current) requestId.current = randomUUID();
-        const result = await dataService.submitExercise(requestId.current, flowerShadowExerciseId, flowerShadowAnswer);
-        if (!result.correct) {
-          setNotice('활동 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
-          return;
-        }
-      }
-      await recordOriginal(session?.user.id ?? 'local', 'worksheet-spatial-4', 'spatial');
-      if (navigation.isFocused()) navigation.replace('DailyPractice', {
-        id: 'worksheet-spatial-4', checkpoint: 0, originalFinishedThisSession: true,
-      });
-    } catch (error) {
-      setNotice(authErrorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
+  useAfterRoundFeedback(correct && lastQuestion && phase === 'puzzle', () => {
+    const count = flowerShadowQuestions.length - 1;
+    navigation.replace('ActivityComplete', {
+      activityId: 'spatial', count, correct: count, activityTitle: '같은 그림의 그림자 찾기',
+      summary: '꽃과 같은 그림자를 모두 찾았어요.',
+      round: { kind: 'original', id: 'worksheet-spatial-4', exerciseId: flowerShadowExerciseId, answer: flowerShadowAnswer, requireCorrect: true },
+    });
+  });
 
   return <View style={styles.screen}>
     <DetailLayout key={`${phase}-${questionIndex}`} title="같은 그림의 그림자 찾기" badge={`시공간능력 · ${questionProgress(1)}`}
       description="꽃의 모양을 살펴보고 같은 그림자를 골라 보세요."
       questionAudio="꽃의 모양을 살펴보고 같은 그림자를 골라 보세요."
-      questionResetKey={busy ? 'saving' : null}
       onBack={() => navigation.goBack()}>
       {phase === 'example' && <View style={styles.exampleNotice}>
         <Text style={styles.noticeTitle}>먼저 예시를 살펴봐요</Text>
@@ -131,20 +102,19 @@ export function FlowerShadowScreen({ navigation }: ActivityStackScreenProps<'Flo
         <Text accessibilityLiveRegion="polite" style={[styles.feedback, selected !== null && !correct && styles.wrongFeedback]}>
           {selected === null ? '꽃잎과 잎의 모양을 천천히 비교해 보세요.' : correct ? '맞아요! 꽃과 잎의 모양이 같아요.' : '조금 달라요. 꽃잎과 잎을 다시 살펴보고 다른 그림자를 골라 보세요.'}
         </Text>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => setPhase('example')} style={styles.exampleButton}>
+        <Pressable accessibilityRole="button" disabled={correct && lastQuestion} onPress={() => setPhase('example')} style={styles.exampleButton}>
           <Text style={styles.exampleLink}>예시 다시 보기</Text>
         </Pressable>
       </>}
     </DetailLayout>
-    <View style={styles.footer}>
-      <ServiceNotice message={notice} />
-      <PrimaryButton title={phase === 'example' ? started ? '계속 그림자 찾기' : '직접 그림자 찾기' : lastQuestion ? '다음 회차 풀기' : '다음 꽃으로'}
-        disabled={phase === 'puzzle' && !correct} busy={busy}
+    {!(phase === 'puzzle' && lastQuestion) && <View style={styles.footer}>
+      <PrimaryButton title={phase === 'example' ? started ? '계속 그림자 찾기' : '직접 그림자 찾기' : '다음 꽃으로'}
+        disabled={phase === 'puzzle' && !correct}
         onPress={() => {
           if (phase === 'example') { setStarted(true); setPhase('puzzle'); }
           else next();
         }} />
-    </View>
+    </View>}
   </View>;
 }
 

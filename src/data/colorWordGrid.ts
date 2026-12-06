@@ -1,3 +1,5 @@
+import type { PracticeLevel } from './practiceSequence';
+
 export const colorWordHues = ['빨강', '주황', '노랑', '초록', '파랑', '보라', '분홍'] as const;
 export type ColorWordHue = typeof colorWordHues[number];
 export type ColorWordTile = { word: ColorWordHue; ink: ColorWordHue };
@@ -22,11 +24,15 @@ function shuffle<T>(items: readonly T[], seed: number): T[] {
   return result;
 }
 
-export function colorWordGridRound(number: number): ColorWordTile[][] {
+export function colorWordGridRound(number: number, level: PracticeLevel = 1): ColorWordTile[][] {
   const seed = Math.max(1, number);
   const mapped = shuffle(colorWordHues, seed * 7919 + 74);
   const rename = (hue: ColorWordHue) => mapped[colorWordHues.indexOf(hue)];
-  return originalColorWordRows.map((row, rowIndex) => shuffle(row.map(tile => ({
-    word: rename(tile.word), ink: rename(tile.ink),
-  })), seed * 2731 + rowIndex * 53));
+  return originalColorWordRows.map((row, rowIndex) => shuffle(row.map(tile => {
+    const word = rename(tile.word);
+    const index = colorWordHues.indexOf(word);
+    const offset = level === 1 ? 3 : level === 2 ? 2 : 1;
+    const ink = tile.word === tile.ink ? word : colorWordHues[(index + offset) % colorWordHues.length];
+    return { word, ink };
+  }), seed * 2731 + rowIndex * 53));
 }

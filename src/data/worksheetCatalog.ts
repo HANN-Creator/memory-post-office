@@ -54,7 +54,7 @@ const definitions: readonly WorksheetDefinition[] = [
   { sourceNumber: '50', order: 50, activityId: 'attention', title: '뺄셈 - 선긋기', instruction: '같은 수를 가진 것끼리 선을 이어주세요.', mode: 'draw' },
   { sourceNumber: '51', order: 51, activityId: 'spatial', title: '세계여행 · 같은 그림 찾기', instruction: '같은 국기끼리 선으로 이어보세요.', mode: 'draw' },
   { sourceNumber: '52', order: 52, activityId: 'sequence', title: '수 알아맞추기 · 숫자세기', instruction: '두 수 사이에 들어갈 숫자를 보기에서 골라보세요.', mode: 'number' },
-  { sourceNumber: '57', order: 57, activityId: 'language', title: '단어 맞추기 · 음절 채우기', instruction: '음식 그림을 보고 빠진 음절을 적어보세요.', mode: 'write' },
+  { sourceNumber: '57', order: 57, activityId: 'language', title: '단어 맞추기 · 음절 채우기', instruction: '음식 그림을 보고 빠진 글자를 보기에서 골라보세요.', mode: 'write' },
   { sourceNumber: '59', order: 59, activityId: 'reminiscence', title: '연상 퀴즈', instruction: '그림을 보고 옛 물건 이름을 골라보세요.', mode: 'write' },
   { sourceNumber: '60', order: 60, activityId: 'language', title: '자음과 모음으로 단어 만들기', instruction: syllableWordInstruction, mode: 'write' },
   { sourceNumber: '62', order: 62, activityId: 'sequence', title: '숫자세기', instruction: '호박에 비어 있는 숫자를 보기에서 골라보세요.', mode: 'number' },
@@ -98,7 +98,7 @@ export const worksheets: readonly Worksheet[] = definitions.map(definition => ({
 export function worksheetInteraction(worksheet: Worksheet): WorksheetInteraction {
   const title = worksheet.title;
   if (worksheet.activityId === 'reminiscence') return 'pick';
-  if (['31', '35', '60', '90'].includes(worksheet.sourceNumber)) return 'pick';
+  if (['31', '35', '57', '60', '90'].includes(worksheet.sourceNumber)) return 'pick';
   if (worksheet.activityId === 'spatial' && ['3', '15', '25', '51', '76', '97'].includes(worksheet.sourceNumber)) return 'draw';
   if (title.includes('손가락 운동')) return 'finger';
   if (title.includes('스도쿠')) return 'sudoku';
@@ -112,7 +112,7 @@ export function worksheetInteraction(worksheet: Worksheet): WorksheetInteraction
 export function worksheetInteractionLabel(worksheet: Worksheet) {
   if (worksheet.sourceNumber === '93') return '윷 고르고 말 옮기기';
   if (worksheet.activityId === 'reminiscence') return '보기에서 고르기';
-  if (['13', '20', '26', '31', '35', '60', '90'].includes(worksheet.sourceNumber)) return '보기에서 고르기';
+  if (['13', '20', '26', '31', '35', '57', '60', '90'].includes(worksheet.sourceNumber)) return '보기에서 고르기';
   if (worksheet.sourceNumber === '46') return '글자 길 찾기';
   if (worksheet.sourceNumber === '82') return '선으로 잇기';
   if (worksheet.activityId === 'spatial' && ['3', '15', '25', '51', '76', '97'].includes(worksheet.sourceNumber)) return '선으로 잇기';

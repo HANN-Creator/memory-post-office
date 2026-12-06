@@ -1,7 +1,8 @@
 import { CryptoDigestAlgorithm, digestStringAsync, getRandomBytesAsync } from 'expo-crypto';
+import { requireOptionalNativeModule } from 'expo';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { API_COLD_START_TIMEOUT_MS, ApiError, api } from './api';
+import { API_COLD_START_TIMEOUT_MS, API_URL, ApiError, api } from './api';
 import { familyApi, type FamilySettings } from './kakaoFamily';
 import type { Session } from './session';
 
@@ -17,9 +18,26 @@ export type LoginDestination = 'home' | 'family';
 export type KakaoSignIn = { session: Session; destination: LoginDestination };
 type Callback = { state: string; verifier: string };
 type PendingCallback = Callback & { destination?: LoginDestination; purpose?: FamilyPurpose };
+type AuthTabResult = { type: 'success'; url: string } | { type: 'cancel' | 'unavailable' | 'error' };
+const authTab = Platform.OS === 'android'
+  ? requireOptionalNativeModule<{ open(url: string): Promise<AuthTabResult> }>('KakaoAuthTab')
+  : null;
 
 function invalidLogin() {
   return new ApiError(400, 'KAKAO_ATTEMPT_INVALID', '로그인 요청을 확인할 수 없어요. 처음부터 다시 시도해 주세요.');
+}
+
+export function warmKakaoLoginServer() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), API_COLD_START_TIMEOUT_MS);
+  // Wake a sleeping backend while the first screen loads without delaying sign-in.
+  void fetch(`${API_URL}/actuator/health`, { credentials: 'omit', signal: controller.signal })
+    .catch(() => {})
+    .finally(() => clearTimeout(timeout));
+  return () => {
+    clearTimeout(timeout);
+    controller.abort();
+  };
 }
 
 async function finish(callback: Callback, destination: LoginDestination): Promise<KakaoSignIn> {
@@ -27,6 +45,12 @@ async function finish(callback: Callback, destination: LoginDestination): Promis
     method: 'POST', body: callback, authenticated: false, timeoutMs: API_COLD_START_TIMEOUT_MS,
   });
   return { session, destination };
+}
+
+async function openKakaoAuthorization(url: string) {
+  const result = await authTab?.open(url);
+  if (result?.type === 'error') throw invalidLogin();
+  return !result || result.type === 'unavailable' ? openAuthSessionAsync(url, nativeCallback) : result;
 }
 
 async function authorize(purpose?: FamilyPurpose, destination?: LoginDestination): Promise<'redirecting' | 'cancelled' | Callback> {
@@ -59,7 +83,7 @@ async function authorize(purpose?: FamilyPurpose, destination?: LoginDestination
   }
 
   if (returnUrl !== nativeCallback) throw invalidLogin();
-  const result = await openAuthSessionAsync(loginUrl.toString(), nativeCallback);
+  const result = await openKakaoAuthorization(loginUrl.toString());
   if (result.type !== 'success') return 'cancelled';
   const queryStart = result.url.indexOf('?');
   if (queryStart < 0 || result.url.slice(0, queryStart) !== nativeCallback || result.url.includes('#')) throw invalidLogin();

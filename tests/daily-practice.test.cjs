@@ -26,7 +26,7 @@ const { executionFoodRound } = require('../src/data/executionFood.ts');
 const { activityHistory } = require('../src/data/activityHistory.ts');
 const { selectTodayActivity } = require('../src/data/todayActivity.ts');
 const { openWorksheet, worksheetDestination } = require('../src/navigation/openWorksheet.ts');
-const { practiceOffset, practiceLimit, questionProgress, worksheetProgressAt } = require('../src/data/practiceSequence.ts');
+const { practiceOffset, practiceLimit, questionProgress, worksheetProgressAt, nextPracticeRound, roundCompletionMessage } = require('../src/data/practiceSequence.ts');
 const { rpsColoringRounds } = require('../src/data/rpsColoring.ts');
 const { isLocalPracticeTest, practiceTestRound, practiceTracks } = require('../src/data/practiceTest.ts');
 
@@ -55,6 +55,24 @@ test('the browser preview opens only when requested on a loopback host', () => {
   assert.ok(isLocalPracticeTest(new URL('http://[::1]:8082/?practice-test=1')));
   assert.equal(isLocalPracticeTest(new URL('http://localhost:8082/')), false);
   assert.equal(isLocalPracticeTest(new URL('https://app.example.com/?practice-test=1')), false);
+});
+
+test('every round can resume from its completion screen without skipping or recording a review', () => {
+  for (const { id } of practiceTracks) {
+    const limit = practiceLimit(id);
+    if (practiceOffset(id)) {
+      assert.deepEqual(nextPracticeRound({ kind: 'original', id, answer: 'done' }), { id, checkpoint: 0 });
+    }
+    for (let number = 1; number <= limit; number++) {
+      const round = { kind: 'practice', id, number, checkpoint: number - 1 };
+      assert.deepEqual(nextPracticeRound(round), number < limit ? { id, checkpoint: number } : undefined);
+      assert.deepEqual(nextPracticeRound({ ...round, review: true }),
+        number < limit ? { id, review: true, reviewRound: number + 1 } : undefined);
+    }
+  }
+  assert.equal(roundCompletionMessage(1), '1회차를 완료했어요.');
+  assert.equal(roundCompletionMessage(2), '2회차를 완료했어요.');
+  assert.equal(roundCompletionMessage(100), '100회차를 모두 완료했어요.');
 });
 
 test('fruit spelling keeps the first worksheet and mixes forty distinct illustrations across all rounds', () => {
@@ -139,7 +157,7 @@ test('the first language worksheets use the same choice activities as their addi
   }
 });
 
-test('all 100 kitchen riddles have a different object, three clues, and four choices with one correct answer', () => {
+test('all 100 kitchen riddles have a different object, tiered clues, and four choices with one correct answer', () => {
   const tools = new Set();
   const correctPositions = new Set();
   for (let displayed = 1; displayed <= practiceCount; displayed++) {
@@ -155,7 +173,7 @@ test('all 100 kitchen riddles have a different object, three clues, and four cho
     assert.equal(options.filter(answer => answer === part.answer).length, 1);
     correctPositions.add(options.indexOf(part.answer));
     assert.equal(part.display, undefined);
-    assert.equal(new Set(part.clues.map(([question]) => question)).size, 3);
+    assert.equal(new Set(part.clues.map(([question]) => question)).size, practiceLevel(displayed) === 3 ? 2 : 3);
     for (const [question, reply] of part.clues) {
       assert.ok(question.endsWith('?'));
       assert.ok(reply.trim().length > 8);
@@ -262,13 +280,16 @@ test('illustrated practice keeps the answer tied to the shown hand and fruit', (
       const reference = part.display[0];
       assert.equal(reference.illustration.kind, 'hand');
       const original = rpsColoringRounds.find(round => round.reference === reference.illustration.hand);
-      assert.equal(part.options.find(option => option.text === part.answer).illustration.hand, original.answer);
+      const expected = part.prompt.includes('비기는') ? original.reference
+        : part.prompt.includes('이기는') ? ['rock', 'paper', 'scissors'].find(hand => hand !== original.reference && hand !== original.answer)
+          : original.answer;
+      assert.equal(part.options.find(option => option.text === part.answer).illustration.hand, expected);
       assert.ok(part.options.every(option => option.color === reference.color));
     }
 
     const [fruitRound] = practiceParts('39', number);
     assert.equal(fruitRound.kind, 'fruit-count');
-    assert.equal(fruitRound.rows.length, 6);
+    assert.equal(fruitRound.rows.length, 5 + practiceLevel(number));
     assert.equal(Object.keys(fruitRound.answers).length, 8);
     for (const [kind, count] of Object.entries(fruitRound.answers)) {
       assert.equal(fruitRound.rows.flat().filter(fruit => fruit === kind).length, count);
@@ -340,7 +361,9 @@ test('weather practice keeps the full forecast and each answer comes from the vi
       if (item.icon === 'snowy') assert.ok([12, 1, 2].includes(round.month));
     }
     for (const question of round.questions) {
-      assert.equal(question.answer, round.forecast.filter(item => item.icon === question.weather).map(item => item.day).join(', '));
+      const expected = question.before ? round.forecast[round.forecast.findIndex(item => item.icon === question.weather) - 1].day
+        : round.forecast.filter(item => item.icon === question.weather).map(item => item.day).join(', ');
+      assert.equal(question.answer, expected);
       assert.equal(new Set(question.options).size, 4);
       assert.ok(question.options.includes(question.answer));
       assert.ok(question.options.every(option => option.split(', ').every(date => dates.includes(date))));
@@ -499,6 +522,64 @@ test('every visible activity has 100 distinct and answerable rounds', () => {
 
 test('level boundaries follow the 50, 25, 25 split', () => {
   assert.deepEqual([1,50,51,75,76,100].map(practiceLevel), [1,1,2,2,3,3]);
+});
+
+test('all visible tracks have guidance and unique content through the actual practice entry points', () => {
+  const { practiceHint } = require('../src/data/practiceGuidance.ts');
+  for (const { id, source } of practiceTracks) {
+    const first = practiceOffset(id) === 0 ? 1 : 2;
+    const boards = new Set();
+    for (let displayed = first; displayed <= practiceCount; displayed++) {
+      const parts = practiceParts(source, displayed - practiceOffset(id), displayed);
+      for (const part of parts) assert.ok(practiceHint(part)?.length > 10, `${id} ${displayed} ${part.kind}`);
+      boards.add(JSON.stringify(parts));
+    }
+    assert.equal(boards.size, practiceCount - first + 1, id);
+  }
+});
+
+test('the three tiers change how an activity is solved, without redrawing the starting worksheet', () => {
+  const levels = [50, 51, 76];
+  const get = (source, round = 20) => levels.map(displayed => practiceParts(source, round, displayed)[0]);
+  assert.deepEqual(get('memory').map(round => round.display.length), [5, 6, 7]);
+  assert.deepEqual(get('75').map(round => round.paths[0].length), [7, 9, 11]);
+  assert.deepEqual(get('64').map(round => round.hints.length), [4, 3, 2]);
+  assert.deepEqual(get('87').map(round => round.options.length), [3, 4, 5]);
+  assert.deepEqual(get('39').map(round => round.rows.length), [6, 7, 8]);
+  assert.deepEqual(get('24').map(round => round.equations[0].answer - get('24')[0].equations[0].answer), [0, 13, 26]);
+  assert.deepEqual(get('12').map(round => parseInt(round.forecast[1].day) - parseInt(round.forecast[0].day)), [1, 2, 3]);
+  assert.deepEqual(get('93').map(round => round.spaces), [2, 3, 4]);
+  assert.deepEqual(worksheetStarterParts('12')[0].forecast.map(day => day.day), ['5일', '6일', '7일', '8일']);
+});
+
+test('spelling and memory activities use dedicated illustrations rather than unrelated emoji', () => {
+  const art = new Set();
+  for (const source of ['14', '57', 'memory']) {
+    for (let number = 1; number <= practiceLimit(source === 'memory' ? 'daily-memory' : 'worksheet-language-' + source); number++) {
+      for (const part of practiceParts(source, number, number + (source === 'memory' ? 0 : 1))) {
+        for (const tile of part.display ?? []) {
+          assert.ok(tile.illustration, `${source} ${number} ${part.answer}`);
+          if (tile.illustration.kind === 'recall-object') art.add(tile.illustration.item);
+          if (tile.illustration.kind === 'custom-glyph') art.add(tile.illustration.glyph);
+        }
+      }
+    }
+  }
+  assert.deepEqual([...art].sort(), ['부채', '붕어빵', '비빔밥', '주먹밥', '지게', '팽이', '🐢', '🦜'].sort());
+});
+
+test('food syllable rounds preserve the opening words and offer four choices for all three blanks', () => {
+  const originals = worksheetStarterParts('57');
+  assert.deepEqual(originals.map(part => part.caption.replace('□', part.answer)), ['보쌈', '만두', '짜장면']);
+  for (let number = 1; number <= 100; number++) {
+    const parts = number === 1 ? originals : practiceParts('57', number - 1, number);
+    assert.equal(parts.length, 3);
+    for (const part of parts) {
+      const options = part.options.map(tile => tile.text);
+      assert.equal(new Set(options).size, 4);
+      assert.ok(options.includes(part.answer));
+    }
+  }
 });
 
 test('language literature uses the original passage and three choices, with a different work in every question', () => {
@@ -665,7 +746,7 @@ test('first-sound rounds use two different words each and never repeat words or 
   const pictures = new Set();
   for (const part of questions) {
     assert.equal(part.kind, 'pick');
-    assert.match(part.caption, /^[ㄱ-ㅎ]( [ㄱ-ㅎ])*$/);
+    assert.match(part.caption, /^[ㄱ-ㅎ□]( [ㄱ-ㅎ□])*$/);
     assert.equal(part.caption.split(' ').length, part.answer.length, part.answer);
     assert.equal(part.display.length, 1);
     const { source, index } = part.display[0].illustration;
@@ -787,7 +868,9 @@ test('execution rounds preserve the full workbook tasks, valid solutions, and il
         assert.deepEqual(first.trail.rows.map(row => row.slots.length), source === '30' ? [3, 4, 3] : [5, 5, 5]);
         slots.filter(slot => slot.card !== undefined).forEach(slot => assert.equal(first.cards[slot.card].answer, slot.number));
         const lines = source === '30' ? [slots] : first.trail.rows.map(row => row.slots);
-        lines.forEach(line => line.slice(1).forEach((slot, i) => assert.equal(slot.number - line[i].number, source === '30' ? 10 : 1)));
+        const level = practiceLevel(displayed);
+        const gap = source === '30' ? [10, 15, 25][level - 1] : level;
+        lines.forEach(line => line.slice(1).forEach((slot, i) => assert.equal(slot.number - line[i].number, gap)));
       }
       if (first.decodedWord) {
         const { codes, letters, answer, options } = first.decodedWord;

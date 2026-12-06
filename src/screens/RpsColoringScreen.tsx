@@ -1,33 +1,24 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { randomUUID } from 'expo-crypto';
 import { DetailLayout } from '../components/DetailLayout';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ServiceNotice } from '../components/ServiceNotice';
+import { useAfterRoundFeedback } from '../components/useAfterRoundFeedback';
 import { rpsChoices, rpsColoringExerciseId, rpsColoringRounds, type RpsHand } from '../data/rpsColoring';
 import { questionProgress } from '../data/practiceSequence';
 import { RpsHandImage } from '../components/RpsHandImage';
 import { playSound } from '../features/sound/sounds';
 import { koreanWordWrap, useActivityLayout, useResponsiveTextStyles } from '../layout';
 import type { ActivityStackScreenProps } from '../navigation/types';
-import { authErrorMessage } from '../services/auth';
-import { dataService } from '../services/data';
-import { useSession } from '../services/session';
 import { colors, fonts } from '../theme';
 
 export function RpsColoringScreen({ navigation }: ActivityStackScreenProps<'RpsColoring'>) {
-  const session = useSession();
   const { width, fontScale, tablet, contentWidth } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
   const stacked = width < 380 || fontScale > 1.25;
   const choiceImageSize = stacked ? 84 : Math.min(tablet ? 112 : 91, Math.floor(contentWidth * 0.3) - 20);
-  const requestId = useRef('');
-  const saving = useRef(false);
   const [roundIndex, setRoundIndex] = useState(0);
   const [selected, setSelected] = useState<RpsHand | null>(null);
   const [answers, setAnswers] = useState<RpsHand[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
   const round = rpsColoringRounds[roundIndex];
   const question = `${round.referenceLabel}에게 지는 손은 무엇일까요?`;
   const correct = selected === round.answer;
@@ -46,46 +37,22 @@ export function RpsColoringScreen({ navigation }: ActivityStackScreenProps<'RpsC
   }
 
   function next() {
-    if (!correct) return;
-
-    if (lastRound) {
-      void finishActivity();
-      return;
-    }
+    if (!correct || lastRound) return;
     setRoundIndex(roundIndex + 1);
     setSelected(null);
   }
 
-  async function finishActivity() {
-    if (saving.current || !correct || !lastRound || answers.length !== roundCount) return;
-    saving.current = true;
-    setBusy(true);
-    setNotice('');
-    try {
-      if (session) {
-        if (!requestId.current) requestId.current = randomUUID();
-        const result = await dataService.submitExercise(requestId.current, rpsColoringExerciseId, answers.join(','));
-        if (!result.correct) {
-          setNotice('활동 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
-          return;
-        }
-      }
-      if (navigation.isFocused()) navigation.replace('ActivityComplete', {
-        activityId: 'attention', count: roundCount, correct: roundCount, saved: !!session,
-        activityTitle: '가위바위보 색칠하기', summary: '지는 손 세 개를 찾아 같은 색으로 칠했어요.',
-        practiceId: 'worksheet-attention-5',
-      });
-    } catch (error) {
-      setNotice(authErrorMessage(error));
-    } finally {
-      saving.current = false;
-      setBusy(false);
-    }
-  }
+  useAfterRoundFeedback(correct && lastRound && answers.length === roundCount, () => {
+    navigation.replace('ActivityComplete', {
+      activityId: 'attention', count: roundCount, correct: roundCount,
+      activityTitle: '가위바위보 색칠하기', summary: '지는 손 세 개를 찾아 같은 색으로 칠했어요.',
+      round: { kind: 'original', id: 'worksheet-attention-5', exerciseId: rpsColoringExerciseId, answer: answers.join(','), requireCorrect: true },
+    });
+  });
 
   return <View style={styles.screen}>
     <DetailLayout key={roundIndex} title="가위바위보 색칠하기" badge={`주의집중력 · ${questionProgress(1)}`} onBack={() => navigation.goBack()} drawingGestures={false}
-      questionAudio={audio} questionResetKey={busy ? 'saving' : selected}>
+      questionAudio={audio} questionResetKey={selected}>
       <Text lineBreakStrategyIOS="hangul-word" style={[styles.instructions, koreanWordWrap]}>색이 있는 손 그림을 보고, 그 손에 지는 그림을 찾아 같은 색으로 칠해요.</Text>
       <View style={styles.progressCard}>
         <Text accessibilityLiveRegion="polite" style={styles.progressCount}>색칠한 손 {finishedCount} / {roundCount}개</Text>
@@ -127,11 +94,9 @@ export function RpsColoringScreen({ navigation }: ActivityStackScreenProps<'RpsC
             : '이 손은 지지 않아요. 다른 손을 골라보세요.'}
       </Text>
     </DetailLayout>
-    <View style={styles.footer}>
-      {!!notice && <View style={styles.saveNotice}><ServiceNotice message={notice} /></View>}
-      <PrimaryButton title={busy ? '활동을 저장하고 있어요' : lastRound ? '활동 마치기' : '다음 손으로'}
-        disabled={!correct} busy={busy} onPress={next} />
-    </View>
+    {!lastRound && <View style={styles.footer}>
+      <PrimaryButton title="다음 손으로" disabled={!correct} onPress={next} />
+    </View>}
   </View>;
 }
 
@@ -162,7 +127,6 @@ const baseStyles = StyleSheet.create({
   wrongChoice: { borderColor: '#B24B59', backgroundColor: '#FFF6F5' },
   feedback: { minHeight: 64, marginTop: 16, fontFamily: fonts.medium, fontSize: 21, lineHeight: 32, color: '#526C49', includeFontPadding: false },
   wrongFeedback: { color: '#984454' },
-  saveNotice: { marginBottom: 12 },
   footer: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12, backgroundColor: '#FFFDF8', borderTopWidth: 1, borderTopColor: '#EBE8DA' },
   pressed: { opacity: 0.78 },
 });

@@ -139,6 +139,29 @@ function ObjectDrawing({ item, variant }: { item: string; variant: number }) {
       <Path d="M 57 78 Q 74 54 89 74 Q 105 94 121 72" fill="none" stroke={trim} />
       <Line x1={130} y1={138} x2={149} y2={63} stroke={gold} strokeWidth={7} />
     </>;
+    case '붕어빵': return <>
+      <Path d="M43 71 Q73 39 118 61 L147 51 Q156 73 143 89 Q153 103 141 121 L116 110 Q76 134 39 106 Q24 94 43 71Z" fill="#D99C50" />
+      <Path d="M47 74 Q75 51 115 68 Q125 75 125 98 Q74 127 42 103 Q32 90 47 74Z" fill="#F5CA78" />
+      <Path d="M73 70 Q88 89 73 109 M90 66 Q105 90 90 113 M106 71 Q120 89 108 108 M128 73l14-8 M130 93l11 6" fill="none" stroke="#AC692E" />
+      <Circle cx={58} cy={82} r={4} fill="#A86C36" />
+    </>;
+    case '비빔밥': return <>
+      <Path d="M33 83 Q37 130 63 138 Q90 148 118 138 Q146 128 149 83Z" fill="#586457" />
+      <Ellipse cx={91} cy={84} rx={60} ry={41} fill="#F4DB9C" />
+      <Path d="M43 78 Q51 59 79 52 L82 90 Q61 101 43 98Z" fill="#74963F" />
+      <Path d="M92 55 Q114 52 135 71 L126 93 L96 84Z" fill="#CF794E" />
+      <Path d="M97 100 L128 97 L133 108 Q111 127 78 119Z" fill="#B85140" />
+      <Path d="M53 107 L63 90 L81 94 L74 118Z" fill="#DCAD58" />
+      <Path d="M66 78 Q77 62 98 68 Q119 80 105 98 Q87 113 72 99 Q62 94 66 78Z" fill="#FFFAE5" />
+      <Circle cx={89} cy={85} r={13} fill="#F1B43F" />
+    </>;
+    case '주먹밥': return <>
+      <Ellipse cx={91} cy={118} rx={65} ry={23} fill="#A5C6AA" />
+      <Path d="M37 107 L62 63 Q73 49 87 68 L112 104 Q113 124 77 127 Q36 127 37 107Z" fill="#FFF2D4" />
+      <Path d="M88 104 L104 72 Q114 56 128 69 L146 103 Q149 121 122 125 Q91 124 88 104Z" fill="#FFF8DF" />
+      <Path d="M61 98 Q76 93 89 99 L88 126 Q73 130 61 124Z M109 103 Q120 99 132 103 L131 123 Q120 127 109 123Z" fill="#456046" />
+      <Path d="M54 94l5-4 M71 72l5 1 M88 93l5 4 M110 89l4-5 M122 81l5 1" stroke="#C28A50" fill="none" />
+    </>;
     default: return <>
       <Path d="M 54 72 C 51 22 118 20 118 72" fill="none" stroke={trim} strokeWidth={5} />
       <Ellipse cx={85} cy={90} rx={39} ry={47} fill="#B48A53" />
@@ -155,7 +178,7 @@ const glyphAtlases = [
   { source: '92-word-icons', glyphs: initialSoundIconData.glyphs as Record<string, number> },
 ];
 
-function ScenePicture({ glyph, size }: { glyph: string; size: number }) {
+export function RecallGlyph({ glyph, size }: { glyph: string; size: number }) {
   const atlas = glyphAtlases.find(entry => Object.hasOwn(entry.glyphs, glyph));
   if (atlas) return <WorksheetAtlasPiece atlas={worksheetAtlases[atlas.source]} index={atlas.glyphs[glyph]} size={size} label="" />;
   return <Svg width={size} height={size} viewBox="0 0 92 92">
@@ -173,6 +196,15 @@ function ScenePicture({ glyph, size }: { glyph: string; size: number }) {
     </G>}
     {glyph === '♨️' && <G fill="none" stroke={red} strokeWidth={5} strokeLinecap="round">
       <Path d="M 20 58 Q 13 62 13 67 Q 46 84 79 67 Q 79 61 71 57 M 29 53 C 43 40 19 34 31 21 M 46 56 C 61 42 38 35 50 17 M 64 53 C 80 36 58 32 69 22" />
+    </G>}
+    {glyph === '🦜' && <G stroke="#315C42" strokeWidth={2.3} strokeLinejoin="round">
+      <Path d="M37 56 L21 83 L39 78 L55 59Z" fill="#438B9B" />
+      <Path d="M31 51 Q29 37 40 31 Q46 15 62 17 Q76 21 77 34 Q77 45 65 50 Q60 68 45 68 Q35 67 31 51Z" fill="#76A753" />
+      <Path d="M38 47 Q50 37 60 44 Q54 63 42 61Z" fill="#4B8666" />
+      <Path d="M52 30 Q65 21 75 30 Q75 42 63 46 Q53 45 52 30Z" fill="#F8D96B" />
+      <Path d="M74 30 Q85 30 82 41 Q79 46 75 46 L76 40 L72 37Z" fill="#CA784B" />
+      <Circle cx={67} cy={32} r={2.8} fill="#253323" stroke="none" />
+      <Path d="M48 67 l-1 7 7 1 M56 65 l1 7 7 1 M32 77 H70" stroke="#74543D" fill="none" strokeLinecap="round" />
     </G>}
   </Svg>;
 }
@@ -217,7 +249,7 @@ export function RecallIllustration({ art, size }: { art: RecallArt; size: number
       const side = height * (position === 0 ? .64 : .44);
       return <View key={position} aria-hidden style={{ position: 'absolute', top: height * y - side / 2,
         left: width * (flip ? 1 - x : x) - side / 2, width: side, height: side }}>
-        <ScenePicture glyph={glyph} size={side} />
+        <RecallGlyph glyph={glyph} size={side} />
       </View>;
     })}
   </View>;

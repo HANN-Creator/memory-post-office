@@ -1,4 +1,5 @@
 import type { Scramble } from './illustratedPractice';
+import type { PracticeLevel } from './practiceSequence';
 
 export type ColorKey = { label: string; color: string };
 export type NumberCard = {
@@ -45,11 +46,12 @@ const equalPrompt = '양쪽 식의 값이 같도록 빈칸의 수를 보기에�
 const worksheet = (prompt: string, cards: NumberCard[], details?: Omit<NumberWorksheet, 'kind' | 'prompt' | 'cards'>): NumberWorksheet =>
   ({ kind: 'number-worksheet', prompt, cards, ...details });
 
-function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const bulbs = source === '30';
   const original = index < 0;
-  const step = bulbs ? 10 : 1;
-  const prompt = bulbs ? '전구 줄을 따라 10씩 커져요. 빈 전구의 숫자를 골라보세요.' : '호박의 숫자가 1씩 커져요. 빈 호박의 숫자를 골라보세요.';
+  const step = bulbs ? [10, 15, 25][level - 1] : level;
+  const object = bulbs ? '전구' : '호박';
+  const prompt = `${object}의 수가 ${step}씩 커져요. 빈칸의 숫자를 골라보세요.`;
   const rows = bulbs ? [3, 4, 3] : [5, 5, 5];
   const first = original ? 1 : 2 + (index * 37 + 11) % 99;
   const starts = original ? [22, 30, 44] : [12, 42, 73].map((start, row) => start + (index * (21 + row * 2) + row * 13) % 29);
@@ -60,7 +62,7 @@ function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffl
     const choices = Array.from({ length: count }, (_, n) => n).filter(n => n !== 0 || !bulbs || row !== 0);
     const missing = original ? originalBlanks[row] : shuffle(choices, seed + row * 149).slice(0, bulbs && row === 0 ? 1 : 2);
     const slots = Array.from({ length: count }, (_, position) => {
-      const number = bulbs ? first + (seen + position) * step : starts[row] + position;
+      const number = bulbs ? first + (seen + position) * step : starts[row] + position * step;
       if (!missing.includes(position)) return { number };
       const card = cards.length;
       cards.push({ tokens: [null], answer: number, prompt });
@@ -75,14 +77,17 @@ function trailWorksheet(source: '30' | '62', index: number, seed: number, shuffl
   return worksheet(prompt, cards, { trail: { kind: bulbs ? 'bulbs' : 'pumpkins', rows: tracks } });
 }
 
-function betweenWorksheet(source: '52' | '71', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+function betweenWorksheet(source: '52' | '71', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const originals = source === '52' ? [16, 24, 28, 33, 47, 60, 66, 72] : [88, 94, 98, 103, 107, 120, 126, 132];
-  const start = source === '52' ? 10 + (index * 13 + 7) % 50 : 82 + (index * 13 + 7) % 99;
+  const start = (source === '52' ? 10 + (index * 13 + 7) % 50 : 82 + (index * 13 + 7) % 99) + (level - 1) * 35;
+  const gap = [1, 2, 5][level - 1];
   const candidates = Array.from({ length: 40 }, (_, i) => start + i);
   const numbers = index < 0 ? originals : shuffle(candidates, seed).slice(0, 8).sort((a, b) => a - b);
   return worksheet(missingPrompt, numbers.map(answer => ({
-    tokens: [String(answer - 1), '와', String(answer + 1), '사이의 수는', null],
-    answer, prompt: `${answer - 1}와 ${answer + 1} 사이에 있는 수를 골라보세요.`,
+    tokens: gap === 1 ? [String(answer - 1), '와', String(answer + 1), '사이의 수는', null]
+      : [String(answer - gap), '→', null, '→', String(answer + gap)],
+    answer, prompt: gap === 1 ? `${answer - 1}와 ${answer + 1} 사이에 있는 수를 골라보세요.`
+      : `${answer - gap}부터 ${answer + gap}까지 같은 간격으로 세면 가운데 수는 무엇일까요?`,
   })));
 }
 
@@ -98,13 +103,13 @@ const originalShapeExpressions = [
   [8, '+', 9, 6], [8, '+', 5, 2], [8, '−', 1, 7],
   [1, '+', 7, 6], [1, '+', 8, 8], [4, '+', 7, 8],
 ] as const;
-function shapeWorksheet(index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+function shapeWorksheet(index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const original = index < 0;
   const pool = Array.from({ length: 9 }, (_, i) => i + 1);
   const cards = original ? originalShapeExpressions.map(([a, op, b, c]) => coloredEquation(a, op, b, c))
     : Array.from({ length: 6 }, (_, row) => {
-      const [a, b, c] = shuffle(pool, seed + row * 127);
-      const subtract = (row + index) % 3 === 0;
+      const [a, b, c] = shuffle(level === 1 ? pool.slice(0, 6) : level === 2 ? pool : pool.slice(3), seed + row * 127);
+      const subtract = (row + index) % 4 < level;
       return subtract ? coloredEquation(Math.max(a, b), '−', Math.min(a, b), c) : coloredEquation(a, '+', b, c);
     });
   const [a, b, c] = shuffle(pool, seed + 333);
@@ -113,16 +118,16 @@ function shapeWorksheet(index: number, seed: number, shuffle: Scramble): NumberW
 }
 
 const originalDots = ['5374', '7653', '3564', '4631', '1362', '3547', '5137', '1437', '2137'];
-function colorCard(code: string, prompt: string, paletteLength: number, seed: number, shuffle: Scramble): NumberCard {
+function colorCard(code: string, prompt: string, paletteLength: number, seed: number, shuffle: Scramble, level: PracticeLevel = 1): NumberCard {
   const values = [...code].map(Number);
   const replacements = shuffle(values.map((_, index) => index), seed).slice(0, 3);
   const alternatives = replacements.map((position, i) => values.map((value, index) =>
-    index === position ? (value + i) % paletteLength + 1 : value).join(''));
+    index === position ? (value + (4 - level) - 1 + (i % 2)) % paletteLength + 1 : value).join(''));
   return { tokens: [...values.map(value => value - 1), null], answer: code, prompt,
     options: shuffle([code, ...alternatives], seed + 19) };
 }
 
-function colorWorksheet(source: '73' | '83', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+function colorWorksheet(source: '73' | '83', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   if (source === '73') {
     const original = index < 0;
     const palettes = shuffle([1, 2, 3, 4, 5, 6, 7], 83);
@@ -136,14 +141,16 @@ function colorWorksheet(source: '73' | '83', index: number, seed: number, shuffl
     };
     const rows = original ? originalDots : originalDots.map((_, row) => codeAt(index * 9 + row));
     const example = colorCard(original ? '1325' : codeAt(index + 911), dotPrompt, 7, seed + 997, shuffle);
-    return worksheet(dotPrompt, rows.map((row, i) => colorCard(row, dotPrompt, 7, seed + i * 79, shuffle)),
+    return worksheet(dotPrompt, rows.map((row, i) => colorCard(row, dotPrompt, 7, seed + i * 79, shuffle, level)),
       { legend: dotKey, illustration: 'color', example });
   }
 
   const rows = index < 0 ? ['4213542135', '123412123412'] : [10, 12].map((length, row) => {
     const order = shuffle([1, 2, 3, 4, 5], seed + row * 127);
     const rest = shuffle([1, 1, 2, 2, 3, 3, 4, 4, 5, 5], seed + row * 137 + 23);
-    return [...order, ...rest.slice(0, length - order.length)].join('');
+    if (level === 1) return [...order, ...order, ...order].slice(0, length).join('');
+    if (level === 2) return [...order, ...rest.slice(0, length - order.length)].join('');
+    return shuffle([...order, ...rest.slice(0, length - order.length)], seed + row * 101 + 33).join('');
   });
   const cards = rows.map(answer => ({ tokens: [...answer].map(digit => Number(digit) - 1), answer, prompt: bulbCodePrompt }));
   return worksheet(bulbCodePrompt, cards, { legend: bulbKey, illustration: 'bulb-code' });
@@ -170,10 +177,10 @@ const originalAddition = [[10, 30, 20], [20, 30, 40], [50, 20, 30], [10, 40, 20]
 // and the intended word both require the missing value to be 50.
 const originalSubtraction = [[97, 7, 10], [82, 2, 20], [93, 3, 20], [78, 8, 20]] as const;
 
-function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffle: Scramble, level: PracticeLevel): NumberWorksheet {
   const subtraction = source === '81';
   const original = index < 0;
-  const base = (subtraction ? 50 : 10) + (original ? 0 : (Math.floor(index / 20) % 4) * 10);
+  const base = (subtraction ? 50 : 10) + (original ? 0 : (Math.floor(index / 20) % 4) * 10 + (level - 1) * 23);
   const codes = Array.from({ length: 4 }, (_, i) => base + 10 * i);
   if (subtraction) codes.reverse();
   const originalWord = subtraction ? '초코파이' : '채소가게';
@@ -181,7 +188,8 @@ function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffl
   const answerWord = original ? originalWord : bank[(index + (subtraction ? 29 : 0)) % bank.length];
   const expressions = original ? subtraction ? originalSubtraction : originalAddition : shuffle(codes, seed).map((answer, row) => {
     const right = 10 + ((index + row * 3) % 5) * 10;
-    const operand = subtraction ? 1 + (index + row * 2) % 9 : Math.min(answer + right - 10, 10 + ((index * 3 + row) % 4) * 10);
+    const operand = subtraction ? 1 + (index + row * 2) % 9 + (level - 1) * 13
+      : Math.min(answer + right - 1, 10 + ((index * 3 + row) % 4) * 10 + (level - 1) * 7);
     return [answer + right + (subtraction ? operand : -operand), operand, right];
   });
   const cards = expressions.map(([left, operand, right]) => ({
@@ -195,16 +203,16 @@ function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffl
   } });
 }
 
-export function numberWorksheet(source: NumberSource, index: number, seed: number, shuffle: Scramble): NumberWorksheet {
+export function numberWorksheet(source: NumberSource, index: number, seed: number, shuffle: Scramble, level: PracticeLevel = 1): NumberWorksheet {
   switch (source) {
     case '30':
-    case '62': return trailWorksheet(source, index, seed, shuffle);
+    case '62': return trailWorksheet(source, index, seed, shuffle, level);
     case '52':
-    case '71': return betweenWorksheet(source, index, seed, shuffle);
-    case '48': return shapeWorksheet(index, seed, shuffle);
+    case '71': return betweenWorksheet(source, index, seed, shuffle, level);
+    case '48': return shapeWorksheet(index, seed, shuffle, level);
     case '73':
-    case '83': return colorWorksheet(source, index, seed, shuffle);
+    case '83': return colorWorksheet(source, index, seed, shuffle, level);
     case '63':
-    case '81': return equalWorksheet(source, index, seed, shuffle);
+    case '81': return equalWorksheet(source, index, seed, shuffle, level);
   }
 }

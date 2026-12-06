@@ -23,7 +23,7 @@ import { playSound } from '../features/sound/sounds';
 import { colors, fonts } from '../theme';
 
 type Props = { worksheet: Worksheet; disabled: boolean; onResponseChange: (value: string) => void };
-export type WorksheetGallery = { atlas: WorksheetAtlas; pictures: readonly { index: number; label: string }[] };
+export type WorksheetGallery = { atlas: WorksheetAtlas; pictures: readonly { index: number; label: string; showCaption?: boolean }[] };
 const inks = ['#E94745', '#F3A544', '#4E80C6', '#F5D84E', '#7DBD58', '#815EB4', '#2E3442'];
 const sea = [{ icon: '🐠', name: '물고기' }, { icon: '🦀', name: '꽃게' }, { icon: '🪼', name: '해파리' }, { icon: '⭐', name: '불가사리' }];
 const garden = [{ icon: '🐛', name: '애벌레' }, { icon: '🦋', name: '나비' }, { icon: '🐝', name: '벌' }, { icon: '🌼', name: '꽃' }];
@@ -311,9 +311,9 @@ export function SourceWorksheetActivity({ worksheet, disabled, onResponseChange,
       <Text style={styles.help}>{worksheet.sourceNumber === '44' ? '물고기 번호를 고르면 줄마다 바로 정답인지 알려드려요.' : task.fields?.some(field => field.numeric) ? '보기에서 숫자를 고르면 바로 정답인지 알려드려요.' : instantFeedbackSources.has(worksheet.sourceNumber) ? '답을 적으면 바로 정답인지 알려드려요.' : '답을 적거나 보기를 고르면 카드마다 정답인지 알려드려요.'}</Text>}
 
     {galleryOverride ? <View style={styles.gallery}>
-      {galleryOverride.pictures.map(({ index, label }) => <View key={index} style={styles.galleryCard}>
+      {galleryOverride.pictures.map(({ index, label, showCaption = true }, position) => <View key={position} style={styles.galleryCard}>
         <WorksheetAtlasPiece atlas={galleryOverride.atlas} index={index} label={label} size={gallerySize} />
-        <Text style={[styles.galleryCaption, koreanWordWrap]}>{label}</Text>
+        {showCaption && <Text style={[styles.galleryCaption, koreanWordWrap]}>{label}</Text>}
       </View>)}
     </View> : !!task.gallery && (!!pieces || !!atlas) && <View style={styles.gallery}>
       {Array.from({ length: atlas ? atlas.columns * atlas.rows : pieces?.length ?? 0 }, (_, index) => <View key={index} style={styles.galleryCard}>

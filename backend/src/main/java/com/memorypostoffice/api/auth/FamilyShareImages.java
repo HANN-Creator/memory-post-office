@@ -7,8 +7,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.UUID;
@@ -16,7 +14,6 @@ import javax.imageio.ImageIO;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,13 +25,13 @@ class FamilyShareImages {
     record Reference(String url, int width, int height) {}
     private record Picture(byte[] jpeg, int width, int height) {}
 
-    private final JdbcTemplate db;
+    private final FamilyShareImageRepository images;
     private final UserRepository users;
     private final URI imageOrigin;
 
-    FamilyShareImages(JdbcTemplate db, UserRepository users,
+    FamilyShareImages(FamilyShareImageRepository images, UserRepository users,
         @Value("${app.kakao.redirect-uri:http://localhost:8080/api/v1/auth/kakao/callback}") URI redirect) {
-        this.db = db;
+        this.images = images;
         this.users = users;
         this.imageOrigin = redirect.resolve("/");
     }
@@ -45,34 +42,26 @@ class FamilyShareImages {
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "KAKAO_FAMILY_IMAGE_UNAVAILABLE", "카카오톡 전송에 사용할 이미지 주소가 설정되지 않았어요.");
         }
         users.lockById(owner).orElseThrow(ApiException::unauthorized);
-        var now = OffsetDateTime.now(ZoneOffset.UTC);
-        int recent = db.queryForObject("SELECT COUNT(*) FROM family_share_images WHERE owner_id = ? AND created_at >= ?",
-            Integer.class, owner, now.minusDays(1));
+        var now = Instant.now();
+        long recent = images.countByOwnerIdAndCreatedAtGreaterThanEqual(owner, now.minus(1, ChronoUnit.DAYS));
         if (recent >= 30) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "KAKAO_FAMILY_IMAGE_LIMIT", "오늘 사진을 여러 번 공유했어요. 내일 다시 시도해 주세요.");
         var picture = readPicture(base64);
-        UUID id = UUID.randomUUID();
-        db.update("DELETE FROM family_share_images WHERE created_at < ?", cutoff());
-        db.update("INSERT INTO family_share_images (id, owner_id, created_at, width, height, jpeg) VALUES (?, ?, ?, ?, ?, ?)",
-            id, owner, now, picture.width(), picture.height(), picture.jpeg());
-        return id;
+        images.deleteExpired(cutoff());
+        return images.save(new FamilyShareImage(owner, now, picture.width(), picture.height(), picture.jpeg())).id;
     }
 
     Reference reference(UUID owner, UUID id) {
-        var results = db.query("SELECT width, height FROM family_share_images WHERE id = ? AND owner_id = ? AND created_at >= ?",
-            (row, index) -> new Reference(imageOrigin.resolve(IMAGE_PATH + id + ".jpg").toString(), row.getInt(1), row.getInt(2)),
-            id, owner, cutoff());
-        return results.stream().findFirst().orElseThrow(() ->
-            new ApiException(HttpStatus.GONE, "KAKAO_FAMILY_IMAGE_EXPIRED", "공유할 사진을 다시 준비해 주세요."));
+        var dimensions = images.findByIdAndOwnerIdAndCreatedAtGreaterThanEqual(id, owner, cutoff())
+            .orElseThrow(() -> new ApiException(HttpStatus.GONE, "KAKAO_FAMILY_IMAGE_EXPIRED", "공유할 사진을 다시 준비해 주세요."));
+        return new Reference(imageOrigin.resolve(IMAGE_PATH + id + ".jpg").toString(), dimensions.getWidth(), dimensions.getHeight());
     }
 
     byte[] read(UUID id) {
-        var results = db.query("SELECT jpeg FROM family_share_images WHERE id = ? AND created_at >= ?",
-            (row, index) -> row.getBytes(1), id, cutoff());
-        return results.stream().findFirst().orElseThrow(ApiException::notFound);
+        return images.findByIdAndCreatedAtGreaterThanEqual(id, cutoff()).orElseThrow(ApiException::notFound).jpeg;
     }
 
-    private static OffsetDateTime cutoff() {
-        return Instant.now().minus(7, ChronoUnit.DAYS).atOffset(ZoneOffset.UTC);
+    private static Instant cutoff() {
+        return Instant.now().minus(7, ChronoUnit.DAYS);
     }
 
     private static Picture readPicture(String base64) {

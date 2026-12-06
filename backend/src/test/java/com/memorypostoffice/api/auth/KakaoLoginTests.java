@@ -23,6 +23,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+    "spring.flyway.schemas=memory_post_office",
+    "spring.jpa.properties.hibernate.default_schema=memory_post_office",
     "app.kakao.rest-api-key=test-client",
     "app.kakao.client-secret=test-secret",
     "app.kakao.redirect-uri=https://api.example.invalid/api/v1/auth/kakao/callback",

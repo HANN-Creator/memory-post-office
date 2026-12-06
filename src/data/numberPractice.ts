@@ -199,7 +199,12 @@ function equalWorksheet(source: '63' | '81', index: number, seed: number, shuffl
   const bank = words.filter(word => word !== originalWord);
   const answerWord = original ? originalWord : bank[(index + (subtraction ? 29 : 0)) % bank.length];
   const expressions = original ? subtraction ? originalSubtraction : originalAddition : shuffle(codes, seed).map((answer, row) => {
-    const right = 10 + ((index + row * 3) % 5) * 10;
+    const preferredRight = 10 + ((index + row * 3) % 5) * 10;
+    // Both sides equal answer + right, so the limit applies to the full sum.
+    const maxRight = cap - answer;
+    const right = !subtraction && level > 1 && preferredRight > maxRight
+      ? 1 + (index * 3 + row * 7) % maxRight
+      : preferredRight;
     const operand = subtraction ? 1 + (index + row * 2) % 9 + (level - 1) * 13
       : Math.min(answer + right - 1, 10 + ((index * 3 + row) % 4) * 10 + (level - 1) * 7);
     return [answer + right + (subtraction ? operand : -operand), operand, right];

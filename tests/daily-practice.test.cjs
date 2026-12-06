@@ -168,6 +168,27 @@ test('selected levels change the task and keep the answer within the requested l
   assert.equal(source('93', 1).sticks.filter(Boolean).length, 3);
 });
 
+test('addition keeps the original opening and caps both sides in levels two and three', () => {
+  assert.deepEqual(source('63', 1).cards[0].tokens, ['10', '+', '30', '=', null, '+', '20']);
+  for (const [first, last, cap] of [[36, 70, 50], [71, 100, 60]]) {
+    for (let number = first; number <= last; number++) {
+      const part = source('63', number);
+      if (number % 5 === 0) {
+        assert.equal(part.kind, 'pick', 'Every fifth question is a word choice');
+        continue;
+      }
+
+      assert.equal(part.kind, 'number-worksheet');
+      const [{ tokens, answer }] = part.cards;
+      const [left, , operand, , , , right] = tokens;
+      const sum = Number(left) + Number(operand);
+      assert.equal(sum, answer + Number(right), 'Both sides must equal the same sum');
+      assert.ok([Number(left), Number(operand), answer, Number(right)].every(n => n > 0), 'Operands must be positive');
+      assert.ok(sum <= cap, 'Question ' + number + ' exceeds the sum limit of ' + cap);
+    }
+  }
+});
+
 test('word chains, singers and object associations do not repeat their answer or pair', () => {
   const chain = Array.from({ length: 100 }, (_, i) => source('13', i + 1));
   assert.equal(new Set(chain.map(item => item.answer)).size, 100);

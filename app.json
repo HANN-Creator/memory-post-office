@@ -3,7 +3,7 @@
     "name": "뇌춘시대",
     "slug": "memory-post-office",
     "scheme": "memorypostoffice",
-    "version": "1.0.14",
+    "version": "1.0.15",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.hanncreator.memorypostoffice",
-      "versionCode": 15,
+      "versionCode": 16,
       "adaptiveIcon": {
         "backgroundColor": "#F7F5E9",
         "foregroundImage": "./assets/android-icon-foreground.png",

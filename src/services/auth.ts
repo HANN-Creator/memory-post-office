@@ -2,13 +2,11 @@ import { API_COLD_START_TIMEOUT_MS, api, ApiError } from './api';
 import { getSession, setSession, type Session, type User } from './session';
 import { readStoredSession, writeStoredSession } from './sessionStorage';
 
-export type LoginInput = { identifier: string; password: string };
 export type SignupInput = { name: string; username: string; email: string; password: string };
 export type RecoveryInput = { mode: 'identifier' | 'password'; email: string };
 export type RecoveryResult = { challengeId: string | null; message: string };
 
 export interface AuthService {
-  login(input: LoginInput): Promise<void>;
   signup(input: SignupInput): Promise<void>;
   recover(input: RecoveryInput): Promise<RecoveryResult>;
   reset(input: { challengeId: string; code: string; password: string }): Promise<{ message: string }>;
@@ -16,7 +14,6 @@ export interface AuthService {
 }
 
 export const authService: AuthService = {
-  async login(input) { setSession(await api<Session>('/auth/login', { method: 'POST', body: input, authenticated: false })); },
   async signup(input) { setSession(await api<Session>('/auth/signup', { method: 'POST', body: input, authenticated: false })); },
   recover(input) { return api<RecoveryResult>('/auth/recovery', { method: 'POST', body: input, authenticated: false }); },
   reset(input) { return api<{ message: string }>('/auth/password/reset', { method: 'POST', body: input, authenticated: false }); },

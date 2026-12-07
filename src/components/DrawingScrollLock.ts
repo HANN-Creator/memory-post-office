@@ -34,6 +34,11 @@ export function DrawingGestureSurface({ enabled, children }: { enabled: boolean;
   }, [scrollGesture, enabled]);
   if (Platform.OS === 'web') return children;
   const nativeBoard = cloneElement(board, {
+    // The native pan arbitration owns this touch stream. Raw React touch events can be cancelled
+    // independently of the pan and must never toggle the scroll view on this path.
+    onTouchStart: undefined,
+    onTouchEnd: undefined,
+    onTouchCancel: undefined,
     onStartShouldSetResponder: undefined,
     onMoveShouldSetResponder: undefined,
     onMoveShouldSetResponderCapture: undefined,

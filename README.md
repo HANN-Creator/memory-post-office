@@ -60,7 +60,7 @@ cd android
 ```
 
 - 결과: `android/app/build/outputs/apk/release/app-release.apk`. 앱 코드·이미지·글꼴을 포함하므로 Expo Go나 Metro 서버 없이 실행합니다. Android 7.0 이상 ARM 32/64비트 기기용입니다.
-- 패키지는 `com.hanncreator.memorypostoffice`, 버전은 `1.0.15` / `versionCode: 16`입니다. 생성된 기본 debug keystore로 서명한 **테스트용 release APK**이며 스토어 배포용 서명은 별도로 설정해야 합니다.
+- 패키지는 `com.hanncreator.memorypostoffice`, 버전은 `1.0.16` / `versionCode: 17`입니다. 생성된 기본 debug keystore로 서명한 **테스트용 release APK**이며 스토어 배포용 서명은 별도로 설정해야 합니다.
 - 별도 서버 주소를 설정하지 않은 APK는 **메인 화면 미리보기**로 이용합니다. 휴대폰 로그인·회원가입·DB 저장에는 접근 가능한 백엔드 주소를 `EXPO_PUBLIC_API_URL`로 지정한 재빌드가 필요합니다. 현재 위치 날씨는 계정 서버 없이 이용할 수 있습니다.
 - 별도 Android 앱의 Google 지도에는 Maps SDK 키가 필요합니다. `.env`의 `GOOGLE_MAPS_ANDROID_API_KEY`를 설정하고 위 명령으로 네이티브 프로젝트와 APK를 다시 생성하면 `app.config.ts`가 지도 키를 연결합니다. 키는 패키지 이름과 서명 인증서에 제한하세요. [Expo 지도 설정 안내](https://docs.expo.dev/versions/v57.0.0/sdk/map-view/)
 - Google Cloud 프로젝트에서 결제 계정과 **Maps SDK for Android**가 활성화되어야 합니다. 키의 애플리케이션 제한은 Android 앱의 패키지 이름·서명 인증서 SHA-1로, API 제한은 Maps SDK for Android로 설정합니다. `.env`와 생성된 네이티브 폴더는 Git에서 제외됩니다. 지도 SDK 키는 설치 파일에 포함되므로 Google Cloud의 앱 제한이 필요합니다. [Google 설정 안내](https://developers.google.com/maps/documentation/android-sdk/start)

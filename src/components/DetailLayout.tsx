@@ -45,7 +45,7 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
     scrollRef.current?.setNativeProps({ scrollEnabled: !isLocked });
     setScrollEnabled(!isLocked);
   }, []);
-  const content = <View style={styles.screen}>
+  const scrollContent = (
     <ScrollView ref={scrollRef} scrollEnabled={scrollEnabled} keyboardShouldPersistTaps="handled" style={styles.scroll} contentContainerStyle={{ paddingTop, paddingBottom: footer ? 20 : insets.bottom + 32 }}>
       <StatusBar style="dark" />
       <View ref={frameRef} collapsable={false} style={styles.frame}>
@@ -65,20 +65,21 @@ export function DetailLayout({ title, description, badge = '미리보기', onBac
         </View>
       </View>
     </ScrollView>
-    {footer && <View style={[styles.footer, { paddingBottom: Math.max(12, insets.bottom + 8) }]}>{footer}</View>}
-  </View>;
+  );
 
-  if (!drawingGestures) return content;
-
-  return (
-    <DrawingScrollContext.Provider value={setDrawingActive}>
+  // The native gesture must attach to the ScrollView itself so it can yield to a drawing surface.
+  const content = (
+    <View style={styles.screen}>
       {scrollGesture ? (
         <DrawingNativeScrollContext.Provider value={scrollGesture}>
-          <GestureDetector gesture={scrollGesture}>{content}</GestureDetector>
+          <GestureDetector gesture={scrollGesture}>{scrollContent}</GestureDetector>
         </DrawingNativeScrollContext.Provider>
-      ) : content}
-    </DrawingScrollContext.Provider>
+      ) : scrollContent}
+      {footer && <View style={[styles.footer, { paddingBottom: Math.max(12, insets.bottom + 8) }]}>{footer}</View>}
+    </View>
   );
+  if (!drawingGestures) return content;
+  return <DrawingScrollContext.Provider value={setDrawingActive}>{content}</DrawingScrollContext.Provider>;
 }
 
 const baseStyles = StyleSheet.create({

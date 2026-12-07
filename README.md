@@ -38,15 +38,25 @@ npm start
 ### 카카오 계정 로그인 설정
 
 1. [카카오디벨로퍼스 앱 관리](https://developers.kakao.com/console/app)에서 앱을 열고 카카오 로그인을 활성화합니다. 플랫폼 키의 **REST API 키**와 해당 키의 **클라이언트 시크릿**을 확인합니다.
-2. `backend/.env`에 `KAKAO_REST_API_KEY`와 `KAKAO_CLIENT_SECRET`을 설정합니다. 앱 번들이나 저장소에 시크릿을 넣지 마세요.
+2. `backend/.env`에 `KAKAO_REST_API_KEY`와 `KAKAO_CLIENT_SECRET`을 설정합니다. Android SDK 로그인을 쓰는 경우 해당 카카오 앱의 앱 ID도 `KAKAO_APP_ID`에 설정합니다(현재 기본값 `1540640`). 앱 번들이나 저장소에 시크릿을 넣지 마세요.
 3. 카카오 앱 설정의 카카오 로그인 리다이렉트 URI에 `KAKAO_REDIRECT_URI`와 같은 주소를 등록합니다. 로컬 기본값은 `http://localhost:8080/api/v1/auth/kakao/callback`입니다. 웹을 `http://localhost:8082/`에서 열면 `KAKAO_WEB_RETURN_URL` 기본값을 사용할 수 있습니다.
 4. 백엔드를 다시 실행하고 첫 화면에서 **카카오톡으로 바로 시작하기**를 누릅니다. 카카오가 닉네임을 제공하지 않으면 앱에서 ‘카카오 사용자’로 표시합니다. 이메일 동의는 필요하지 않습니다.
 
-실제 휴대폰에서는 접속 가능한 전체 계정 백엔드의 HTTPS 주소로 콜백을 설정하고 Android 또는 iOS 앱을 다시 빌드합니다. 앱은 인증을 마치면 `memorypostoffice://auth/kakao`로 복귀합니다. 이 앱 복귀 주소 대신 **백엔드 HTTPS 콜백**을 카카오에 등록합니다. Expo Go와 길찾기 전용 Render 서비스는 이 로그인 흐름에 사용하지 않습니다. 배포 웹 주소는 `KAKAO_WEB_RETURN_URL`과 `CORS_ORIGINS`에 설정합니다. 카카오 계정과 기존 이메일 계정은 별도로 관리됩니다. [카카오 로그인 공식 설정 문서](https://developers.kakao.com/docs/latest/ko/kakaologin/prerequisite)
+Android 앱에 카카오톡이 설치돼 있으면 네이티브 SDK의 `loginWithKakaoTalk()`로 로그인합니다. 서버가 SDK 액세스 토큰의 앱 ID·사용자 ID·만료 여부를 카카오에서 검증하고 기존 앱 세션을 발급합니다. 카카오톡이 없거나 SDK 모듈을 사용할 수 없으면 기존 브라우저 로그인을 사용합니다. 웹과 iOS도 기존 브라우저 로그인을 사용합니다. 브라우저 로그인은 백엔드 HTTPS 콜백에 등록된 주소로 돌아오며, Android SDK 로그인은 `kakao${EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY}://oauth`를 사용합니다. 실제 휴대폰에서는 HTTPS 백엔드 주소를 설정해 Android 앱을 다시 빌드해야 합니다. 카카오 계정과 기존 이메일 계정은 별도로 관리됩니다. [카카오 로그인 공식 설정 문서](https://developers.kakao.com/docs/latest/ko/kakaologin/prerequisite)
+
+### Android 카카오톡 활동 공유 설정
+
+Android 카카오톡 로그인과 사진·문구를 한 카카오톡 카드로 보내려면 앱용 **Native app key**가 필요합니다. 서버의 `KAKAO_REST_API_KEY`와 다른 키입니다. 루트 `.env`에 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정하고 APK를 다시 빌드하세요. 카카오디벨로퍼스의 해당 앱에 Android 플랫폼을 추가하고 패키지 `com.hanncreator.memorypostoffice`와 APK 서명 키 해시를 등록해야 합니다. 테스트 APK에 사용한 키 해시는 다음 명령으로 확인할 수 있습니다.
+
+```bash
+keytool -exportcert -alias androiddebugkey -keystore android/app/debug.keystore -storepass android -keypass android | openssl dgst -sha1 -binary | openssl base64
+```
+
+공유 이미지는 문제판과 정답 표시만 캡처합니다. 제목, 문제 문구, 정답은 카카오톡 카드 글에 넣습니다. 카카오 SDK는 전송할 이미지를 카카오 서버에 업로드하며 [이미지 크기는 최대 5 MB, 보관 기간은 최대 100일](https://developers.kakao.com/docs/latest/ko/kakaotalk-share/android-link#upload-image)입니다.
 
 ### 활동 공유
 
-활동을 마치거나 **내 기록 → 활동 내역**에서 **활동 공유하기**를 눌러 사진과 문구를 미리 볼 수 있습니다. 휴대폰에서는 기기의 공유 메뉴에서 앱과 받는 사람을 고릅니다. 파일 공유를 지원하지 않는 브라우저에서는 사진을 내려받고 문구를 복사할 수 있습니다.
+활동을 마치거나 **내 기록 → 활동 내역**에서 **활동 공유하기**를 눌러 사진과 문구를 미리 볼 수 있습니다. Native app key를 설정해 빌드한 Android 앱은 카카오톡 공유 화면을 엽니다. 파일 공유를 지원하지 않는 브라우저에서는 사진을 내려받고 문구를 복사할 수 있습니다.
 
 ### 3. Android 테스트 APK 만들기
 

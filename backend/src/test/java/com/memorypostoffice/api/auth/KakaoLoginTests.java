@@ -11,7 +11,9 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.memorypostoffice.api.common.ApiException;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -19,6 +21,7 @@ import static org.mockito.Mockito.when;
     "spring.jpa.properties.hibernate.default_schema=memory_post_office",
     "app.kakao.rest-api-key=test-client",
     "app.kakao.client-secret=test-secret",
+    "app.kakao.app-id=1540640",
     "app.kakao.redirect-uri=https://api.example.invalid/api/v1/auth/kakao/callback",
     "app.kakao.web-return-url=https://app.example.invalid/"
 })
@@ -100,6 +103,53 @@ class KakaoLoginTests {
         assertThat(current.nickname()).isEqualTo("초록친구");
         assertThat(legacy.nickname()).isEqualTo("동네친구");
         assertThat(missing.nickname()).isNull();
+    }
+
+    @Test void nativeSdkTokenSignsIntoTheSameKakaoAccount() throws Exception {
+        when(kakao.exchange("same-account", "test-client", "test-secret", REDIRECT))
+            .thenReturn(new KakaoLoginGateway.Profile(250, "초록친구"));
+        when(kakao.nativeProfile("native-access-token-123456789", 1540640))
+            .thenReturn(new KakaoLoginGateway.Profile(250, "초록친구"));
+
+        String browserUserId = completeWebLogin("same-account").path("user").path("id").asString();
+        var response = call("POST", AUTH + "/native", Map.of("accessToken", "native-access-token-123456789"), null);
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.headers().firstValue("Cache-Control")).contains("no-store");
+        var session = json.readTree(response.body());
+        assertThat(session.path("user").path("id").asString()).isEqualTo(browserUserId);
+        assertThat(call("GET", "/api/v1/me", null, session.path("accessToken").asString()).statusCode()).isEqualTo(200);
+    }
+
+    @Test void malformedOrUnverifiedNativeTokensCannotCreateAccounts() throws Exception {
+        int before = Math.toIntExact(users.count());
+        assertThat(call("POST", AUTH + "/native", Map.of("accessToken", "invalid"), null).statusCode()).isEqualTo(400);
+        when(kakao.nativeProfile("unverified-token-123456789", 1540640))
+            .thenThrow(new ApiException(org.springframework.http.HttpStatus.UNAUTHORIZED, "KAKAO_TOKEN_INVALID", "Invalid Kakao token"));
+        var response = call("POST", AUTH + "/native", Map.of("accessToken", "unverified-token-123456789"), null);
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(json.readTree(response.body()).path("code").asString()).isEqualTo("KAKAO_TOKEN_INVALID");
+        assertThat(users.count()).isEqualTo(before);
+    }
+
+    @Test void nativeTokenMustBelongToThisAppAndBeUnexpired() throws Exception {
+        var valid = json.readTree("""
+            {"app_id":1540640,"id":250,"expires_in":300}
+            """);
+        assertThat(KakaoLoginGateway.verifyNativeToken(valid, 1540640)).isEqualTo(250);
+        for (String invalid : new String[] {
+            """
+            {"app_id":9999999,"id":250,"expires_in":300}
+            """,
+            """
+            {"app_id":1540640,"id":250,"expires_in":0}
+            """,
+            """
+            {"app_id":1540640,"id":0,"expires_in":300}
+            """
+        }) {
+            assertThatThrownBy(() -> KakaoLoginGateway.verifyNativeToken(json.readTree(invalid), 1540640))
+                .isInstanceOf(ApiException.class).extracting("code").isEqualTo("KAKAO_TOKEN_INVALID");
+        }
     }
 
     @Test void cancelledAndExpiredAttemptsCannotCreateSessions() throws Exception {

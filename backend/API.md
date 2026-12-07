@@ -10,6 +10,10 @@
 | --- | --- | --- | --- |
 | POST | /auth/signup | 없음 | 회원가입, 로그인 토큰 발급 (201) |
 | POST | /auth/login | 없음 | 이메일·비밀번호 로그인 |
+| POST | /auth/kakao/native | 없음 | Android 카카오 SDK 액세스 토큰 검증 후 앱 세션 발급 |
+| POST | /auth/kakao/start | 없음 | 웹·iOS·Android 대체 경로의 카카오 브라우저 인증 시작 |
+| GET | /auth/kakao/callback | 없음 | 카카오 브라우저 인증 콜백 |
+| POST | /auth/kakao/finish | 없음 | 브라우저 인증 완료 후 앱 세션 발급 |
 | POST | /auth/logout | 필요 | 현재 토큰 폐기 (204) |
 | POST | /auth/recovery | 없음 | 계정 찾기 메일 (202, 미설정 시 503) |
 | POST | /auth/password/reset | 없음 | 6자리 코드로 비밀번호 변경 |
@@ -51,6 +55,8 @@
 ```
 
 성공 응답은 `accessToken`, `tokenType: "Bearer"`, `expiresAt`, `user: { id, name, username, email, createdAt }`를 포함합니다. 비밀번호·비밀번호 해시·토큰 해시는 응답하지 않습니다. 아이디는 영문으로 시작하는 4~20자의 영문·숫자·밑줄이며 대소문자를 구분하지 않습니다. 기존 계정처럼 아이디가 없는 경우에는 이메일로 로그인할 수 있습니다. 이메일은 공백 제거와 소문자 정규화를 적용합니다. 비밀번호는 8~64자, UTF-8 기준 최대 72바이트입니다.
+
+Android SDK 로그인은 `POST /auth/kakao/native`에 `{ "accessToken": "카카오 SDK 액세스 토큰" }`을 보냅니다. 서버가 카카오의 토큰 정보 API에서 사용자 ID, 만료 시간, `KAKAO_APP_ID`를 확인하고 사용자 정보 API의 ID까지 대조한 후 같은 형식의 앱 세션을 반환합니다. 카카오 액세스 토큰을 앱 로그인 토큰처럼 다른 API에 보내지 않습니다.
 
 계정 찾기:
 

@@ -14,9 +14,14 @@ const verifierPattern = /^[a-f0-9]{64}$/;
 type Started = { authorizationUrl: string; state: string; returnUrl: string };
 type Callback = { state: string; verifier: string };
 type AuthTabResult = { type: 'success'; url: string } | { type: 'cancel' | 'unavailable' | 'error' };
+type KakaoTalkResult = { type: 'success'; accessToken: string } | { type: 'cancel' | 'unavailable' | 'error' };
 const authTab = Platform.OS === 'android'
   ? requireOptionalNativeModule<{ open(url: string): Promise<AuthTabResult> }>('KakaoAuthTab')
   : null;
+const kakaoTalk = Platform.OS === 'android'
+  ? requireOptionalNativeModule<{ login(appKey: string): Promise<KakaoTalkResult> }>('KakaoTalkLogin')
+  : null;
+const nativeAppKey = process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim();
 
 function invalidLogin() {
   return new ApiError(400, 'KAKAO_ATTEMPT_INVALID', '로그인 요청을 확인할 수 없어요. 처음부터 다시 시도해 주세요.');
@@ -50,6 +55,17 @@ async function openKakaoAuthorization(url: string) {
 export async function startKakaoLogin(): Promise<'redirecting' | 'cancelled' | Session> {
   if (Platform.OS === 'web' && !window.isSecureContext) {
     throw new ApiError(400, 'KAKAO_WEB_REQUIRES_HTTPS', '카카오 로그인은 HTTPS 또는 localhost에서 이용할 수 있어요.');
+  }
+  if (Platform.OS === 'android' && kakaoTalk && nativeAppKey) {
+    const result = await kakaoTalk.login(nativeAppKey);
+    if (result.type === 'success') {
+      if (!result.accessToken) throw invalidLogin();
+      return api<Session>('/auth/kakao/native', {
+        method: 'POST', body: { accessToken: result.accessToken }, authenticated: false, timeoutMs: API_COLD_START_TIMEOUT_MS,
+      });
+    }
+    if (result.type === 'cancel') return 'cancelled';
+    if (result.type === 'error') throw new ApiError(400, 'KAKAO_TALK_LOGIN_FAILED', '카카오톡 로그인을 완료하지 못했어요. 다시 시도해 주세요.');
   }
   const bytes = await getRandomBytesAsync(32);
   const verifier = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');

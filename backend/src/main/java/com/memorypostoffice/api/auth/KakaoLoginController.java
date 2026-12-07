@@ -24,22 +24,28 @@ class KakaoLoginController {
     record Start(@NotNull KakaoLoginAttempt.Client client, @NotNull @Pattern(regexp = HASH) String verifierHash) {}
     record Started(String authorizationUrl, String state, String returnUrl) {}
     record Finish(@NotNull @Pattern(regexp = STATE) String state, @NotNull @Pattern(regexp = HASH) String verifier) {}
+    record NativeLogin(@NotNull @Pattern(regexp = "[A-Za-z0-9._~+/=-]{20,2048}") String accessToken) {}
 
     private final KakaoLoginAttempts attempts;
     private final KakaoLoginGateway kakao;
+    private final AuthService auth;
     private final TokenService tokens;
+    private final long appId;
     private final String clientId;
     private final String secret;
     private final URI redirect;
     private final URI webReturn;
 
-    KakaoLoginController(KakaoLoginAttempts attempts, KakaoLoginGateway kakao, TokenService tokens,
+    KakaoLoginController(KakaoLoginAttempts attempts, KakaoLoginGateway kakao, AuthService auth, TokenService tokens,
+        @Value("${app.kakao.app-id:0}") long appId,
         @Value("${app.kakao.rest-api-key:}") String clientId, @Value("${app.kakao.client-secret:}") String secret,
         @Value("${app.kakao.redirect-uri:http://localhost:8080/api/v1/auth/kakao/callback}") String redirect,
         @Value("${app.kakao.web-return-url:http://localhost:8082/}") String webReturn) {
         this.attempts = attempts;
         this.kakao = kakao;
+        this.auth = auth;
         this.tokens = tokens;
+        this.appId = appId;
         this.clientId = clientId.trim();
         this.secret = secret.trim();
         this.redirect = httpUri(redirect);
@@ -92,6 +98,20 @@ class KakaoLoginController {
         } catch (DataIntegrityViolationException concurrentSignup) {
             // A parallel first sign-in for the same Kakao account may have created it first.
             session = attempts.redeem(input.state(), input.verifier());
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session);
+    }
+
+    @PostMapping("/native")
+    ResponseEntity<AuthDtos.SessionView> nativeLogin(@Valid @RequestBody NativeLogin input) {
+        if (appId <= 0)
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "KAKAO_NOT_CONFIGURED", "카카오 로그인 연결을 준비하고 있어요.");
+        var profile = kakao.nativeProfile(input.accessToken(), appId);
+        AuthDtos.SessionView session;
+        try {
+            session = auth.loginWithKakao(profile.id(), profile.nickname());
+        } catch (DataIntegrityViolationException concurrentSignup) {
+            session = auth.loginWithKakao(profile.id(), profile.nickname());
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session);
     }

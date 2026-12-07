@@ -14,7 +14,13 @@ android {
   }
 }
 
+repositories {
+  maven { url 'https://devrepo.kakao.com/nexus/content/groups/public/' }
+}
+
 dependencies {
   implementation 'androidx.activity:activity:1.9.0'
   implementation 'androidx.browser:browser:1.9.0'
+  implementation 'com.kakao.sdk:v2-share:2.26.0'
+  implementation 'com.kakao.sdk:v2-user:2.26.0'
 }

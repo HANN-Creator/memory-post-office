@@ -50,7 +50,7 @@ import { FoodPlate, GardenPicture } from './ExecutionWorksheetArt';
 
 type BoardProps = {
   part: PracticePart; source?: string; onCorrect: () => void;
-  disabled?: boolean; seed: number; cardWidth?: number; inputLabel?: string; level?: PracticeLevel;
+  disabled?: boolean; showAnswer?: boolean; seed: number; cardWidth?: number; inputLabel?: string; level?: PracticeLevel;
 };
 
 const hwatuAtlas = require('../../assets/images/attention-gostop/hwatu-atlas.png');
@@ -209,8 +209,8 @@ function isFoodTile(tile: Tile) {
   return tile.illustration?.kind === 'food-plate' || tile.illustration?.kind === 'atlas' && tile.illustration.source === '42';
 }
 
-function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel, hint, paired, cropBorder }: {
-  tile: Tile; selected?: boolean; correct?: boolean; wrong?: boolean; disabled?: boolean; onPress: () => void; hiddenLabel?: boolean; hint?: string; paired?: boolean; cropBorder?: boolean;
+function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel, hint, paired, cropBorder, showCheck }: {
+  tile: Tile; selected?: boolean; correct?: boolean; wrong?: boolean; disabled?: boolean; onPress: () => void; hiddenLabel?: boolean; hint?: string; paired?: boolean; cropBorder?: boolean; showCheck?: boolean;
 }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
   const { tablet: largeScreen } = useActivityLayout();
@@ -221,6 +221,7 @@ function Choice({ tile, selected, correct, wrong, disabled, onPress, hiddenLabel
     style={({pressed})=>[styles.action,paired && styles.pairedChoice,food && styles.foodChoice,selected && styles.selected,correct && styles.correct,wrong && styles.badChoice,pressed && styles.pressed]}>
     <Tokens tile={tile} showText={!hiddenLabel} showHandColor={correct} cropBorder={cropBorder} handSize={food ? 115 : pictureChoice ? largeScreen ? 102 : 80 : 64}
       fruitSize={pictureChoice ? largeScreen ? 85 : 68 : undefined} />
+    {showCheck && correct && <View style={styles.answerCheck} aria-hidden><Text style={styles.answerCheckText}>✓</Text></View>}
   </Pressable>;
 }
 
@@ -293,13 +294,15 @@ function ArithmeticChoiceBoard({ part, disabled, onCorrect }: { part: Extract<Pr
   </View>;
 }
 
-function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorrect: () => void; disabled?: boolean; cardWidth?: number }) {
+function Picking({ part, onCorrect, disabled, cardWidth, showAnswer = false }: { part: Pick; onCorrect: () => void; disabled?: boolean; cardWidth?: number; showAnswer?: boolean }) {
   const styles = useResponsiveTextStyles(sheet, tablet);
-  const [hidden,setHidden]=useState(false);
-  const [status,setStatus]=useState<'correct'|'wrong'|null>(null);
-  const [marked,setMarked]=useState<number[]>([]);
+  const solvedIndex = showAnswer ? part.options.findIndex(tile => tile.text === part.answer || part.kind === 'memory' && tile.symbol === part.answer) : -1;
+  const [hidden,setHidden]=useState(showAnswer && part.kind === 'memory');
+  const [status,setStatus]=useState<'correct'|'wrong'|null>(showAnswer ? 'correct' : null);
+  const [marked,setMarked]=useState<number[]>(showAnswer && part.kind === 'difference' ? part.positions ?? []
+    : showAnswer && part.kind === 'colors' ? part.display?.map((_, index) => index) ?? [] : []);
   const [counted, setCounted] = useState<number[]>([]);
-  const [answerIndex, setAnswerIndex] = useState<number | null>(null);
+  const [answerIndex, setAnswerIndex] = useState<number | null>(solvedIndex < 0 ? null : solvedIndex);
   const [color,setColor]=useState('');
   const [wrongIndex,setWrongIndex]=useState<number|null>(null);
   const done=status==='correct';
@@ -391,11 +394,11 @@ function Picking({ part, onCorrect, disabled, cardWidth }: { part: Pick; onCorre
       </> : <View accessibilityLabel={pairedChoices ? '정답 보기' : undefined} style={styles.options}>{part.options.map((tile,i)=><Choice key={i} tile={tile} paired={pairedChoices} cropBorder={memory} hiddenLabel={difference||memory||!fishChoices&&!!tile.shape||!!tile.symbol&&/^[\u{1F1E6}-\u{1F1FF}]{2}$/u.test(tile.symbol)}
         hint={memory ? `${i+1}번 그림` : undefined} selected={answerIndex === i || marked.includes(i)}
         correct={marked.includes(i) || (done && answerIndex === i)} wrong={(status === 'wrong' && answerIndex === i) || wrongIndex === i}
-        disabled={disabled || done || marked.includes(i)}
+        showCheck={showAnswer} disabled={disabled || done || marked.includes(i)}
         onPress={()=>choose(i)} />)}</View>}
-    <Result status={status} correctMessage={part.correctDetail} wrongMessage={actionScene ? '오답이에요. 그림의 행동을 다시 살펴보세요.'
+    {!showAnswer && <Result status={status} correctMessage={part.correctDetail} wrongMessage={actionScene ? '오답이에요. 그림의 행동을 다시 살펴보세요.'
       : part.syllables ? '오답이에요. 자음과 모음을 다시 살펴보세요.'
-      : part.clues ? '오답이에요. 단서를 다시 읽고 골라보세요.' : undefined}/>
+      : part.clues ? '오답이에요. 단서를 다시 읽고 골라보세요.' : undefined}/>}
     {hwatu && <Text accessibilityRole="link" onPress={() => { void Linking.openURL(hwatuSource).catch(() => {}); }}
       style={styles.hwatuCredit}>화투패 그림 · Marcus Richert, Louie Mantia Jr. · CC BY-SA 4.0</Text>}
   </View>;
@@ -658,7 +661,7 @@ function LanguageGroupCard({ part, index, onSolve, ...props }: Omit<BoardProps, 
   </View>;
 }
 
-export function PracticeBoard({ part, source, onCorrect, disabled, seed, cardWidth, inputLabel, level = 1 }: BoardProps) {
+export function PracticeBoard({ part, source, onCorrect, disabled, showAnswer, seed, cardWidth, inputLabel, level = 1 }: BoardProps) {
   const [passed,setPassed]=useState(false);
   useEffect(()=>{if(passed) {void playSound('correct');onCorrect();}},[passed,onCorrect]);
   const onPass=()=>setPassed(true);
@@ -719,7 +722,7 @@ export function PracticeBoard({ part, source, onCorrect, disabled, seed, cardWid
   if (part.kind==='match') return <Matching part={part} onCorrect={onPass} disabled={disabled} seed={seed} />;
   if (part.kind==='sudoku') return <SudokuBoard part={part} onCorrect={onPass} disabled={disabled} level={level} />;
   if ('paths' in part) return <LineBoard part={part} onCorrect={onPass} disabled={disabled} />;
-  return <Picking part={part} onCorrect={onPass} disabled={disabled} cardWidth={cardWidth} />;
+  return <Picking part={part} onCorrect={onPass} disabled={disabled} cardWidth={cardWidth} showAnswer={showAnswer} />;
 }
 
 const sheet=StyleSheet.create({
@@ -769,6 +772,8 @@ const sheet=StyleSheet.create({
     backgroundColor: '#FFF3D1', borderRadius: 14, paddingVertical: 6 },
   options:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:8},
   action:{flexGrow:1,minWidth:70,minHeight:57,justifyContent:'center',alignItems:'center',paddingVertical:7,paddingHorizontal:10,borderWidth:2,borderRadius:14,borderColor:'#B4CAB3',backgroundColor:'#FFFDF7'},
+  answerCheck:{position:'absolute',top:4,right:4,width:27,height:27,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:'#2E7040'},
+  answerCheckText:{fontFamily:fonts.bold,fontSize:19,lineHeight:25,color:'#FFFFFF'},
   pairedChoice: { flexBasis: '46%', minHeight: 66 },
   foodChoice: { flexBasis: '31%', minWidth: 142, minHeight: 146 },
   columns:{flexDirection:'row',gap:12},

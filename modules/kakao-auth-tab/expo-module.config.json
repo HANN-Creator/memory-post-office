@@ -1,6 +1,10 @@
 {
   "platforms": ["android"],
   "android": {
-    "modules": ["com.hanncreator.kakaoauthtab.KakaoAuthTabModule"]
+    "modules": [
+      "com.hanncreator.kakaoauthtab.KakaoAuthTabModule",
+      "com.hanncreator.kakaoauthtab.KakaoActivityShareModule",
+      "com.hanncreator.kakaoauthtab.KakaoTalkLoginModule"
+    ]
   }
 }

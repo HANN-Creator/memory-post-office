@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import type { ActivityShareQuestion } from '../data/practiceSequence';
+import { singlePracticeQuestion } from '../data/singlePracticeQuestion';
 import { useResponsiveTextStyles } from '../layout';
-import { canShareActivityPictureOnWeb, captureActivityPicture, shareActivityPicture } from '../services/activityPicture';
+import { canShareActivityPictureOnWeb, canShareKakaoActivityCard, captureActivityPicture, shareActivityPicture } from '../services/activityPicture';
 import { colors, fonts } from '../theme';
 import { AppIcon } from './AppIcon';
 import { ActivityQuestionPicture } from './ActivityQuestionPicture';
@@ -20,8 +21,11 @@ export function ActivityShare({ activityTitle, question, record }: Props) {
   const recordDate = record ? new Date(record.createdAt) : null;
   const date = recordDate && Number.isFinite(recordDate.getTime())
     ? recordDate.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+  const part = useMemo(() => question ? singlePracticeQuestion(question.source, question.number) : undefined,
+    [question?.source, question?.number]);
+  const answer = part?.kind === 'pick' || part?.kind === 'memory' ? part.answer : undefined;
   const message = question
-    ? [`뇌춘시대에서 ‘${title}’ 활동의 ${question.number}번 문제를 풀었어요!`, date].filter(Boolean).join('\n')
+    ? [`${title} · ${question.number}번 문제를 풀었어요.`, part?.prompt, answer && `정답: ${answer}`, date].filter(Boolean).join('\n')
     : record
     ? [`뇌춘시대에서 ‘${title}’ 활동을 했어요.`, date, record.detail].filter(Boolean).join('\n')
     : `오늘 뇌춘시대에서 ‘${title}’ 활동을 마쳤어요! 저와 함께 기뻐해 주세요.`;
@@ -33,6 +37,7 @@ export function ActivityShare({ activityTitle, question, record }: Props) {
   const [pictureSize, setPictureSize] = useState<{ width: number; height: number }>();
   const [webPicture, setWebPicture] = useState<string>();
   const useWebFallback = Platform.OS === 'web' && (question ? !canShareActivityPictureOnWeb() : !window.navigator.share);
+  const useKakaoCard = !!question && canShareKakaoActivityCard();
 
   useEffect(() => {
     const view = pictureRef.current;
@@ -44,8 +49,7 @@ export function ActivityShare({ activityTitle, question, record }: Props) {
     return () => { cancelled = true; };
   }, [open, pictureSize]);
 
-  function layoutPicture(event: LayoutChangeEvent) {
-    const { width, height } = event.nativeEvent.layout;
+  function layoutPicture({ width, height }: { width: number; height: number }) {
     if (width < 1 || height < 1) return;
     setPictureSize(previous => previous?.height === height && previous.width === width ? previous : { width, height });
   }
@@ -78,7 +82,7 @@ export function ActivityShare({ activityTitle, question, record }: Props) {
       await copyOnWeb();
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') return;
-      if (question) setNotice('활동 사진을 공유하지 못했어요. 다시 시도해 주세요.');
+      if (question) setNotice('활동 사진과 글을 공유하지 못했어요. 카카오톡 설정이나 연결 상태를 확인하고 다시 시도해 주세요.');
       else if (Platform.OS === 'web') await copyOnWeb();
       else setNotice('위 문구를 복사해 카카오톡 대화창에 붙여넣어 보내세요.');
     } finally {
@@ -127,9 +131,9 @@ export function ActivityShare({ activityTitle, question, record }: Props) {
               onPress={() => void share()} style={({ pressed }) => [styles.button, styles.yellow, pressed && styles.pressed]}>
               <Text style={styles.buttonLabel}>{busy ? '공유를 준비하고 있어요' : useWebFallback
                 ? question ? '사진 내려받고 문구 복사하기' : '공유할 문구 복사하기'
-                : '공유할 앱 선택하기'}</Text>
+                : useKakaoCard ? '카카오톡에 사진과 글 보내기' : '공유할 앱 선택하기'}</Text>
             </Pressable>
-            {open && question && <ActivityQuestionPicture title={title} question={question} pictureRef={pictureRef} onLayout={layoutPicture} />}
+            {open && question && <ActivityQuestionPicture question={question} pictureRef={pictureRef} onReady={layoutPicture} />}
           </View>
         </ScrollView>
       </View>

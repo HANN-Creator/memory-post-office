@@ -32,6 +32,21 @@ class KakaoLoginGateway {
         return readProfile(request(get("https://kapi.kakao.com/v2/user/me", token)));
     }
 
+    Profile nativeProfile(String accessToken, long expectedAppId) {
+        var tokenInfo = request(get("https://kapi.kakao.com/v1/user/access_token_info", accessToken), true);
+        long userId = verifyNativeToken(tokenInfo, expectedAppId);
+        var profile = readProfile(request(get("https://kapi.kakao.com/v2/user/me", accessToken), true));
+        if (profile.id() != userId) throw invalidNativeToken();
+        return profile;
+    }
+
+    static long verifyNativeToken(JsonNode tokenInfo, long expectedAppId) {
+        long userId = tokenInfo.path("id").asLong(0);
+        if (expectedAppId <= 0 || tokenInfo.path("app_id").asLong(0) != expectedAppId
+            || userId <= 0 || tokenInfo.path("expires_in").asLong(0) <= 0) throw invalidNativeToken();
+        return userId;
+    }
+
     static Profile readProfile(JsonNode profile) {
         long id = profile.path("id").asLong(0);
         if (id <= 0) throw unavailable();
@@ -51,13 +66,16 @@ class KakaoLoginGateway {
                 + "&redirect_uri=" + encode(redirect.toString()) + "&code=" + encode(code)));
     }
 
-    private JsonNode request(HttpRequest request) {
+    private JsonNode request(HttpRequest request) { return request(request, false); }
+
+    private JsonNode request(HttpRequest request, boolean nativeToken) {
         try {
             var response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             var body = json.readTree(response.body());
             if (response.statusCode() == 200) return body;
             int code = body.path("code").asInt(0);
             log.warn("Kakao {} returned HTTP {} with code {}", request.uri().getPath(), response.statusCode(), code);
+            if (nativeToken && (response.statusCode() == 401 || code == -401)) throw invalidNativeToken();
             throw unavailable();
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
@@ -85,5 +103,9 @@ class KakaoLoginGateway {
 
     private static ApiException unavailable() {
         return new ApiException(HttpStatus.BAD_GATEWAY, "KAKAO_PROVIDER_ERROR", "카카오 인증 정보를 확인하지 못했어요.");
+    }
+
+    private static ApiException invalidNativeToken() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "KAKAO_TOKEN_INVALID", "카카오 인증이 만료되었거나 이 앱의 로그인이 아니에요. 다시 시도해 주세요.");
     }
 }

@@ -40,7 +40,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/kakao/callback").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/kakao-family/images/*.jpg").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login", "/api/v1/auth/recovery", "/api/v1/auth/password/reset",
-                    "/api/v1/auth/kakao/start", "/api/v1/auth/kakao/finish").permitAll()
+                    "/api/v1/auth/kakao/start", "/api/v1/auth/kakao/finish", "/api/v1/auth/kakao/native").permitAll()
                 .anyRequest().authenticated())
             .exceptionHandling(value -> value.authenticationEntryPoint((request, response, error) -> jsonError(response, 401, "UNAUTHORIZED", "다시 로그인해 주세요."))
                 .accessDeniedHandler((request, response, error) -> jsonError(response, 403, "FORBIDDEN", "이 정보에 접근할 수 없어요.")))

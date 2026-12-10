@@ -11,6 +11,8 @@ import static com.memorypostoffice.api.auth.KakaoLoginAttempt.Status.*;
 
 @Service
 class KakaoLoginAttempts {
+    record BrowserAttempt(KakaoLoginAttempt.Client client, KakaoLoginAttempt.Status previousStatus) {}
+
     private final KakaoLoginAttemptRepository attempts;
     private final AuthService auth;
     private final TokenService tokens;
@@ -27,11 +29,11 @@ class KakaoLoginAttempts {
     }
 
     @Transactional
-    public KakaoLoginAttempt.Client claim(String state) {
+    public BrowserAttempt claim(String state) {
         var attempt = activeAttempt(state);
-        if (attempt.status != STARTED) throw expired();
-        attempt.status = PROCESSING;
-        return attempt.client;
+        var previousStatus = attempt.status;
+        if (previousStatus == STARTED) attempt.status = PROCESSING;
+        return new BrowserAttempt(attempt.client, previousStatus);
     }
 
     @Transactional

@@ -5,11 +5,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -17,6 +19,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 @RestController
 @RequestMapping("/api/v1/auth/kakao")
 class KakaoLoginController {
+    private static final MediaType BROWSER_HTML = new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
+    private static final int MAX_BROWSER_RETRIES = 20;
     private static final String STATE = "[A-Za-z0-9_-]{43}";
     private static final String HASH = "[a-f0-9]{64}";
     private static final URI NATIVE_RETURN = URI.create("memorypostoffice://auth/kakao");
@@ -68,10 +72,37 @@ class KakaoLoginController {
     }
 
     @GetMapping("/callback")
-    ResponseEntity<Void> callback(@RequestParam(defaultValue = "") String state,
-        @RequestParam(defaultValue = "") String code, @RequestParam(defaultValue = "") String error) {
-        if (!state.matches(STATE)) throw ApiException.badRequest("로그인 요청이 올바르지 않아요. 앱에서 다시 시도해 주세요.");
-        var client = attempts.claim(state);
+    ResponseEntity<String> callback(@RequestParam(defaultValue = "") String state,
+        @RequestParam(defaultValue = "") String code, @RequestParam(defaultValue = "") String error,
+        @RequestParam(name = "wait", defaultValue = "0") int retry) {
+        if (!state.matches(STATE)) return invalidBrowserAttempt();
+
+        try {
+            var attempt = attempts.claim(state);
+            if (attempt.previousStatus() == KakaoLoginAttempt.Status.PROCESSING) {
+                if (retry < 0 || retry >= MAX_BROWSER_RETRIES) return invalidBrowserAttempt();
+                // Retry only the browser return. The first request still owns the authorization code exchange.
+                return browserPage(HttpStatus.ACCEPTED, "로그인을 확인하고 있어요",
+                    "이 창을 잠시 열어두면 뇌춘시대로 돌아갑니다.",
+                    """
+                    <meta http-equiv="refresh" content="1;url=/api/v1/auth/kakao/callback?state=%s&amp;wait=%d">
+                    """.formatted(state, retry + 1));
+            }
+            // Re-opening the callback must use its saved outcome. Finishing the login still requires the original verifier.
+            if (attempt.previousStatus() == KakaoLoginAttempt.Status.STARTED) {
+                completeCallback(state, code, error);
+            }
+            URI target = UriComponentsBuilder.fromUri(returnTo(attempt.client()))
+                .queryParam("kakao_state", state).build(true).toUri();
+            return ResponseEntity.status(HttpStatus.SEE_OTHER).location(target)
+                .cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer").build();
+        } catch (ApiException errorResponse) {
+            if (!"KAKAO_ATTEMPT_INVALID".equals(errorResponse.code)) throw errorResponse;
+            return invalidBrowserAttempt();
+        }
+    }
+
+    private void completeCallback(String state, String code, String error) {
         var status = KakaoLoginAttempt.Status.FAILED;
         KakaoLoginGateway.Profile profile = null;
         if (error.equals("access_denied")) {
@@ -85,9 +116,33 @@ class KakaoLoginController {
             }
         }
         attempts.complete(state, status, profile);
-        URI target = UriComponentsBuilder.fromUri(returnTo(client)).queryParam("kakao_state", state).build(true).toUri();
-        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(target)
-            .cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer").build();
+    }
+
+    private static ResponseEntity<String> invalidBrowserAttempt() {
+        return browserPage(HttpStatus.BAD_REQUEST, "카카오 로그인을 다시 시도해 주세요",
+            "이 창을 닫고 뇌춘시대에서 ‘카카오톡으로 바로 시작하기’를 다시 눌러 주세요.", "");
+    }
+
+    private static ResponseEntity<String> browserPage(HttpStatus status, String title, String instructions, String head) {
+        return ResponseEntity.status(status).contentType(BROWSER_HTML)
+            .cacheControl(CacheControl.noStore()).header("Referrer-Policy", "no-referrer")
+            .body("""
+                <!doctype html>
+                <html lang="ko">
+                  <head>
+                    <meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <title>%1$s</title>
+                    %3$s
+                    <style>
+                      body { margin: 0; background: #fffdf7; color: #242e24; font: 1.25rem/1.6 system-ui, sans-serif; }
+                      main { max-width: 32rem; margin: 12vh auto 0; padding: 1.5rem; }
+                      h1 { font-size: 1.8rem; line-height: 1.35; }
+                    </style>
+                  </head>
+                  <body><main><h1>%1$s</h1><p>%2$s</p></main></body>
+                </html>
+                """.formatted(title, instructions, head));
     }
 
     @PostMapping("/finish")

@@ -14,6 +14,8 @@ import tools.jackson.databind.ObjectMapper;
 import com.memorypostoffice.api.common.ApiException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -52,7 +54,10 @@ class KakaoLoginTests {
         assertThat(callback.statusCode()).isEqualTo(303);
         assertThat(callback.headers().firstValue("Location")).contains("https://app.example.invalid/?kakao_state=" + state);
         assertThat(callback.headers().firstValue("Cache-Control")).contains("no-store");
-        assertThat(call("GET", AUTH + "/callback?state=" + state + "&code=test-code", null, null).statusCode()).isEqualTo(400);
+        var repeatedCallback = call("GET", AUTH + "/callback?state=" + state + "&code=test-code", null, null);
+        assertThat(repeatedCallback.statusCode()).isEqualTo(303);
+        assertThat(repeatedCallback.headers().firstValue("Location")).isEqualTo(callback.headers().firstValue("Location"));
+        verify(kakao, times(1)).exchange("test-code", "test-client", "test-secret", REDIRECT);
         assertThat(finish(state, "cd".repeat(32)).statusCode()).isEqualTo(400);
         assertThat(users.findByKakaoId(125)).isEmpty();
 
@@ -68,8 +73,13 @@ class KakaoLoginTests {
 
         String secondState = start("app").path("state").asString();
         var nativeCallback = call("GET", AUTH + "/callback?state=" + secondState + "&code=test-code", null, null);
+        assertThat(nativeCallback.statusCode()).isEqualTo(303);
         assertThat(nativeCallback.headers().firstValue("Location")).contains("memorypostoffice://auth/kakao?kakao_state=" + secondState);
+        var reopened = call("GET", AUTH + "/callback?state=" + secondState + "&error=access_denied", null, null);
+        assertThat(reopened.statusCode()).isEqualTo(303);
+        assertThat(reopened.headers().firstValue("Location")).isEqualTo(nativeCallback.headers().firstValue("Location"));
         assertThat(json.readTree(finish(secondState, PROOF).body()).path("user").path("id").asString()).isEqualTo(userId);
+        assertThat(finish(secondState, PROOF).statusCode()).isEqualTo(400);
     }
 
     @Test void reLoginReplacesPlaceholderWithNicknameOnSameAccountAndRespectsEdits() throws Exception {
@@ -163,8 +173,37 @@ class KakaoLoginTests {
         var attempt = attempts.findById(tokens.hash(expired)).orElseThrow();
         attempt.expiresAt = Instant.now().minusSeconds(1);
         attempts.saveAndFlush(attempt);
-        assertThat(call("GET", AUTH + "/callback?state=" + expired + "&code=test-code", null, null).statusCode()).isEqualTo(400);
+        var expiredPage = call("GET", AUTH + "/callback?state=" + expired + "&code=test-code", null, null);
+        assertThat(expiredPage.statusCode()).isEqualTo(400);
+        assertThat(expiredPage.headers().firstValue("Content-Type")).contains("text/html;charset=UTF-8");
+        assertThat(expiredPage.headers().firstValue("Location")).isEmpty();
+        assertThat(expiredPage.body()).contains("카카오 로그인을 다시 시도해 주세요", "이 창을 닫고")
+            .doesNotContain(expired, "test-code");
         assertThat(finish(expired, PROOF).statusCode()).isEqualTo(400);
+    }
+
+    @Test void callbackStillInProgressWaitsInBrowserAndReturnsToTheOriginalApp() throws Exception {
+        String state = start("app").path("state").asString();
+        var inFlight = attempts.findById(tokens.hash(state)).orElseThrow();
+        inFlight.status = KakaoLoginAttempt.Status.PROCESSING;
+        attempts.saveAndFlush(inFlight);
+
+        var callback = call("GET", AUTH + "/callback?state=" + state + "&code=first-code", null, null);
+        assertThat(callback.statusCode()).isEqualTo(202);
+        assertThat(callback.headers().firstValue("Content-Type")).contains("text/html;charset=UTF-8");
+        assertThat(callback.body()).contains("/callback?state=" + state + "&amp;wait=1").doesNotContain("first-code");
+        var timedOut = call("GET", AUTH + "/callback?state=" + state + "&wait=20", null, null);
+        assertThat(timedOut.statusCode()).isEqualTo(400);
+        assertThat(timedOut.body()).contains("카카오 로그인을 다시 시도해 주세요");
+        assertThat(attempts.findById(tokens.hash(state)).orElseThrow().status)
+            .isEqualTo(KakaoLoginAttempt.Status.PROCESSING);
+
+        inFlight.status = KakaoLoginAttempt.Status.CANCELLED;
+        attempts.saveAndFlush(inFlight);
+        var ready = call("GET", AUTH + "/callback?state=" + state, null, null);
+        assertThat(ready.statusCode()).isEqualTo(303);
+        assertThat(ready.headers().firstValue("Location")).contains("memorypostoffice://auth/kakao?kakao_state=" + state);
+        assertThat(json.readTree(finish(state, PROOF).body()).path("code").asString()).isEqualTo("KAKAO_CANCELLED");
     }
 
     @Test void fixedRecipientApisAreRetiredWithoutBreakingOlderSharePreviews() throws Exception {

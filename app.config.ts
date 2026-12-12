@@ -13,7 +13,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         apiUrl: process.env.EXPO_PUBLIC_API_URL,
         allowLocalHttp: process.env.ALLOW_LOCAL_API_HTTP === 'true',
       }],
-      ['./plugins/withKakaoShare.cjs', { nativeAppKey: process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY?.trim() }],
     ],
     extra: { ...config.extra, maps: { androidConfigured: !!androidGoogleMapsApiKey } },
   };

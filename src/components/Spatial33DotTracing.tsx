@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -55,6 +56,7 @@ export function Spatial33DotTracing({ routes = originalRoutes, disabled = false,
   onResponseChange: (value: string) => void;
   onPageChange?: () => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const drawingTouch = useDrawingScrollLock(!disabled);
   const { contentWidth, drawingHeight, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
@@ -123,6 +125,7 @@ export function Spatial33DotTracing({ routes = originalRoutes, disabled = false,
         drawingRef.current = false;
         previousRef.current = null;
         setCurrent(null);
+        reportMistake();
         setWrong(end);
         setFeedback({ correct: false, message: '노란 원에서 오른쪽 또는 아래쪽 선을 따라 시작해 주세요.' });
         return;
@@ -145,6 +148,7 @@ export function Spatial33DotTracing({ routes = originalRoutes, disabled = false,
         drawingRef.current = false;
         previousRef.current = null;
         setCurrent(null);
+        reportMistake();
         setWrong(wrongDot.point);
         setFeedback({ correct: false, message: '다른 점을 지났어요. 원본 모양을 보고 노란 원에서 다시 이어주세요.' });
         return;
@@ -154,6 +158,7 @@ export function Spatial33DotTracing({ routes = originalRoutes, disabled = false,
           drawingRef.current = false;
           previousRef.current = null;
           setCurrent(null);
+          reportMistake();
           setWrong(end);
           setFeedback({ correct: false, message: '선이 원본 모양에서 벗어났어요. 가로·세로 선을 따라 다시 그려주세요.' });
           return;

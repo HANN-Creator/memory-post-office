@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { FlowerRound } from '../data/practiceRounds';
@@ -6,6 +7,7 @@ import { colors, fonts } from '../theme';
 import { FlowerShape } from './WorksheetShapeIllustrations';
 
 export function FlowerShadowPracticeBoard({ round, disabled, onCorrect }: { round: FlowerRound; disabled?: boolean; onCorrect: () => void }) {
+  const reportMistake = useQuestionMistake();
   const { tablet, contentWidth, fontScale } = useActivityLayout();
   const styles = useResponsiveTextStyles(sheet);
   const [selected, setSelected] = useState<number | null>(null);
@@ -20,7 +22,7 @@ export function FlowerShadowPracticeBoard({ round, disabled, onCorrect }: { roun
     <View style={styles.choices}>{round.shadowKinds.map((kind, index) => <Pressable key={index}
       accessibilityRole="button" accessibilityLabel={`${index + 1}번 그림자`}
       accessibilityState={{ selected: selected === index, disabled: !!disabled || done }}
-      disabled={disabled || done} onPress={() => { setSelected(index); if (index === round.correctIndex) onCorrect(); }}
+      disabled={disabled || done} onPress={() => { setSelected(index); if (index === round.correctIndex) onCorrect(); else reportMistake(); }}
       style={[styles.choice, { backgroundColor: round.choiceColor, width: stacked ? '100%' : '48%' },
         selected === index && (done ? styles.correct : styles.wrong)]}>
       <Text style={styles.number}>{index + 1}</Text>

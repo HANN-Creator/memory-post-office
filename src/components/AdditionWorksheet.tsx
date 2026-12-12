@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -33,6 +34,7 @@ export function AdditionWorksheet({ problems, disabled = false, lockCompleted = 
   lockCompleted?: boolean;
   onResultChange: (answers: number[] | null) => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const { contentWidth, fontScale } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const wide = contentWidth >= 440 && fontScale <= 1.25;
@@ -71,6 +73,7 @@ export function AdditionWorksheet({ problems, disabled = false, lockCompleted = 
       setActiveIndex(nextIndex ?? null);
       setScrollTarget(nextIndex ?? 'summary');
     }
+    if (answer && answer !== solutions[index]) reportMistake();
     onResultChange(remaining.length === 0 ? next.map(Number) : null);
   }
 

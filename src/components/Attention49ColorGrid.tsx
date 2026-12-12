@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -8,6 +9,7 @@ import { colors, fonts } from '../theme';
 export function Attention49ColorGrid({ disabled = false, onResponseChange, grids = originalNumberColorGrids }: {
   disabled?: boolean; onResponseChange: (value: string) => void; grids?: readonly (readonly number[])[];
 }) {
+  const reportMistake = useQuestionMistake();
   const { contentWidth, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const gridWidth = fitActivityBoard(contentWidth, tablet ? 414 : 300, 28);
@@ -33,6 +35,7 @@ export function Attention49ColorGrid({ disabled = false, onResponseChange, grids
     if (disabled || complete || currentFilled.includes(index)) return;
     const number = grids[gridIndex][index];
     if (selected !== number) {
+      reportMistake();
       setFeedback(`${number}번 칸이에요. 위에서 ${number}번 색을 골라보세요.`);
       return;
     }

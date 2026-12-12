@@ -49,6 +49,7 @@ public class AuthService {
         checkPassword(input.password());
         String identifier = email(input.identifier());
         var user = identifier.contains("@") ? users.findByEmail(identifier) : users.findByUsername(identifier);
+        user = user.filter(value -> value.role == AccountRole.LEGACY);
         boolean valid = passwords.matches(input.password(), user.map(value -> value.passwordHash).orElse(dummyHash));
         if (user.isEmpty() || !valid) throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "아이디 또는 이메일 주소와 비밀번호를 다시 확인해 주세요.");
         return issue(user.get());
@@ -60,7 +61,7 @@ public class AuthService {
         if (KAKAO_DEFAULT_NAME.equals(user.name)) user.name = name;
         return issue(user);
     }
-    private SessionView issue(UserAccount user) {
+    SessionView issue(UserAccount user) {
         sessions.deleteByExpiresAtBefore(Instant.now());
         String token = tokens.generate();
         Instant expiry = Instant.now().plusSeconds(sessionHours * 3600L);
@@ -69,7 +70,13 @@ public class AuthService {
     }
     @Transactional public void logout(UserPrincipal principal) { sessions.deleteById(principal.sessionHash()); }
     @Transactional(readOnly = true) public UserView me(UserPrincipal principal) { return UserView.of(users.findById(principal.id()).orElseThrow(ApiException::unauthorized)); }
-    @Transactional public UserView update(UserPrincipal principal, UpdateProfile input) { var user = users.lockById(principal.id()).orElseThrow(ApiException::unauthorized); user.name = input.name().trim(); return UserView.of(user); }
+    @Transactional public UserView update(UserPrincipal principal, UpdateProfile input) {
+        var user = users.lockById(principal.id()).orElseThrow(ApiException::unauthorized);
+        if (user.role == AccountRole.MEMBER)
+            throw new ApiException(HttpStatus.FORBIDDEN, "CENTER_MANAGED_PROFILE", "등록한 이름은 센터에 문의해 주세요.");
+        user.name = input.name().trim();
+        return UserView.of(user);
+    }
     @Transactional
     public RecoveryView recover(Recovery input) {
         if (!mailEnabled || mailFrom.isBlank()) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "MAIL_NOT_CONFIGURED", "계정 찾기 메일 연결을 준비하고 있어요. 잠시 후 다시 이용해 주세요.");

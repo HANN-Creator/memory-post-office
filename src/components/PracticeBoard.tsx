@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useCallback, useEffect, useState } from 'react';
 import { Image, Keyboard, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, G, Line as SvgLine, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
@@ -258,6 +259,7 @@ function HwatuPracticeGroup({ title, cards }: { title: string; cards: readonly n
 }
 
 function GostopBreakdownBoard({ part, disabled, onCorrect }: { part: GostopBreakdown; disabled?: boolean; onCorrect: () => void }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet, tablet);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [wrong, setWrong] = useState<number | null>(null);
@@ -269,6 +271,7 @@ function GostopBreakdownBoard({ part, disabled, onCorrect }: { part: GostopBreak
         selected={answers[index]} disabled={disabled || Number(answers[index]) === group.points}
         onChoose={value => {
           setAnswers(previous => ({ ...previous, [index]: value }));
+          if (Number(value) !== group.points) reportMistake();
           setWrong(Number(value) === group.points ? null : index);
           if (Number(value) === group.points && part.groups.every((item, step) =>
             step === index || Number(answers[step]) === item.points)) onCorrect();
@@ -279,6 +282,7 @@ function GostopBreakdownBoard({ part, disabled, onCorrect }: { part: GostopBreak
 }
 
 function ArithmeticChoiceBoard({ part, disabled, onCorrect }: { part: Extract<PracticePart, { kind: 'fruit-equations' }>; disabled?: boolean; onCorrect: () => void }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet, tablet);
   const [selected, setSelected] = useState('');
   const equation = part.equations[0];
@@ -289,12 +293,14 @@ function ArithmeticChoiceBoard({ part, disabled, onCorrect }: { part: Extract<Pr
       onChoose={value => {
         setSelected(value);
         if (Number(value) === equation.answer) onCorrect();
+        else reportMistake();
       }} />
     {!!selected && <Result status={correct ? 'correct' : 'wrong'} />}
   </View>;
 }
 
 function Picking({ part, onCorrect, disabled, cardWidth, showAnswer = false }: { part: Pick; onCorrect: () => void; disabled?: boolean; cardWidth?: number; showAnswer?: boolean }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet, tablet);
   const solvedIndex = showAnswer ? part.options.findIndex(tile => tile.text === part.answer || part.kind === 'memory' && tile.symbol === part.answer) : -1;
   const [hidden,setHidden]=useState(showAnswer && part.kind === 'memory');
@@ -313,7 +319,7 @@ function Picking({ part, onCorrect, disabled, cardWidth, showAnswer = false }: {
       if (marked.includes(index)) return;
       if (part.kind==='colors' && !color) { setStatus('wrong'); return; }
       const valid = part.kind==='difference' ? part.positions?.includes(index) : part.display?.[index]?.text===color;
-      if (!valid) { setWrongIndex(index); setStatus('wrong'); return; }
+      if (!valid) { reportMistake(); setWrongIndex(index); setStatus('wrong'); return; }
       setWrongIndex(null);
       const next=[...marked,index];
       setMarked(next);
@@ -323,7 +329,7 @@ function Picking({ part, onCorrect, disabled, cardWidth, showAnswer = false }: {
     }
     setAnswerIndex(index);
     if (part.options[index].text===part.answer || (part.kind==='memory' && part.options[index].symbol===part.answer)) finish();
-    else setStatus('wrong');
+    else { reportMistake(); setStatus('wrong'); }
   }
   const difference=part.kind==='difference';
   const coloring=part.kind==='colors';
@@ -460,6 +466,7 @@ function WrittenAnswer({ part, disabled, onCorrect, fruitCard = false, initialSo
 }
 
 function InitialSoundWritingBoard({ part, disabled, onCorrect }: { part: Pick; disabled?: boolean; onCorrect: () => void }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet, tablet);
   const { contentWidth } = useActivityLayout();
   const [drawn, setDrawn] = useState(false);
@@ -476,6 +483,7 @@ function InitialSoundWritingBoard({ part, disabled, onCorrect }: { part: Pick; d
     {drawn && !revealed && <Choice tile={{ text: '정답 확인하기' }} disabled={disabled} onPress={() => setRevealed(true)} />}
     {revealed && <View style={styles.panel}>
       <Text style={styles.label}>정답: {part.answer}</Text>
+      {!finished && <Choice tile={{ text: '다르게 썼어요' }} disabled={disabled} onPress={() => { reportMistake(); setRevealed(false); }} />}
       <Choice tile={{ text: finished ? '잘했어요!' : '맞게 썼어요' }} disabled={disabled || finished} onPress={() => {
         setFinished(true);
         onCorrect();
@@ -485,6 +493,7 @@ function InitialSoundWritingBoard({ part, disabled, onCorrect }: { part: Pick; d
 }
 
 function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect: () => void; seed: number; disabled?: boolean }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet, tablet);
   const right=scramble(part.pairs.map((_,i)=>i),seed);
   const [selected,setSelected]=useState<number|null>(null);
@@ -492,7 +501,7 @@ function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect:
   const [status,setStatus]=useState<'correct'|'wrong'|null>(null);
   function match(i:number) {
     if (disabled||linked.includes(i)||selected===null) return;
-    if (selected!==i) {setStatus('wrong');return;}
+    if (selected!==i) {reportMistake();setStatus('wrong');return;}
     const next=[...linked,i];
     setLinked(next);setSelected(null);setStatus(null);
     if(next.length===part.pairs.length){setStatus('correct');onCorrect();}
@@ -509,6 +518,7 @@ function Matching({ part, onCorrect, seed, disabled }: { part: Match; onCorrect:
 }
 
 function SudokuBoard({ part, onCorrect, disabled, level }: { part: Sudoku; onCorrect: () => void; disabled?: boolean; level: PracticeLevel }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet, tablet);
   const size = Math.sqrt(part.result.length);
   const showBoxes = part.boxes !== false;
@@ -519,7 +529,7 @@ function SudokuBoard({ part, onCorrect, disabled, level }: { part: Sudoku; onCor
   const namesIn = (indexes: number[]) => indexes.filter(i => !isEmpty(i)).map(i => part.symbols[part.result[i]].text).join(' · ') || '없어요';
   function put(value:number) {
     if (disabled || selected === null || filled.includes(selected)) return;
-    if (part.result[selected]!==value) {setStatus('wrong');return;}
+    if (part.result[selected]!==value) {reportMistake();setStatus('wrong');return;}
     const next=[...filled,selected];
     setFilled(next);
     setSelected(part.blanks.find(index => index > selected && !next.includes(index)) ?? part.blanks.find(index => !next.includes(index)) ?? null);
@@ -543,6 +553,7 @@ function SudokuBoard({ part, onCorrect, disabled, level }: { part: Sudoku; onCor
 
 const coordinates = (points: Point[], width: number, height: number) => points.map(([x,y])=>`${x*width},${y*height}`).join(' ');
 function LineBoard({ part, onCorrect, disabled }: { part: Line; onCorrect: () => void; disabled?: boolean }) {
+  const reportMistake = useQuestionMistake();
   const styles=useResponsiveTextStyles(sheet,tablet);
   const {contentWidth,tablet:large,fontScale}=useActivityLayout();
   const trace = part.kind === 'trace';
@@ -561,6 +572,7 @@ function LineBoard({ part, onCorrect, disabled }: { part: Line; onCorrect: () =>
   function acceptStroke(stroke: readonly { x: number; y: number }[], previous: readonly (readonly { x: number; y: number }[])[]) {
     const outcome = drawingFeedback(part, [...previous, stroke]);
     if (outcome === 'wrong') {
+      reportMistake();
       setStatus('wrong');
       return false;
     }

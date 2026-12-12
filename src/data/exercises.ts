@@ -1,6 +1,6 @@
 import catalog from '../../backend/src/main/resources/catalog/exercises.json';
 import type { ActivityId } from './activities';
-import type { ActivityShareQuestion, RoundCompletion } from './practiceSequence';
+import type { RoundCompletion } from './practiceSequence';
 export type ExerciseChoice = { id: string; label: string; art: string };
 export type Exercise = { id: string; activityId: ActivityId; kind: 'word' | 'memory' | 'shape' | 'sequence' | 'reflection'; title: string; prompt: string; cue: string; choices: ExerciseChoice[]; answer: string; explanation: string; reference: ExerciseChoice[] };
 // The server retains retired exercises for activity history and submissions from older app versions.
@@ -9,7 +9,6 @@ export const lessonFor = (id: ActivityId) => exercises.filter(question => questi
 export type ActivityCompletion = {
   activityId: ActivityId; count: number; correct: number; saved?: boolean; activityTitle?: string;
   summary?: string; unscored?: boolean; round?: RoundCompletion;
-  shareQuestion?: ActivityShareQuestion;
 };
 export const activityInstructions: Record<ActivityId, string[]> = {
   attention: ['위의 꽃 그림을 살펴보세요.', '같은 그림을 하나 골라주세요.'],

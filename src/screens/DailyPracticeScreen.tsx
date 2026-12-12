@@ -13,9 +13,10 @@ import { useResponsiveTextStyles } from '../layout';
 import type { ActivityStackScreenProps } from '../navigation/types';
 import { authErrorMessage } from '../services/auth';
 import { dataService } from '../services/data';
-import { recordOriginal, recordQuestion, usePracticeProgress } from '../services/practiceProgress';
+import { queueQuestionOutcome, recordOriginal, recordQuestion, usePracticeProgress } from '../services/practiceProgress';
 import { useActivityHistory } from '../services/useActivityHistory';
 import { syncPracticeHistory } from '../services/syncPracticeHistory';
+import { getSession } from '../services/session';
 import { fonts } from '../theme';
 
 type Props = ActivityStackScreenProps<'DailyPractice'>;
@@ -72,7 +73,19 @@ function PracticeSession({ track, initial, initialSaved, owner, navigation }: {
   const domain = activities.find(item => item.id === track.domain)?.domain;
   const alreadySaved = savedNumbers.has(displayed);
   const canAdvance = !saving && (correct || alreadySaved);
-  const onCorrect = useCallback(() => setCorrect(true), []);
+  const outcome = useMemo(() => ({ reported: false }), [displayed]);
+  const report = useCallback((wasCorrect: boolean) => {
+    if (outcome.reported || getSession()?.user.role !== 'MEMBER' || getSession()?.user.id !== owner) return;
+    outcome.reported = true;
+    void queueQuestionOutcome(owner, { requestId: randomUUID(), exerciseId: track.id, questionNumber: displayed, correct: wasCorrect })
+      .then(() => syncPracticeHistory(owner))
+      .catch(() => {});
+  }, [displayed, outcome, owner, track.id]);
+  const onCorrect = useCallback(() => {
+    setCorrect(true);
+    report(true);
+  }, [report]);
+  const onMistake = useCallback(() => report(false), [report]);
 
   function summaryFor(solved: ReadonlySet<number>, focus: number) {
     let contiguous = 0;
@@ -124,11 +137,9 @@ function PracticeSession({ track, initial, initialSaved, owner, navigation }: {
     if (correct && !await saveCurrent()) return;
     const finished = new Set(savedNumbers);
     if (correct) finished.add(displayed);
-    const lastQuestion = finished.has(displayed) ? displayed : Math.max(0, ...finished);
     navigation.replace('ActivityComplete', {
       activityId: track.domain, activityTitle: track.title, count: 0, correct: 0, unscored: true,
       saved: finished.size ? owner !== 'local' : undefined, summary: summaryFor(finished, correct ? displayed : 0),
-      shareQuestion: lastQuestion ? { source: track.source, number: lastQuestion } : undefined,
     });
   }
 
@@ -151,7 +162,6 @@ function PracticeSession({ track, initial, initialSaved, owner, navigation }: {
       <PrimaryButton title="오늘의 활동 마치기" onPress={() => navigation.replace('ActivityComplete', {
         activityId: track.domain, activityTitle: track.title, count: 0, correct: 0, unscored: true,
         saved: owner !== 'local', summary: roundCompletionMessage(100),
-        shareQuestion: { source: track.source, number: 100 },
       })} />
       <PrimaryButton title="처음부터 다시 풀기" onPress={() => navigation.replace('DailyPractice', { id: track.id, review: true, reviewRound: first })} />
     </View>
@@ -171,7 +181,7 @@ function PracticeSession({ track, initial, initialSaved, owner, navigation }: {
   </View>;
 
   return <PracticeQuestion track={track} part={part} number={current} displayedNumber={displayed} step={0}
-    onBack={navigation.goBack} onCorrect={onCorrect} disabled={saving} onSelectLevel={chooseLevel} footer={footer} />;
+    onBack={navigation.goBack} onCorrect={onCorrect} onMistake={onMistake} disabled={saving} onSelectLevel={chooseLevel} footer={footer} />;
 }
 
 const sheet = StyleSheet.create({

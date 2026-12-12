@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.legacy-auth-enabled", havingValue = "true")
 @RestController
 class KakaoFamilyController {
     record RetiredSettings(boolean available, boolean receiving, boolean canSend) {}

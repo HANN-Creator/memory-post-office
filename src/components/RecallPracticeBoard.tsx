@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, G, Line, Marker, Path, Polygon, Polyline, Rect } from 'react-native-svg';
@@ -35,6 +36,7 @@ function Result({ feedback }: { feedback: Feedback | null }) {
 }
 
 export function RecallChoiceBoard({ part, disabled, onCorrect }: { part: RecallChoice; disabled?: boolean; onCorrect: () => void }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet);
   const { contentWidth, tablet } = useActivityLayout();
   const [selected, setSelected] = useState<string | null>(null);
@@ -59,6 +61,7 @@ export function RecallChoiceBoard({ part, disabled, onCorrect }: { part: RecallC
         if (disabled || solved) return;
         setSelected(answer);
         if (answer === part.answer) onCorrect();
+        else reportMistake();
       }} />
     <Result feedback={selected === null ? null : solved ? right(`정답이에요! ${part.answer}`) : wrong('오답이에요. 다시 살펴보세요.')} />
   </View>;
@@ -68,6 +71,7 @@ const intersectionCells = [0, 5, 11, 16, 24];
 const arrows = ['255,141 261,151 249,151', '134,45 144,39 144,51', '45,159 39,149 51,149', '166,255 156,249 156,261'];
 
 export function RecallYutBoard({ part, disabled, onCorrect }: { part: YutRound; disabled?: boolean; onCorrect: () => void }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet);
   const { contentWidth, tablet } = useActivityLayout();
   const size = fitActivityBoard(contentWidth, tablet ? 500 : 390, 34);
@@ -90,6 +94,7 @@ export function RecallYutBoard({ part, disabled, onCorrect }: { part: YutRound; 
     if (disabled || !active) return;
     if (cell !== part.moves[moving].at(-1)) {
       setTarget(cell);
+      reportMistake();
       setFeedback(wrong('오답이에요. 말에서 시작해 이동할 칸 수를 다시 세어보세요.'));
       return;
     }
@@ -120,6 +125,7 @@ export function RecallYutBoard({ part, disabled, onCorrect }: { part: YutRound; 
     {stage === 0 ? <AnswerButtons options={yutNames} selected={guess} correct={false} disabled={disabled} compact onPick={word => {
       setGuess(word);
       if (word !== part.result) {
+        reportMistake();
         setFeedback(wrong('오답이에요. 표시가 있는 윷의 수를 다시 세어보세요.'));
         return;
       }

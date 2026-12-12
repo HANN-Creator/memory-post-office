@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { writeStoredSession, type StoredSession } from './sessionStorage';
 
-export type User = { id: string; name: string; username: string | null; email: string | null; createdAt: string };
+export type AccountRole = 'LEGACY' | 'MEMBER' | 'CENTER_ADMIN' | 'MASTER';
+export type User = { id: string; name: string; username: string | null; email: string | null; createdAt: string; role: AccountRole; centerId: string | null };
 export type Session = StoredSession & { tokenType: 'Bearer'; user: User };
 let session: Session | null = null;
 let logoutUnconfirmed = false;

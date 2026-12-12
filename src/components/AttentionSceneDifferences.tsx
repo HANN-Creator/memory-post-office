@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useState } from 'react';
 import {
   Image,
@@ -115,6 +116,7 @@ function changedArtwork(variant: SceneVariant): React.ReactNode[] {
 export function AttentionSceneDifferences({ variant, detailIndices, disabled = false, onResponseChange }: {
   variant: SceneVariant; detailIndices?: readonly number[]; disabled?: boolean; onResponseChange: (value: string) => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const { contentWidth, fontScale, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
   const sideBySide = contentWidth >= 660 && fontScale <= 1.25;
@@ -139,6 +141,7 @@ export function AttentionSceneDifferences({ variant, detailIndices, disabled = f
       .sort((a, b) => a.distance - b.distance)[0];
     const hitRadius = puzzle.width * 0.055;
     if (!closest || closest.distance > hitRadius) {
+      reportMistake();
       setFeedback(`다른 곳 ${puzzle.targets.length - found.length}개가 남았어요. 그림을 천천히 비교해 보세요.`);
       return;
     }

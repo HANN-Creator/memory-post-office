@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { WeatherRound } from '../data/recallPractice';
@@ -11,6 +12,7 @@ import { useQuestionDetail } from './QuestionAudio';
 export function WeatherPracticeBoard({ round, disabled, onCorrect }: {
   round: WeatherRound; disabled?: boolean; onCorrect: () => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet);
   const [step, setStep] = useState(0);
   const [mistake, setMistake] = useState('');
@@ -26,6 +28,7 @@ export function WeatherPracticeBoard({ round, disabled, onCorrect }: {
       <NumericAnswerChoices answer={question.answer} options={question.options}
         incorrect={mistake} disabled={disabled} onChoose={value => {
           if (value !== question.answer) {
+            reportMistake();
             setMistake(value);
             return;
           }

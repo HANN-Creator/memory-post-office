@@ -34,6 +34,8 @@ management:
   endpoint.health.show-details: never
   health.mail.enabled: ${MAIL_ENABLED:false}
 app:
+  center-master-username: ${CENTER_MASTER_USERNAME:}
+  center-master-password: ${CENTER_MASTER_PASSWORD:}
   kakao:
     app-id: ${KAKAO_APP_ID:1540640}
     rest-api-key: ${KAKAO_REST_API_KEY:}

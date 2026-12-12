@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -81,6 +82,7 @@ function ShapeGrid({ cells, width, found, onPress }: { cells: Cell[]; width: num
 }
 
 export function Attention78ShapeDifferences({ puzzles = originalPuzzles, disabled = false, onResponseChange }: { puzzles?: readonly ShapePair[]; disabled?: boolean; onResponseChange: (value: string) => void }) {
+  const reportMistake = useQuestionMistake();
   const { contentWidth, fontScale, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
   const sideBySide = contentWidth >= 620 && fontScale <= 1.25;
@@ -106,6 +108,7 @@ export function Attention78ShapeDifferences({ puzzles = originalPuzzles, disable
   function select(index: number) {
     if (disabled || currentFound.includes(index) || complete) return;
     if (puzzle.left[index] === puzzle.right[index]) {
+      reportMistake();
       setFeedback('이 칸은 두 그림에서 같아요. 다른 칸을 찾아보세요.');
       return;
     }

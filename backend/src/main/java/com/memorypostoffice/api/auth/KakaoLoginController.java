@@ -16,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "app.legacy-auth-enabled", havingValue = "true")
 @RestController
 @RequestMapping("/api/v1/auth/kakao")
 class KakaoLoginController {

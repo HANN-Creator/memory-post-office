@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -41,6 +42,7 @@ function crossesWall(cells: string[], from: Point, to: Point) {
 }
 
 export function Spatial18Maze({ puzzles = originalPuzzles, disabled = false, onResponseChange }: { puzzles?: WallMaze[]; disabled?: boolean; onResponseChange: (value: string) => void }) {
+  const reportMistake = useQuestionMistake();
   const drawingTouch = useDrawingScrollLock(!disabled);
   const { contentWidth, drawingHeight, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
@@ -95,6 +97,7 @@ export function Spatial18Maze({ puzzles = originalPuzzles, disabled = false, onR
     if (distance(next, tip) < 2) return;
     if (crossesWall(cells, tip, next)) {
       drawing.current = false;
+      reportMistake();
       setFeedback('벽에 닿았어요. 선 끝에서 다시 이어보세요.');
       setFeedbackCorrect(false);
       return;

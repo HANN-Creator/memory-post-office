@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -63,6 +64,7 @@ function PaintWheelDot({ style, label, color, ready, correctColor, done, onWrong
 }
 
 export function ColorWheelPractice({ part, disabled, onCorrect }: BoardProps<'color-wheel'>) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet);
   const [color, setColor] = useState<number | null>(null);
   const [filled, setFilled] = useState<number[]>([]);
@@ -89,7 +91,7 @@ export function ColorWheelPractice({ part, disabled, onCorrect }: BoardProps<'co
             return wheel === 2
               ? <PaintWheelDot key={index} label={`${index + 1}번째 원${show ? ', ' + tone.text : ''}`}
                 color={color === null ? '#FFFFFF' : part.palette[color].color!} ready={color !== null && !disabled && !done}
-                done={show} correctColor={color === part.codes[index]} onWrong={() => setWrong(index)}
+                done={show} correctColor={color === part.codes[index]} onWrong={() => { reportMistake(); setWrong(index); }}
                 onFill={() => fill(index)} style={[spot, wrong === index && styles.wrong]} />
               : <View key={index} accessible accessibilityLabel={`${index + 1}번째 원${show ? ', ' + tone.text : ''}`} style={spot} />;
           })}

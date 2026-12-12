@@ -12,6 +12,11 @@ public class UserAccount {
     @Column(unique = true, length = 254) public String email;
     @Column(length = 100) public String passwordHash;
     @Column(unique = true) public Long kakaoId;
+    @Enumerated(EnumType.STRING) @Column(name = "account_role", nullable = false, length = 20)
+    public AccountRole role = AccountRole.LEGACY;
+    public UUID centerId;
+    @Column(length = 11) String phone;
+    @Column(length = 60) String loginName;
     @Column(nullable = false) public Instant createdAt = Instant.now();
     protected UserAccount() {}
     public UserAccount(String name, String username, String email, String passwordHash) { this.name = name; this.username = username; this.email = email; this.passwordHash = passwordHash; }

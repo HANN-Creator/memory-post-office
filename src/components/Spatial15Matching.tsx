@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -14,6 +15,7 @@ const lineColors = ['#6E9E71', '#DCA64D', '#BA789B', '#6D8CB8'] as const;
 export function Spatial15Matching({ ants = originalAnts, shadows = originalShadows, disabled = false, onResponseChange }: {
   ants?: readonly number[]; shadows?: readonly number[]; disabled?: boolean; onResponseChange: (value: string) => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const drawingTouch = useDrawingScrollLock(!disabled);
   const { contentWidth, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
@@ -55,6 +57,7 @@ export function Spatial15Matching({ ants = originalAnts, shadows = originalShado
       return;
     }
     if (ants[antIndex] !== shadows[shadowIndex]) {
+      reportMistake();
       setFeedback('오답이에요. 악기 모양을 다시 살펴보고 이어보세요.');
       setIsCorrect(false);
       return;

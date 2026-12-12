@@ -39,6 +39,7 @@ export type FeatureKey = 'membership';
 
 export type RootStackParamList = {
   Welcome: undefined;
+  CenterAdmin: undefined;
   Story: { step: number };
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   Feature: { feature: FeatureKey };

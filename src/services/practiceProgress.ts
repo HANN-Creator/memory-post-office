@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
+import type { QuestionOutcome } from './centers';
 import type { ActivityId } from '../data/activities';
 import { localDayKey } from '../data/todayDate';
 import { practiceCount, practiceLimit } from '../data/practiceSequence';
 
 type Progress = { completed: number; solved?: number[]; originalDone?: boolean; lastDay: string; domain: ActivityId; id: string };
 export type PracticeUpload = { requestId: string; id: string; completed: number; question?: number; createdAt: string };
-type AccountProgress = { records: Record<string, Progress>; recent?: string; uploads: PracticeUpload[]; synced: Record<string, number> };
-const empty: AccountProgress = { records: {}, uploads: [], synced: {} };
+type AccountProgress = { records: Record<string, Progress>; recent?: string; uploads: PracticeUpload[]; outcomes: QuestionOutcome[]; synced: Record<string, number> };
+const empty: AccountProgress = { records: {}, uploads: [], outcomes: [], synced: {} };
 const accounts = new Map<string, AccountProgress>();
 const loads = new Map<string, Promise<void>>();
 const pending = new Map<string, Promise<void>>();
@@ -33,7 +34,10 @@ function loadProgress(owner: string) {
       item.completed >= 0 && item.completed <= practiceLimit(item.id) &&
       (item.question === undefined || Number.isInteger(item.question) && item.question >= 1 && item.question <= practiceCount) &&
       Number.isFinite(Date.parse(item.createdAt))) : [];
-    accounts.set(owner, { records, recent: records[stored.recent ?? '']?.id, uploads, synced: stored.synced ?? {} });
+    const outcomes = Array.isArray(stored.outcomes) ? stored.outcomes.filter(item => item &&
+      typeof item.requestId === 'string' && typeof item.exerciseId === 'string' && typeof item.correct === 'boolean' &&
+      Number.isInteger(item.questionNumber) && item.questionNumber >= 1 && item.questionNumber <= practiceCount) : [];
+    accounts.set(owner, { records, recent: records[stored.recent ?? '']?.id, uploads, outcomes, synced: stored.synced ?? {} });
   }).catch(() => { accounts.set(owner, empty); }).finally(() => { loads.delete(owner); notify(); });
   loads.set(owner, job);
   return job;
@@ -139,4 +143,18 @@ export function queueEarlierPractice(owner: string, serverProgress: ReadonlyMap<
     }
     return migrated.length ? { ...current, uploads: [...current.uploads, ...migrated] } : current;
   });
+}
+
+export function queueQuestionOutcome(owner: string, outcome: QuestionOutcome) {
+  return updateAccount(owner, current => current.outcomes.some(item => item.requestId === outcome.requestId)
+    ? current : { ...current, outcomes: [...current.outcomes, outcome] });
+}
+
+export async function pendingQuestionOutcomes(owner: string) {
+  await loadProgress(owner);
+  return accounts.get(owner)?.outcomes ?? [];
+}
+
+export function acknowledgeQuestionOutcome(owner: string, requestId: string) {
+  return updateAccount(owner, current => ({ ...current, outcomes: current.outcomes.filter(item => item.requestId !== requestId) }));
 }

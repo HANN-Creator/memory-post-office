@@ -35,28 +35,14 @@ npm start
 
 자세한 서버 실행·PostgreSQL·SMTP·결제·TMAP 설정은 [backend/README.md](backend/README.md), API 명세는 [backend/API.md](backend/API.md)에 있습니다. `backend` 폴더에서 서버를 실행하면 해당 폴더의 `.env`를 읽습니다. `.env.example`을 참고해 따옴표 없는 `변수명=값` 형식으로 작성하거나 실행 환경의 환경변수로 전달하세요. 앱용 루트 `.env`와 서버용 `backend/.env`는 구분합니다.
 
-### 카카오 계정 로그인 설정
+### 센터 등록과 로그인
 
-1. [카카오디벨로퍼스 앱 관리](https://developers.kakao.com/console/app)에서 앱을 열고 카카오 로그인을 활성화합니다. 플랫폼 키의 **REST API 키**와 해당 키의 **클라이언트 시크릿**을 확인합니다.
-2. `backend/.env`에 `KAKAO_REST_API_KEY`와 `KAKAO_CLIENT_SECRET`을 설정합니다. Android SDK 로그인을 쓰는 경우 해당 카카오 앱의 앱 ID도 `KAKAO_APP_ID`에 설정합니다(현재 기본값 `1540640`). 앱 번들이나 저장소에 시크릿을 넣지 마세요.
-3. 카카오 앱 설정의 카카오 로그인 리다이렉트 URI에 `KAKAO_REDIRECT_URI`와 같은 주소를 등록합니다. 로컬 기본값은 `http://localhost:8080/api/v1/auth/kakao/callback`입니다. 웹을 `http://localhost:8082/`에서 열면 `KAKAO_WEB_RETURN_URL` 기본값을 사용할 수 있습니다.
-4. 백엔드를 다시 실행하고 첫 화면에서 **카카오톡으로 바로 시작하기**를 누릅니다. 카카오가 닉네임을 제공하지 않으면 앱에서 ‘카카오 사용자’로 표시합니다. 이메일 동의는 필요하지 않습니다.
+1. 서버의 `backend/.env` 또는 실행 환경에 `CENTER_MASTER_USERNAME`과 `CENTER_MASTER_PASSWORD`를 지정해 첫 마스터 계정을 생성합니다. 비밀번호는 12자 이상이며 최대 72바이트입니다.
+2. 첫 화면의 **센터·마스터 관리자 로그인**에서 마스터 계정으로 로그인한 뒤 센터와 센터 관리자를 등록합니다.
+3. 센터 관리자는 소속 센터에서 이용자 이름과 전화번호를 등록합니다. 이용자는 첫 화면에서 등록된 이름과 전화번호로 로그인합니다.
+4. **문제 통계**에서 많이 맞힌 문제와 많이 틀린 문제를 볼 수 있습니다. 마스터는 전체·센터별·이용자별로, 센터 관리자는 자기 센터와 소속 이용자별로 확인할 수 있습니다.
 
-Android 앱에 카카오톡이 설치돼 있으면 네이티브 SDK의 `loginWithKakaoTalk()`로 로그인합니다. 서버가 SDK 액세스 토큰의 앱 ID·사용자 ID·만료 여부를 카카오에서 검증하고 기존 앱 세션을 발급합니다. 카카오톡이 없거나 SDK 모듈을 사용할 수 없으면 기존 브라우저 로그인을 사용합니다. 웹과 iOS도 기존 브라우저 로그인을 사용합니다. 브라우저 로그인은 백엔드 HTTPS 콜백에 등록된 주소로 돌아오며, Android SDK 로그인은 `kakao${EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY}://oauth`를 사용합니다. 실제 휴대폰에서는 HTTPS 백엔드 주소를 설정해 Android 앱을 다시 빌드해야 합니다. 카카오 계정과 기존 이메일 계정은 별도로 관리됩니다. [카카오 로그인 공식 설정 문서](https://developers.kakao.com/docs/latest/ko/kakaologin/prerequisite)
-
-### Android 카카오톡 활동 공유 설정
-
-Android 카카오톡 로그인과 사진·문구를 한 카카오톡 카드로 보내려면 앱용 **Native app key**가 필요합니다. 서버의 `KAKAO_REST_API_KEY`와 다른 키입니다. 루트 `.env`에 `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`를 설정하고 APK를 다시 빌드하세요. 카카오디벨로퍼스의 해당 앱에 Android 플랫폼을 추가하고 패키지 `com.hanncreator.memorypostoffice`와 APK 서명 키 해시를 등록해야 합니다. 테스트 APK에 사용한 키 해시는 다음 명령으로 확인할 수 있습니다.
-
-```bash
-keytool -exportcert -alias androiddebugkey -keystore android/app/debug.keystore -storepass android -keypass android | openssl dgst -sha1 -binary | openssl base64
-```
-
-공유 이미지는 문제판과 정답 표시만 캡처합니다. 제목, 문제 문구, 정답은 카카오톡 카드 글에 넣습니다. 카카오 SDK는 전송할 이미지를 카카오 서버에 업로드하며 [이미지 크기는 최대 5 MB, 보관 기간은 최대 100일](https://developers.kakao.com/docs/latest/ko/kakaotalk-share/android-link#upload-image)입니다.
-
-### 활동 공유
-
-활동을 마치거나 **내 기록 → 활동 내역**에서 **활동 공유하기**를 눌러 사진과 문구를 미리 볼 수 있습니다. Native app key를 설정해 빌드한 Android 앱은 카카오톡 공유 화면을 엽니다. 파일 공유를 지원하지 않는 브라우저에서는 사진을 내려받고 문구를 복사할 수 있습니다.
+문제 통계는 이 기능을 사용하기 시작한 이후의 풀이부터 집계합니다. 기존 계정의 기록은 DB에 보관되며 센터가 새로 등록한 이용자 계정으로 자동 이전되지 않습니다.
 
 ### 3. Android 테스트 APK 만들기
 
@@ -128,7 +114,7 @@ cd android
 | 내 정보 수정 | 이름 변경 및 저장, 로그인 이메일 확인 |
 | 사용 도움말 | 효과음·활동·기록·산책·로그인·결제에 관한 펼침 안내 |
 
-- 첫 화면의 **`카카오톡으로 바로 시작하기`**는 카카오 계정 인증을 거쳐 홈으로 이동합니다. 같은 웹 탭에서 새로고침할 때는 서버에서 기존 로그인 상태를 확인합니다.
+- 첫 화면에서 센터에 등록된 이름과 전화번호로 로그인하면 홈으로 이동합니다. 같은 웹 탭에서 새로고침할 때는 서버에서 기존 로그인 상태를 확인합니다.
 - 내 정보에서 처음 이야기를 다시 볼 수 있습니다. 마지막 이야기에서 `다음`을 누르면 홈으로 돌아갑니다.
 - 홈의 `오늘의 인지활동`을 누르면 인지활동 선택 화면으로 이동합니다. 맨 위 큰 카드에는 로그인한 사용자가 가장 최근에 기록한 인지활동과 다시 하기 버튼이 표시됩니다. 여섯 영역 카드에는 각 영역의 최근 활동이 표시되고, 기록이 없으면 해당 영역의 첫 활동이 부제로 표시됩니다. 영역을 누르면 현재 제공하는 37개 학습지를 번호별로 볼 수 있습니다.
 - 인지활동 화면의 `손가락 운동하기`에서 주먹 쥐기·손 펴기 동작을 확인하고, 한 세트 20회씩 네 세트로 진행할 수 있습니다. 중간에 쉬어도 되고, 완료 기록은 로그인한 사용자 계정에 저장됩니다.

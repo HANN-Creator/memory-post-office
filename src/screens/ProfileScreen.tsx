@@ -48,14 +48,14 @@ export function ProfileScreen({ navigation }: MainTabScreenProps<'Profile'>) {
           <View style={[styles.visitor, wide && styles.wideVisitor]}>
             <View style={styles.avatar}><AppIcon name="profile" size={tablet ? 38 : 30} color="#8D763E" /></View>
             <Text style={styles.name}>{greetingForName(session.user.name)}</Text>
-            <Text style={styles.description}>{`${session.user.email ?? '카카오 계정으로 로그인했어요.'}\n활동 기록을 계정에 저장할 수 있어요.`}</Text>
+            <Text style={styles.description}>{`${session.user.email ?? '센터에 등록된 이용자예요.'}\n활동 기록을 계정에 저장할 수 있어요.`}</Text>
           </View>
           <MenuRow title="내 기록" icon="book" onPress={() => navigation.navigate('History')} />
           <SoundSettings />
           <DailyReminderSettings />
         </View>
         <View style={wide && styles.column}>
-          <MenuRow title="내 정보 수정" icon="profile" onPress={() => navigation.navigate('Account')} />
+          {session.user.role !== 'MEMBER' && <MenuRow title="내 정보 수정" icon="profile" onPress={() => navigation.navigate('Account')} />}
           <MenuRow title="이용권 안내" icon="ticket" onPress={() => navigation.navigate('Feature', { feature: 'membership' })} />
           <MenuRow title="주문·결제 내역" icon="album" onPress={() => navigation.navigate('Orders')} />
           <MenuRow title="사용 도움말" icon="book" onPress={() => navigation.navigate('Help')} />

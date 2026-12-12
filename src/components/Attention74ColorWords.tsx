@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { playSound } from '../features/sound/sounds';
@@ -8,6 +9,7 @@ import { originalColorWordRows, type ColorWordHue, type ColorWordTile } from '..
 const inkColors: Record<ColorWordHue, string> = { 빨강: '#D92930', 주황: '#E9861B', 노랑: '#A58B05', 초록: '#249A43', 파랑: '#157ACD', 보라: '#843CBD', 분홍: '#B83F88', 검정: '#242524' };
 
 export function Attention74ColorWords({ rows = originalColorWordRows, targets, disabled = false, onResponseChange }: { rows?: readonly (readonly ColorWordTile[])[]; targets?: readonly ColorWordTile[]; disabled?: boolean; onResponseChange: (value: string) => void }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const isTarget = (tile: ColorWordTile) => targets?.length
     ? targets.some(target => target.word === tile.word && target.ink === tile.ink) : tile.word !== tile.ink;
@@ -18,6 +20,7 @@ export function Attention74ColorWords({ rows = originalColorWordRows, targets, d
   function select(tile: ColorWordTile, index: number) {
     if (disabled || found.includes(index)) return;
     if (!isTarget(tile)) {
+      reportMistake();
       setWrongTile(index);
       setFeedback(`${tile.word}이라고 쓰여 있고 ${tile.ink}색이에요. 조건을 다시 확인해 보세요.`);
       return;

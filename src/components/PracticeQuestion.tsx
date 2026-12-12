@@ -7,12 +7,15 @@ import { questionLevel } from '../data/singlePracticeQuestion';
 import { questionSpeech } from '../data/questionSpeech';
 import { DetailLayout } from './DetailLayout';
 import { PracticeBoard } from './PracticeBoard';
+import { QuestionMistakeContext } from './QuestionOutcomeContext';
 import { QuestionDetailContext } from './QuestionAudio';
 import { useResponsiveTextStyles } from '../layout';
 import { fonts } from '../theme';
 import { worksheetFor } from '../data/worksheetCatalog';
 
-export function PracticeQuestion({ track, part, number, displayedNumber, step, onBack, onCorrect, controls, footer, onSelectLevel, children, disabled = false }: {
+const ignoreMistake = () => {};
+
+export function PracticeQuestion({ track, part, number, displayedNumber, step, onBack, onCorrect, onMistake, controls, footer, onSelectLevel, children, disabled = false }: {
   track: PracticeTrack;
   part: PracticePart;
   number: number;
@@ -21,6 +24,7 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, o
   partCount?: number;
   onBack: () => void;
   onCorrect: () => void;
+  onMistake?: () => void;
   disabled?: boolean;
   controls?: ReactNode;
   footer?: ReactNode;
@@ -77,7 +81,9 @@ export function PracticeQuestion({ track, part, number, displayedNumber, step, o
       </Pressable>)}
     </View>}
     <QuestionDetailContext.Provider value={updateDetail}>
-      <PracticeBoard key={partKey} part={part} source={track.source} seed={number} level={level} disabled={disabled} onCorrect={onCorrect} />
+      <QuestionMistakeContext.Provider value={onMistake ?? ignoreMistake}>
+        <PracticeBoard key={partKey} part={part} source={track.source} seed={number} level={level} disabled={disabled} onCorrect={onCorrect} />
+      </QuestionMistakeContext.Provider>
     </QuestionDetailContext.Provider>
     {children}
   </DetailLayout>;

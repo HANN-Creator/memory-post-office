@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -73,6 +74,7 @@ export function Spatial32ClockReading({ clocks = originalClocks, disabled = fals
   onResponseChange: (value: string) => void;
   onPageChange?: () => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const { contentWidth, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
   const [index, setIndex] = useState(0);
@@ -95,6 +97,7 @@ export function Spatial32ClockReading({ clocks = originalClocks, disabled = fals
     setHour(nextHour);
     setMinute(nextMinute);
     if (Number(value) !== clock[selectedPart]) {
+      reportMistake();
       setWrongPart(selectedPart);
       setFeedback('wrong');
       return;

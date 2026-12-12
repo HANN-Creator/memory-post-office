@@ -8,6 +8,7 @@ spring:
     hibernate.ddl-auto: validate
   mail.host: localhost
 app:
+  legacy-auth-enabled: true
   cors-origins: http://localhost:8082
   session-hours: 12
   auth-limit: 300

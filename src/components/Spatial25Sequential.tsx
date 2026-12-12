@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -33,6 +34,7 @@ export function Spatial25Sequential({ puzzles = originalPuzzles, disabled = fals
   disabled?: boolean;
   onResponseChange: (value: string) => void;
 }) {
+  const reportMistake = useQuestionMistake();
   const drawingTouch = useDrawingScrollLock(!disabled);
   const { contentWidth, drawingHeight, tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles);
@@ -107,6 +109,7 @@ export function Spatial25Sequential({ puzzles = originalPuzzles, disabled = fals
         drawing.current = false;
         pathRef.current = [];
         setCurrentPath([]);
+        reportMistake();
         setWrongDot(hitIndex);
         setFeedback({ correct: false, message: `순서가 달라요. 다음은 ${nextNumberRef.current}번 점을 이어주세요.` });
         return;

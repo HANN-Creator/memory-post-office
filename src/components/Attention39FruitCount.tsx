@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Ellipse, Path, Polygon, Rect } from 'react-native-svg';
@@ -148,6 +149,7 @@ export function AttentionFruitIcon({ kind, size = 42, tone = 'red' }: { kind: Fr
 }
 
 export function Attention39FruitCount({ disabled = false, onResponseChange, round }: { disabled?: boolean; onResponseChange: (value: string) => void; round?: FruitCountRound }) {
+  const reportMistake = useQuestionMistake();
   const { tablet } = useActivityLayout();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const target = round?.target ?? 'watermelon';
@@ -171,7 +173,7 @@ export function Attention39FruitCount({ disabled = false, onResponseChange, roun
     </View>
     <Text style={styles.choiceTitle}>{withTopic(countLabels[target])} 모두 몇 개인가요?</Text>
     <NumericAnswerChoices answer={answer} seed={shownRows.length + countLabels[target].length} selected={selected}
-      disabled={disabled || correct} onChoose={setSelected} />
+      disabled={disabled || correct} onChoose={value => { if (Number(value) !== answer) reportMistake(); setSelected(value); }} />
     {!!selected && <Text accessibilityLiveRegion="polite" style={[styles.choiceFeedback, !correct && styles.choiceWrong]}>
       {correct ? '정답이에요!' : '오답이에요. 그림을 다시 세고 골라보세요.'}
     </Text>}

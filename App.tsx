@@ -24,8 +24,8 @@ import type { RootStackParamList } from './src/navigation/types';
 import { colors } from './src/theme';
 import { playTapSound, startSounds } from './src/features/sound/sounds';
 import { APP_MAX_WIDTH } from './src/layout';
-import { restoreSession } from './src/services/auth';
-import { hasKakaoWebCallback, warmKakaoLoginServer } from './src/services/kakaoAuth';
+import { restoreSession, warmLoginServer } from './src/services/auth';
+import { CenterAdminScreen } from './src/screens/CenterAdminScreen';
 import { getSession, setSession, useSession } from './src/services/session';
 import { readStoredSession } from './src/services/sessionStorage';
 import { syncPracticeHistory } from './src/services/syncPracticeHistory';
@@ -48,7 +48,7 @@ function AppContent() {
     setChecking(true);
     setRestoreFailed(false);
     try {
-      if (!hasKakaoWebCallback()) await restoreSession();
+      await restoreSession();
     } catch {
       setRestoreFailed(true);
     } finally {
@@ -58,7 +58,8 @@ function AppContent() {
 
   useEffect(() => { void checkSession(); }, [checkSession]);
   useEffect(() => { if (session) setRestoreFailed(false); }, [session]);
-  const owner = session?.user.id;
+  const isAdmin = session?.user.role === 'MASTER' || session?.user.role === 'CENTER_ADMIN';
+  const owner = isAdmin ? undefined : session?.user.id;
   useEffect(() => {
     if (!owner) return;
     function sync() { if (owner) void syncPracticeHistory(owner).catch(() => {}); }
@@ -88,7 +89,7 @@ function AppContent() {
     <View style={styles.app}>
       <NavigationContainer theme={navigationTheme} documentTitle={{ formatter: () => '뇌춘시대' }}>
         <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade', contentStyle: { backgroundColor: colors.white } }}>
-          {session ? <>
+          {isAdmin ? <Stack.Screen name="CenterAdmin" component={CenterAdminScreen} options={{ title: '센터 관리' }} /> : session ? <>
           <Stack.Screen name="Main" component={MainNavigator} options={{ title: '뇌춘시대' }} />
           <Stack.Screen name="Story" component={StoryScreen} initialParams={{ step: 0 }} options={{ title: '추억우체국 이야기' }} />
           <Stack.Screen name="Feature" component={MembershipScreen} options={{ title: '이용권 안내', animation: 'slide_from_right' }} />
@@ -116,9 +117,9 @@ export default function App() {
     if (practiceTest) return;
     let cancelWarmup: (() => void) | undefined;
     const warmup = () => {
-      if (hasKakaoWebCallback() || readStoredSession()) return;
+      if (readStoredSession()) return;
       cancelWarmup?.();
-      cancelWarmup = warmKakaoLoginServer();
+      cancelWarmup = warmLoginServer();
     };
     warmup();
     const appState = Platform.OS === 'android' ? AppState.addEventListener('change', state => {

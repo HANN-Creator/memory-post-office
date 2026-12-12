@@ -3,12 +3,11 @@ import { useAppLayout, useResponsiveTextStyles } from '../layout';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { DetailLayout } from '../components/DetailLayout';
-import { ActivityShare } from '../components/ActivityShare';
 import { ActivityCalendar, ActivityProgress } from '../components/HistoryOverview';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { returnToWelcome } from '../navigation/returnToWelcome';
 import { ServiceNotice } from '../components/ServiceNotice';
-import { activityRecordDetail, activityRecordQuestion, activityRecordTitle, latestActivityAttempts, shiftMonth } from '../data/activityHistory';
+import { activityRecordDetail, activityRecordTitle, latestActivityAttempts, shiftMonth } from '../data/activityHistory';
 import type { MainTabScreenProps } from '../navigation/types';
 import { useActivityHistory } from '../services/useActivityHistory';
 import { colors, fonts } from '../theme';
@@ -19,7 +18,6 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
   const { width, fontScale } = useAppLayout(true);
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const sideBySide = width >= 860 && fontScale <= 1.25;
-  const shareBesideRecord = width >= 700 && fontScale <= 1.25;
   const { ownerId, history, attempts, activeDays, domains, completedActivities, retry, syncPending } = useActivityHistory();
   const [today, setToday] = useState(() => new Date());
   const [selectedMonth, setSelectedMonth] = useState<Date | null>(null);
@@ -61,17 +59,12 @@ export function HistoryScreen({ navigation }: MainTabScreenProps<'History'>) {
         </> : haveRecords ? <>
           {recordAttempts.slice(0, recordLimit).map(attempt => {
             const title = activityRecordTitle(attempt);
-            return <View key={attempt.id} style={[styles.record, shareBesideRecord && styles.recordRow]}>
+            return <View key={attempt.id} style={styles.record}>
               <View style={styles.recordCopy}>
                 <Text style={styles.recordTitle}>{title}</Text>
                 <Text style={styles.note} numberOfLines={attempt.scored ? undefined : 4}>{activityRecordDetail(attempt)}</Text>
                 <Text style={styles.date}>{new Date(attempt.createdAt).toLocaleString('ko-KR')}</Text>
               </View>
-              <ActivityShare activityTitle={title} question={activityRecordQuestion(attempt)}
-                record={{
-                createdAt: attempt.createdAt,
-                detail: activityRecordDetail(attempt, { includeReflection: false }),
-              }} />
             </View>;
           })}
           {recordAttempts.length > recordLimit && <PrimaryButton title="이전 기록 더 보기" onPress={() => setRecordLimit(limit => limit + recordBatchSize)} />}
@@ -95,7 +88,6 @@ const baseStyles = StyleSheet.create({
   heading: { fontFamily: fonts.bold, fontSize: 23, lineHeight: 34, color: '#28382E' },
   note: { fontFamily: fonts.regular, fontSize: 18, lineHeight: 29, color: colors.body },
   record: { padding: 14, borderRadius: 15, backgroundColor: '#F9F7F1', gap: 12 },
-  recordRow: { flexDirection: 'row', justifyContent: 'space-between' },
   recordCopy: { flexShrink: 1, minWidth: 0, gap: 4 },
   recordTitle: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 30, color: colors.ink },
   date: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 26, color: colors.body },

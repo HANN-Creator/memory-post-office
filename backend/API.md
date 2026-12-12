@@ -8,17 +8,17 @@
 
 | 메서드 | 경로 | 인증 | 설명 |
 | --- | --- | --- | --- |
-| POST | /auth/signup | 없음 | 회원가입, 로그인 토큰 발급 (201) |
-| POST | /auth/login | 없음 | 이메일·비밀번호 로그인 |
-| POST | /auth/kakao/native | 없음 | Android 카카오 SDK 액세스 토큰 검증 후 앱 세션 발급 |
-| POST | /auth/kakao/start | 없음 | 웹·iOS·Android 대체 경로의 카카오 브라우저 인증 시작 |
-| GET | /auth/kakao/callback | 없음 | 카카오 브라우저 인증 콜백 |
-| POST | /auth/kakao/finish | 없음 | 브라우저 인증 완료 후 앱 세션 발급 |
+| POST | /auth/member | 없음 | 센터에 등록한 이름·전화번호로 이용자 로그인 |
+| POST | /auth/admin | 없음 | 센터·마스터 관리자 로그인 |
 | POST | /auth/logout | 필요 | 현재 토큰 폐기 (204) |
-| POST | /auth/recovery | 없음 | 계정 찾기 메일 (202, 미설정 시 503) |
-| POST | /auth/password/reset | 없음 | 6자리 코드로 비밀번호 변경 |
 | GET | /me | 필요 | 내 회원 정보 |
-| PUT | /me | 필요 | 이름 변경, 본문 `{ "name": "새 이름" }` |
+| GET | /centers | 관리자 | 접근 권한이 있는 센터 목록 |
+| POST | /centers | 마스터 | 센터 생성 `{ "name": "센터 이름" }` |
+| GET | /centers/{centerId}/people | 관리자 | 지정 센터 등록 인원 |
+| POST | /centers/{centerId}/members | 관리자 | 지정 센터에 이용자 등록 |
+| POST | /centers/{centerId}/admins | 마스터 | 지정 센터에 관리자 등록 |
+| GET | /centers/statistics | 관리자 | 문제별 정답·오답 건수 |
+| POST | /question-outcomes | 이용자 | 문제의 첫 판정 결과 저장 (204) |
 | GET | /me/summary | 필요 | 활동·체험 개수 |
 | GET | /activities | 없음 | 여섯 활동 영역 |
 | GET | /activities/exercises | 없음 | 신규 13개 문항, 정답·해설 제외 |
@@ -42,32 +42,28 @@
 
 ## 계정
 
-회원가입:
+이용자 로그인과 관리자 이용자 등록에 쓰는 본문입니다.
 
 ```json
-{"name":"테스트 사용자","username":"memoryuser","email":"example@example.invalid","password":"Example-Password9"}
+{"name":"테스트 사용자","phone":"01012345678"}
 ```
 
-로그인:
+관리자 로그인 본문입니다. 마스터가 센터 관리자를 등록할 때는 `name`도 전달합니다.
 
 ```json
-{"identifier":"memoryuser","password":"Example-Password9"}
+{"username":"memoryadmin","password":"Example-Password9"}
 ```
 
-성공 응답은 `accessToken`, `tokenType: "Bearer"`, `expiresAt`, `user: { id, name, username, email, createdAt }`를 포함합니다. 비밀번호·비밀번호 해시·토큰 해시는 응답하지 않습니다. 아이디는 영문으로 시작하는 4~20자의 영문·숫자·밑줄이며 대소문자를 구분하지 않습니다. 기존 계정처럼 아이디가 없는 경우에는 이메일로 로그인할 수 있습니다. 이메일은 공백 제거와 소문자 정규화를 적용합니다. 비밀번호는 8~64자, UTF-8 기준 최대 72바이트입니다.
+로그인 응답은 `accessToken`, `tokenType`, `expiresAt`, `user`를 포함합니다. `user.role`은 `MEMBER`, `CENTER_ADMIN`, `MASTER` 중 하나이며 `user.centerId`는 마스터의 경우 `null`입니다. 관리자 아이디는 영문으로 시작하는 4~20자의 영문·숫자·밑줄이고 대소문자를 구분하지 않습니다. 비밀번호는 12자 이상, UTF-8 기준 최대 72바이트입니다.
 
-Android SDK 로그인은 `POST /auth/kakao/native`에 `{ "accessToken": "카카오 SDK 액세스 토큰" }`을 보냅니다. 서버가 카카오의 토큰 정보 API에서 사용자 ID, 만료 시간, `KAKAO_APP_ID`를 확인하고 사용자 정보 API의 ID까지 대조한 후 같은 형식의 앱 세션을 반환합니다. 카카오 액세스 토큰을 앱 로그인 토큰처럼 다른 API에 보내지 않습니다.
+## 센터별 풀이 통계
 
-계정 찾기:
+`GET /centers/statistics`는 `exerciseId`, `questionNumber`, `correct`, `incorrect`로 구성된 배열을 반환합니다. 선택적으로 `centerId`와 `memberId`를 전달할 수 있습니다. 센터 관리자의 조회 범위는 소속 센터로 제한되며 마스터가 조회 조건을 생략하면 전체 센터가 집계됩니다.
 
-```json
-{"mode":"password","email":"example@example.invalid"}
-```
-
-mode는 `identifier` 또는 `password`입니다. 비밀번호 모드의 응답 `challengeId`와 이메일로 받은 코드로 재설정합니다.
+`POST /question-outcomes`는 이용자가 문제에 진입한 뒤 처음 판정된 결과를 저장합니다. 같은 `requestId`의 재전송은 한 건만 집계합니다.
 
 ```json
-{"challengeId":"응답의 UUID","code":"123456","password":"New-Password9"}
+{"requestId":"풀이의 UUID","exerciseId":"worksheet-attention-17","questionNumber":1,"correct":false}
 ```
 
 ## 인지활동과 산책

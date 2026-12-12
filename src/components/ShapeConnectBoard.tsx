@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
@@ -26,6 +27,7 @@ function ShapeSymbol({ kind, point }: { kind: ShapeKind; point: Point }) {
 }
 
 export function ShapeConnectBoard({ puzzle, connections, size, disabled = false, onConnect, onHint }: Props) {
+  const reportMistake = useQuestionMistake();
   const drawingTouch = useDrawingScrollLock(!disabled);
   const [visibleDraft, setVisibleDraft] = useState<ShapeConnection | null>(null);
   const draftRef = useRef<Draft | null>(null);
@@ -86,6 +88,7 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
       if (isOtherShape(cell, draft.start.kind)) {
         draftRef.current = null;
         setVisibleDraft(null);
+        reportMistake();
         onHint?.('다른 도형에 닿았어요. 빈 칸을 따라 다시 그려 주세요.');
         return;
       }
@@ -109,6 +112,7 @@ export function ShapeConnectBoard({ puzzle, connections, size, disabled = false,
       finish({ kind: draft.start.kind, points: draft.cells.map(cellCenter) });
       return;
     }
+    if (end && end.kind !== draft.start.kind) reportMistake();
     onHint?.('선을 끝까지 그린 뒤 같은 모양 위에서 손을 떼어 주세요.');
   }
 

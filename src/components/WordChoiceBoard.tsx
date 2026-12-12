@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useActivityLayout, useResponsiveTextStyles, koreanWordWrap } from '../layout';
@@ -14,6 +15,7 @@ export function WordChoiceBoard({ round, disabled, onResponseChange, cardWidth }
   onResponseChange: (answer: string) => void;
   cardWidth?: number;
 }) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(baseStyles, tabletStyles);
   const { contentWidth, tablet } = useActivityLayout();
   const [active, setActive] = useState(round.segments.findIndex(segment => typeof segment !== 'string'));
@@ -32,6 +34,7 @@ export function WordChoiceBoard({ round, disabled, onResponseChange, cardWidth }
   function choose(option: string) {
     if (disabled || !part || typeof part === 'string') return;
     if (option !== part.answer) {
+      reportMistake();
       setWrong(option);
       return;
     }

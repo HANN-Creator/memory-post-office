@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<UserAccount, UUID> {
+    Optional<UserAccount> findByPhoneAndLoginNameAndRole(String phone, String loginName, AccountRole role);
+    List<UserAccount> findByCenterIdAndRoleInOrderByNameAscIdAsc(UUID centerId, Collection<AccountRole> roles);
     Optional<UserAccount> findByEmail(String email);
     Optional<UserAccount> findByUsername(String username);
     Optional<UserAccount> findByKakaoId(long kakaoId);

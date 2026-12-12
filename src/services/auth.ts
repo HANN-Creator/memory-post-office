@@ -1,6 +1,20 @@
-import { API_COLD_START_TIMEOUT_MS, api, ApiError } from './api';
+import { API_COLD_START_TIMEOUT_MS, API_URL, api, ApiError } from './api';
 import { getSession, setSession, type Session, type User } from './session';
 import { readStoredSession, writeStoredSession } from './sessionStorage';
+
+export function signInMember(name: string, phone: string) {
+  return api<Session>('/auth/member', { authenticated: false, method: 'POST', body: { name, phone }, timeoutMs: API_COLD_START_TIMEOUT_MS });
+}
+
+export function signInAdmin(username: string, password: string) {
+  return api<Session>('/auth/admin', { authenticated: false, method: 'POST', body: { username, password }, timeoutMs: API_COLD_START_TIMEOUT_MS });
+}
+
+export function warmLoginServer() {
+  const controller = new AbortController();
+  void fetch(`${API_URL}/actuator/health`, { credentials: 'omit', signal: controller.signal }).catch(() => {});
+  return () => controller.abort();
+}
 
 export type SignupInput = { name: string; username: string; email: string; password: string };
 export type RecoveryInput = { mode: 'identifier' | 'password'; email: string };

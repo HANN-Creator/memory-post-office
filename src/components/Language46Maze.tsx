@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fitActivityBoard, useActivityLayout, useResponsiveTextStyles } from '../layout';
@@ -47,6 +48,7 @@ function LetterCircle({ colored }: { colored: boolean }) {
 }
 
 export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onResponseChange }: { puzzle?: WordMaze; disabled?: boolean; onResponseChange: (value: string) => void }) {
+  const reportMistake = useQuestionMistake();
   const { nodes, edges, solution, sentence } = puzzle;
   const first = solution[0];
   const last = solution[solution.length - 1];
@@ -92,6 +94,7 @@ export function Language46Maze({ puzzle = originalPuzzle, disabled = false, onRe
       return;
     }
     if (index !== solution[path.length]) {
+      reportMistake();
       setFeedback('문장 순서가 맞지 않아요. 다른 글자를 골라보세요.');
       return;
     }

@@ -98,7 +98,6 @@ function TestAttempt({ selection, onBack, onChange, onReset }: {
   const onCorrect = useCallback(() => setCorrect(true), []);
 
   if (complete) return <ActivityCompletionPage title={track.title} summary={`${displayedNumber}번 문제를 풀었어요.`} saved={false}
-    shareQuestion={{ source: track.source, number: displayedNumber }} showShare
     onPractice={displayedNumber < practiceCount ? () => onChange(displayedNumber + 1) : undefined}
     onHome={onBack} homeLabel="활동 고르기" />;
 

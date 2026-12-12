@@ -1,3 +1,4 @@
+import { useQuestionMistake } from './QuestionOutcomeContext';
 import { useContext, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -88,6 +89,7 @@ function CardTokens({ round, card, index, solved, disabled, onFocus }: {
 }
 
 function BulbCodes({ round, disabled, onCorrect }: Props) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet);
   const { contentWidth } = useActivityLayout();
   const [row, setRow] = useState(0);
@@ -103,6 +105,7 @@ function BulbCodes({ round, disabled, onCorrect }: Props) {
     if (disabled || done) return;
     const answer = String(round.cards[row].answer);
     if (value !== answer[digit]) {
+      reportMistake();
       setWrong(value);
       setNotice('오답이에요. 노란 테두리 전구의 색을 다시 보세요.');
       return;
@@ -160,6 +163,7 @@ function BulbCodes({ round, disabled, onCorrect }: Props) {
 }
 
 function CalculationAndNumberCards({ round, seed, disabled, onCorrect }: Props) {
+  const reportMistake = useQuestionMistake();
   const styles = useResponsiveTextStyles(sheet);
   const [focus, setFocus] = useState(0);
   const [solved, setSolved] = useState<number[]>([]);
@@ -184,6 +188,7 @@ function CalculationAndNumberCards({ round, seed, disabled, onCorrect }: Props) 
   function select(value: string) {
     if (disabled || filled || solved.includes(focus)) return;
     if (String(round.cards[focus].answer) !== value) {
+      reportMistake();
       setWrong(value);
       setNotice('');
       return;
@@ -253,6 +258,7 @@ function CalculationAndNumberCards({ round, seed, disabled, onCorrect }: Props) 
         disabled={disabled || completed} onPress={() => {
           setWordChoice(option);
           if (option === word.answer) onCorrect();
+          else reportMistake();
         }} style={[styles.blank, styles.wordOption, wordChoice === option && (completed ? styles.filled : styles.wrong)]}>
         <Text style={styles.value}>{option}</Text>
       </Pressable>)}</View>}
